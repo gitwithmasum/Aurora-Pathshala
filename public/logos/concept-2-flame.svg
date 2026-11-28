@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
+  <defs>
+    <linearGradient id="orbitGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#064E3B" />
+    </linearGradient>
+    <linearGradient id="orbitGrad2" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#0284C7" />
+    </linearGradient>
+    <linearGradient id="goldTorch" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#D97706" />
+      <stop offset="50%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#FEF08A" />
+    </linearGradient>
+  </defs>
+
+  <!-- Circular Outer Glass Ring -->
+  <circle cx="250" cy="250" r="210" fill="#05161A" stroke="url(#orbitGrad2)" stroke-width="6" />
+  <circle cx="250" cy="250" r="195" fill="none" stroke="rgba(16, 185, 129, 0.3)" stroke-width="2" stroke-dasharray="10, 6" />
+
+  <!-- Aurora Orbital Ring 1 (Emerald) -->
+  <ellipse cx="250" cy="250" rx="170" ry="70" fill="none" stroke="url(#orbitGrad1)" stroke-width="8" transform="rotate(-30 250 250)" stroke-linecap="round" />
+  
+  <!-- Aurora Orbital Ring 2 (Cyan) -->
+  <ellipse cx="250" cy="250" rx="170" ry="70" fill="none" stroke="url(#orbitGrad2)" stroke-width="8" transform="rotate(30 250 250)" stroke-linecap="round" />
+
+  <!-- Central Knowledge Torch & Flame -->
+  <g transform="translate(0, -10)">
+    <!-- Torch Base -->
+    <path d="M 235 320 L 265 320 L 255 380 L 245 380 Z" fill="url(#goldTorch)" />
+    <!-- Flame Core -->
+    <path d="M 250 170 C 220 220 220 270 235 310 C 245 315 255 315 265 310 C 280 270 280 220 250 170 Z" fill="url(#goldTorch)" />
+    <path d="M 250 200 C 235 235 235 265 242 295 C 247 298 253 298 258 295 C 265 265 265 235 250 200 Z" fill="#FFFFFF" opacity="0.9" />
+  </g>
+
+  <!-- Stars -->
+  <circle cx="210" cy="150" r="4" fill="#FDE047" />
+  <circle cx="290" cy="150" r="4" fill="#FDE047" />
+  <circle cx="250" cy="120" r="6" fill="#FDE047" />
+</svg>
