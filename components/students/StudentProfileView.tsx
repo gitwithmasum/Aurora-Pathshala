@@ -18,6 +18,7 @@ import {
   CalendarDays,
   UserCheck,
   ChevronDown,
+  Sparkles,
 } from 'lucide-react';
 import { useAcademic } from '@/lib/academic-context';
 import { StatCards } from '@/components/dashboard/StatCards';
@@ -50,54 +51,57 @@ export const StudentProfileView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6 sm:space-y-8 animate-fade-in">
       {/* 1. TOP METRIC STATS CARDS */}
       <StatCards />
 
       {/* 2. STUDENT HERO PROFILE & FEE OVERVIEW GRID */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Student Details Card (lg:col-span-7) */}
-        <div className="lg:col-span-7 glass-panel rounded-3xl p-5 sm:p-6 transition-all duration-300">
+        <div className="lg:col-span-7 glass-panel rounded-3xl p-5 sm:p-7 relative overflow-hidden">
+          {/* Subtle top edge light reflection */}
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
+
           {/* Quick Action Button Bar */}
           <div className="flex flex-wrap items-center justify-end gap-2 pb-4 border-b border-[var(--border-subtle)]">
             <button
               onClick={() => setShowIdCard(true)}
-              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 hover:bg-blue-500/20 transition-colors shadow-sm"
+              className="glass-pill flex items-center space-x-1.5 px-3.5 py-1.5 rounded-2xl text-xs font-bold text-blue-500 hover:text-blue-400 hover:shadow-[0_0_15px_rgba(59,130,246,0.35)]"
             >
               <IdCard className="w-3.5 h-3.5" />
               <span>ID Card</span>
             </button>
             <button
               onClick={() => setShowReportCard(true)}
-              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-colors shadow-sm"
+              className="glass-pill flex items-center space-x-1.5 px-3.5 py-1.5 rounded-2xl text-xs font-bold text-emerald-500 hover:text-emerald-400 hover:shadow-[0_0_15px_rgba(16,185,129,0.35)]"
             >
               <GraduationCap className="w-3.5 h-3.5" />
               <span>Report Card</span>
             </button>
             <button
               onClick={() => setShowFeeSlip(true)}
-              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 hover:bg-purple-500/20 transition-colors shadow-sm"
+              className="glass-pill flex items-center space-x-1.5 px-3.5 py-1.5 rounded-2xl text-xs font-bold text-purple-500 hover:text-purple-400 hover:shadow-[0_0_15px_rgba(168,85,247,0.35)]"
             >
               <Receipt className="w-3.5 h-3.5" />
               <span>Fee Slip</span>
             </button>
             <button
               onClick={() => setShowCertificate(true)}
-              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-colors shadow-sm"
+              className="glass-pill flex items-center space-x-1.5 px-3.5 py-1.5 rounded-2xl text-xs font-bold text-amber-500 hover:text-amber-400 hover:shadow-[0_0_15px_rgba(245,158,11,0.35)]"
             >
               <Award className="w-3.5 h-3.5" />
               <span>Character Certificate</span>
             </button>
             <button
               onClick={() => setShowEditModal(true)}
-              className="p-1.5 rounded-xl text-blue-600 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 transition-colors"
+              className="glass-pill p-2 rounded-2xl text-blue-400 hover:scale-105 active:scale-95"
               title="Edit Student Info"
             >
               <Edit className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={handleArchive}
-              className="p-1.5 rounded-xl text-rose-600 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 transition-colors"
+              className="glass-pill p-2 rounded-2xl text-rose-400 hover:scale-105 active:scale-95"
               title="Archive Student"
             >
               <Archive className="w-3.5 h-3.5" />
@@ -108,16 +112,16 @@ export const StudentProfileView: React.FC = () => {
           <div className="flex flex-col sm:flex-row items-start space-y-4 sm:space-y-0 sm:space-x-6 pt-5">
             {/* Student Photo Column */}
             <div className="flex flex-col items-center flex-shrink-0 mx-auto sm:mx-0">
-              <div className="w-28 h-32 rounded-2xl overflow-hidden ring-4 ring-emerald-500/20 shadow-lg relative bg-slate-100">
+              <div className="w-28 h-32 sm:w-32 sm:h-36 rounded-3xl overflow-hidden ring-4 ring-emerald-500/30 shadow-2xl relative bg-slate-800 group">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={selectedStudent.photoUrl}
                   alt={selectedStudent.name}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                 />
               </div>
-              <span className="mt-2.5 inline-flex items-center px-3 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse" />
+              <span className="mt-2.5 inline-flex items-center px-3 py-1 rounded-full text-[11px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shadow-sm">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 mr-1.5 animate-pulse" />
                 {selectedStudent.status}
               </span>
             </div>
@@ -125,55 +129,55 @@ export const StudentProfileView: React.FC = () => {
             {/* Student Details Fields */}
             <div className="flex-1 space-y-3 w-full">
               <div>
-                <h2 className="text-xl sm:text-2xl font-black text-[var(--text-main)] tracking-tight">
+                <h2 className="text-2xl sm:text-3xl font-black text-[var(--text-main)] tracking-tight">
                   {selectedStudent.name}
                 </h2>
                 {/* Identification Tags */}
-                <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] font-bold">
-                  <span className="px-2.5 py-0.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px] font-bold">
+                  <span className="px-3 py-1 rounded-xl bg-blue-500/15 text-blue-400 border border-blue-500/25 shadow-sm">
                     ID: {selectedStudent.admissionNo}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  <span className="px-3 py-1 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 shadow-sm">
                     Class: {selectedStudent.class}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20">
+                  <span className="px-3 py-1 rounded-xl bg-teal-500/15 text-teal-400 border border-teal-500/25 shadow-sm">
                     Section: {selectedStudent.section}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                  <span className="px-3 py-1 rounded-xl bg-purple-500/15 text-purple-400 border border-purple-500/25 shadow-sm">
                     Roll: {selectedStudent.roll}
                   </span>
                 </div>
               </div>
 
               {/* Key Details List */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2 text-xs pt-2 border-t border-[var(--border-subtle)]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2.5 text-xs pt-3 border-t border-[var(--border-subtle)]">
                 <div className="flex items-center space-x-2">
-                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0">Father's Name</span>
-                  <span className="text-[var(--text-main)] font-semibold">: {selectedStudent.fatherName}</span>
+                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0 font-medium">Father's Name</span>
+                  <span className="text-[var(--text-main)] font-bold">: {selectedStudent.fatherName}</span>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0">Mother's Name</span>
-                  <span className="text-[var(--text-main)] font-semibold">: {selectedStudent.motherName}</span>
+                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0 font-medium">Mother's Name</span>
+                  <span className="text-[var(--text-main)] font-bold">: {selectedStudent.motherName}</span>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0">Guardian</span>
-                  <span className="text-[var(--text-main)] font-semibold">: {selectedStudent.guardianName}</span>
+                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0 font-medium">Guardian</span>
+                  <span className="text-[var(--text-main)] font-bold">: {selectedStudent.guardianName}</span>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0">Contact</span>
-                  <span className="text-[var(--text-main)] font-semibold">: {selectedStudent.contact}</span>
+                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0 font-medium">Contact</span>
+                  <span className="text-[var(--text-main)] font-mono font-bold">: {selectedStudent.contact}</span>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0">Date of Birth</span>
-                  <span className="text-[var(--text-main)] font-semibold">: {selectedStudent.dateOfBirth}</span>
+                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0 font-medium">Date of Birth</span>
+                  <span className="text-[var(--text-main)] font-mono">: {selectedStudent.dateOfBirth}</span>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0">Gender</span>
-                  <span className="text-[var(--text-main)] font-semibold">: {selectedStudent.gender}</span>
+                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0 font-medium">Gender</span>
+                  <span className="text-[var(--text-main)] font-bold">: {selectedStudent.gender}</span>
                 </div>
-                <div className="sm:col-span-2 flex items-start space-x-2">
-                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0">Address</span>
-                  <span className="text-[var(--text-main)] font-semibold">: {selectedStudent.address}</span>
+                <div className="sm:col-span-2 flex items-start space-x-2 pt-1">
+                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0 font-medium">Address</span>
+                  <span className="text-[var(--text-main)] font-medium">: {selectedStudent.address}</span>
                 </div>
               </div>
             </div>
@@ -181,7 +185,7 @@ export const StudentProfileView: React.FC = () => {
         </div>
 
         {/* Right Column: Fee Overview Banner (lg:col-span-5) */}
-        <div className="lg:col-span-5 glass-panel rounded-3xl p-5 sm:p-6 relative overflow-hidden flex flex-col justify-between">
+        <div className="lg:col-span-5 glass-panel rounded-3xl p-5 sm:p-7 relative overflow-hidden flex flex-col justify-between">
           {/* Subtle School Campus Background Image */}
           <div
             className="absolute inset-0 bg-cover bg-center opacity-15 pointer-events-none mix-blend-overlay"
@@ -193,54 +197,54 @@ export const StudentProfileView: React.FC = () => {
 
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
-              <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
-                  <Receipt className="w-4 h-4" />
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30">
+                  <Receipt className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-extrabold text-[var(--text-main)]">Fee Overview</h3>
-                  <p className="text-[10px] text-[var(--text-muted)]">Session: {selectedStudent.academicSession}</p>
+                  <h3 className="text-base font-black text-[var(--text-main)]">Fee Overview</h3>
+                  <p className="text-[11px] text-[var(--text-muted)] font-medium">Session: {selectedStudent.academicSession}</p>
                 </div>
               </div>
-              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20">
+              <span className="px-3 py-1 rounded-full text-[10px] font-black bg-amber-500/15 text-amber-400 border border-amber-500/30 shadow-sm">
                 Active Cycle
               </span>
             </div>
 
             {/* 3 Fee Figures in BDT (৳) */}
             <div className="grid grid-cols-3 gap-3 my-5 text-center">
-              <div className="p-3 rounded-2xl bg-black/5 dark:bg-white/5 border border-[var(--border-subtle)]">
-                <span className="text-[10px] font-semibold text-[var(--text-muted)] block">Total Fee</span>
-                <span className="text-base sm:text-lg font-black text-[var(--text-main)]">
+              <div className="p-3.5 rounded-2xl bg-black/10 dark:bg-white/5 border border-[var(--border-subtle)] shadow-inner">
+                <span className="text-[10px] font-bold text-[var(--text-muted)] block uppercase tracking-wider">Total Fee</span>
+                <span className="text-lg sm:text-xl font-black text-[var(--text-main)]">
                   ৳{selectedStudent.fees.totalFee.toLocaleString()}
                 </span>
               </div>
-              <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
-                <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 block">Paid Amount</span>
-                <span className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400">
+              <div className="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 shadow-inner">
+                <span className="text-[10px] font-bold text-emerald-400 block uppercase tracking-wider">Paid Amount</span>
+                <span className="text-lg sm:text-xl font-black text-emerald-400">
                   ৳{selectedStudent.fees.paidAmount.toLocaleString()}
                 </span>
               </div>
-              <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/20">
-                <span className="text-[10px] font-semibold text-rose-500 block">Balance</span>
-                <span className="text-base sm:text-lg font-black text-rose-500">
+              <div className="p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/30 shadow-inner">
+                <span className="text-[10px] font-bold text-rose-400 block uppercase tracking-wider">Balance</span>
+                <span className="text-lg sm:text-xl font-black text-rose-400">
                   ৳{selectedStudent.fees.balance.toLocaleString()}
                 </span>
               </div>
             </div>
 
             {/* Fee Breakdown Pills */}
-            <div className="text-xs space-y-1.5">
-              <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase">Fee Breakdown:</span>
+            <div className="text-xs space-y-2">
+              <span className="text-[10px] font-black text-[var(--text-muted)] uppercase tracking-wider">Fee Breakdown:</span>
               <div className="flex flex-wrap gap-2 text-[11px]">
-                <span className="px-2.5 py-1 rounded-xl bg-black/5 dark:bg-white/5 border border-[var(--border-subtle)] font-medium text-[var(--text-main)]">
-                  Admission Fee: <strong className="text-[var(--primary)]">৳{selectedStudent.fees.admissionFee}</strong>
+                <span className="px-3 py-1 rounded-xl bg-black/10 dark:bg-white/5 border border-[var(--border-subtle)] font-medium text-[var(--text-main)] shadow-sm">
+                  Admission Fee: <strong className="text-[var(--primary)] font-bold">৳{selectedStudent.fees.admissionFee}</strong>
                 </span>
-                <span className="px-2.5 py-1 rounded-xl bg-black/5 dark:bg-white/5 border border-[var(--border-subtle)] font-medium text-[var(--text-main)]">
-                  Tuition Fee: <strong className="text-[var(--primary)]">৳{selectedStudent.fees.tuitionFee}</strong>
+                <span className="px-3 py-1 rounded-xl bg-black/10 dark:bg-white/5 border border-[var(--border-subtle)] font-medium text-[var(--text-main)] shadow-sm">
+                  Tuition Fee: <strong className="text-[var(--primary)] font-bold">৳{selectedStudent.fees.tuitionFee}</strong>
                 </span>
-                <span className="px-2.5 py-1 rounded-xl bg-black/5 dark:bg-white/5 border border-[var(--border-subtle)] font-medium text-[var(--text-main)]">
-                  Others: <strong className="text-[var(--primary)]">৳{selectedStudent.fees.others}</strong>
+                <span className="px-3 py-1 rounded-xl bg-black/10 dark:bg-white/5 border border-[var(--border-subtle)] font-medium text-[var(--text-main)] shadow-sm">
+                  Others: <strong className="text-[var(--primary)] font-bold">৳{selectedStudent.fees.others}</strong>
                 </span>
               </div>
             </div>
@@ -250,22 +254,22 @@ export const StudentProfileView: React.FC = () => {
           <div className="mt-6 pt-4 border-t border-[var(--border-subtle)]">
             <button
               onClick={() => setShowQuickFee(true)}
-              className="w-full py-2.5 px-4 rounded-2xl font-bold text-xs sm:text-sm bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-lg shadow-emerald-600/30 transition-all flex items-center justify-center space-x-2 group"
+              className="w-full py-3 px-5 rounded-2xl font-black text-xs sm:text-sm bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-xl shadow-emerald-600/35 transition-all duration-300 flex items-center justify-center space-x-2 group hover:scale-[1.02] active:scale-95"
             >
               <Zap className="w-4 h-4 fill-white" />
               <span>Quick Fee Collect</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />
             </button>
           </div>
         </div>
       </div>
 
       {/* 3. ASSIGNED SUBJECTS (6) TABLE */}
-      <div className="glass-panel rounded-3xl p-5 sm:p-6">
-        <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border-subtle)]">
-          <div className="flex items-center space-x-2">
-            <BookOpen className="w-4 h-4 text-[var(--primary)]" />
-            <h3 className="font-extrabold text-sm sm:text-base text-[var(--text-main)]">
+      <div className="glass-panel rounded-3xl p-5 sm:p-7">
+        <div className="flex items-center justify-between pb-4 mb-4 border-b border-[var(--border-subtle)]">
+          <div className="flex items-center space-x-2.5">
+            <BookOpen className="w-5 h-5 text-[var(--primary)]" />
+            <h3 className="font-black text-base sm:text-lg text-[var(--text-main)]">
               Assigned Subjects ({selectedStudent.assignedSubjects.length})
             </h3>
           </div>
@@ -274,38 +278,38 @@ export const StudentProfileView: React.FC = () => {
             className="text-xs font-bold text-[var(--primary)] hover:underline flex items-center space-x-1"
           >
             <span>View All Subjects</span>
-            <ArrowRight className="w-3 h-3" />
+            <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-bold uppercase text-[10px]">
-                <th className="py-2.5 px-3">#</th>
-                <th className="py-2.5 px-3">Subject</th>
-                <th className="py-2.5 px-3">Teacher</th>
-                <th className="py-2.5 px-3 text-center">Max Marks</th>
-                <th className="py-2.5 px-3 text-center">Obtained Marks</th>
-                <th className="py-2.5 px-3 text-center">Percentage</th>
-                <th className="py-2.5 px-3 text-right">Status</th>
+              <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-black uppercase text-[10px] tracking-wider">
+                <th className="py-3 px-3">#</th>
+                <th className="py-3 px-3">Subject</th>
+                <th className="py-3 px-3">Teacher</th>
+                <th className="py-3 px-3 text-center">Max Marks</th>
+                <th className="py-3 px-3 text-center">Obtained Marks</th>
+                <th className="py-3 px-3 text-center">Percentage</th>
+                <th className="py-3 px-3 text-right">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
               {selectedStudent.assignedSubjects.map((sub, idx) => (
                 <tr key={sub.id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
-                  <td className="py-2.5 px-3 font-mono text-[var(--text-muted)]">{idx + 1}</td>
-                  <td className="py-2.5 px-3 font-bold text-[var(--text-main)]">{sub.name}</td>
-                  <td className="py-2.5 px-3 text-[var(--text-muted)]">{sub.teacher}</td>
-                  <td className="py-2.5 px-3 text-center text-[var(--text-muted)]">{sub.maxMarks}</td>
-                  <td className="py-2.5 px-3 text-center font-bold text-[var(--primary)]">{sub.obtainedMarks}</td>
-                  <td className="py-2.5 px-3 text-center font-semibold text-[var(--text-main)]">{sub.percentage}%</td>
-                  <td className="py-2.5 px-3 text-right">
+                  <td className="py-3 px-3 font-mono text-[var(--text-muted)]">{idx + 1}</td>
+                  <td className="py-3 px-3 font-bold text-[var(--text-main)]">{sub.name}</td>
+                  <td className="py-3 px-3 text-[var(--text-muted)]">{sub.teacher}</td>
+                  <td className="py-3 px-3 text-center text-[var(--text-muted)]">{sub.maxMarks}</td>
+                  <td className="py-3 px-3 text-center font-black text-[var(--primary)]">{sub.obtainedMarks}</td>
+                  <td className="py-3 px-3 text-center font-bold text-[var(--text-main)]">{sub.percentage}%</td>
+                  <td className="py-3 px-3 text-right">
                     <span
-                      className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                      className={`inline-block px-3 py-0.5 rounded-full text-[10px] font-black ${
                         sub.status === 'Excellent'
-                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
-                          : 'bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/30'
+                          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                          : 'bg-teal-500/20 text-teal-400 border border-teal-500/30'
                       }`}
                     >
                       {sub.status}
@@ -321,11 +325,11 @@ export const StudentProfileView: React.FC = () => {
       {/* 4. FEE TRANSACTIONS & ATTENDANCE SUMMARY ROW */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: Fee Transactions Table (lg:col-span-8) */}
-        <div className="lg:col-span-8 glass-panel rounded-3xl p-5 sm:p-6">
-          <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border-subtle)]">
-            <div className="flex items-center space-x-2">
-              <Receipt className="w-4 h-4 text-[var(--primary)]" />
-              <h3 className="font-extrabold text-sm sm:text-base text-[var(--text-main)]">
+        <div className="lg:col-span-8 glass-panel rounded-3xl p-5 sm:p-7">
+          <div className="flex items-center justify-between pb-4 mb-4 border-b border-[var(--border-subtle)]">
+            <div className="flex items-center space-x-2.5">
+              <Receipt className="w-5 h-5 text-[var(--primary)]" />
+              <h3 className="font-black text-base sm:text-lg text-[var(--text-main)]">
                 Fee Transactions
               </h3>
             </div>
@@ -334,44 +338,44 @@ export const StudentProfileView: React.FC = () => {
               className="text-xs font-bold text-[var(--primary)] hover:underline flex items-center space-x-1"
             >
               <span>View All Transactions</span>
-              <ArrowRight className="w-3 h-3" />
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-bold uppercase text-[10px]">
-                  <th className="py-2.5 px-2">#</th>
-                  <th className="py-2.5 px-2">Receipt No</th>
-                  <th className="py-2.5 px-2">Fee Type</th>
-                  <th className="py-2.5 px-2">Month</th>
-                  <th className="py-2.5 px-2 text-right">Amount</th>
-                  <th className="py-2.5 px-2 text-right">Paid</th>
-                  <th className="py-2.5 px-2 text-right">Balance</th>
-                  <th className="py-2.5 px-2 text-center">Date</th>
-                  <th className="py-2.5 px-2 text-right">Mode</th>
+                <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-black uppercase text-[10px] tracking-wider">
+                  <th className="py-3 px-2.5">#</th>
+                  <th className="py-3 px-2.5">Receipt No</th>
+                  <th className="py-3 px-2.5">Fee Type</th>
+                  <th className="py-3 px-2.5">Month</th>
+                  <th className="py-3 px-2.5 text-right">Amount</th>
+                  <th className="py-3 px-2.5 text-right">Paid</th>
+                  <th className="py-3 px-2.5 text-right">Balance</th>
+                  <th className="py-3 px-2.5 text-center">Date</th>
+                  <th className="py-3 px-2.5 text-right">Mode</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
                 {selectedStudent.feeTransactions.map((tx, idx) => (
                   <tr key={tx.id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
-                    <td className="py-2.5 px-2 font-mono text-[var(--text-muted)]">{idx + 1}</td>
-                    <td className="py-2.5 px-2 font-bold font-mono text-[var(--text-main)]">{tx.receiptNo}</td>
-                    <td className="py-2.5 px-2 text-[var(--text-main)] font-medium">{tx.feeType}</td>
-                    <td className="py-2.5 px-2 text-[var(--text-muted)]">{tx.month}</td>
-                    <td className="py-2.5 px-2 text-right text-[var(--text-main)] font-semibold">৳{tx.amount.toLocaleString()}</td>
-                    <td className="py-2.5 px-2 text-right text-emerald-600 dark:text-emerald-400 font-bold">৳{tx.paid.toLocaleString()}</td>
-                    <td className="py-2.5 px-2 text-right text-rose-500 font-bold">৳{tx.balance.toLocaleString()}</td>
-                    <td className="py-2.5 px-2 text-center text-[var(--text-muted)]">{tx.date}</td>
-                    <td className="py-2.5 px-2 text-right">
+                    <td className="py-3 px-2.5 font-mono text-[var(--text-muted)]">{idx + 1}</td>
+                    <td className="py-3 px-2.5 font-bold font-mono text-[var(--text-main)]">{tx.receiptNo}</td>
+                    <td className="py-3 px-2.5 text-[var(--text-main)] font-semibold">{tx.feeType}</td>
+                    <td className="py-3 px-2.5 text-[var(--text-muted)]">{tx.month}</td>
+                    <td className="py-3 px-2.5 text-right text-[var(--text-main)] font-bold">৳{tx.amount.toLocaleString()}</td>
+                    <td className="py-3 px-2.5 text-right text-emerald-400 font-black">৳{tx.paid.toLocaleString()}</td>
+                    <td className="py-3 px-2.5 text-right text-rose-400 font-black">৳{tx.balance.toLocaleString()}</td>
+                    <td className="py-3 px-2.5 text-center text-[var(--text-muted)] font-mono">{tx.date}</td>
+                    <td className="py-3 px-2.5 text-right">
                       <span
-                        className={`inline-block px-2 py-0.5 rounded-lg text-[10px] font-bold ${
+                        className={`inline-block px-2.5 py-0.5 rounded-lg text-[10px] font-black ${
                           tx.mode === 'Cash'
-                            ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
+                            ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
                             : tx.mode === 'Bank'
-                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                            : 'bg-purple-500/15 text-purple-600 dark:text-purple-400'
+                            ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                            : 'bg-purple-500/20 text-purple-400 border border-purple-500/30'
                         }`}
                       >
                         {tx.mode}
@@ -385,15 +389,15 @@ export const StudentProfileView: React.FC = () => {
         </div>
 
         {/* Right: Attendance Summary Bar Chart (lg:col-span-4) */}
-        <div className="lg:col-span-4 glass-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
-            <div className="flex items-center space-x-2">
-              <Calendar className="w-4 h-4 text-[var(--primary)]" />
-              <h3 className="font-extrabold text-sm sm:text-base text-[var(--text-main)]">
+        <div className="lg:col-span-4 glass-panel rounded-3xl p-5 sm:p-7 flex flex-col justify-between">
+          <div className="flex items-center justify-between pb-4 border-b border-[var(--border-subtle)]">
+            <div className="flex items-center space-x-2.5">
+              <Calendar className="w-5 h-5 text-[var(--primary)]" />
+              <h3 className="font-black text-base sm:text-lg text-[var(--text-main)]">
                 Attendance Summary
               </h3>
             </div>
-            <div className="text-[10px] font-bold px-2 py-1 rounded-xl bg-black/5 dark:bg-white/5 border border-[var(--border-subtle)] text-[var(--text-muted)] flex items-center gap-1">
+            <div className="text-[10px] font-bold px-3 py-1.5 rounded-2xl glass-pill text-[var(--text-muted)] flex items-center gap-1.5">
               <span>Last 6 Months</span>
               <ChevronDown className="w-3 h-3" />
             </div>
@@ -401,21 +405,21 @@ export const StudentProfileView: React.FC = () => {
 
           {/* Bar Chart Container */}
           <div className="my-6">
-            <div className="h-44 flex items-end justify-between gap-2 pt-6">
+            <div className="h-48 flex items-end justify-between gap-2.5 pt-6">
               {selectedStudent.attendanceMonthly.map((m) => {
                 const heightPercent = m.percentage;
                 return (
-                  <div key={m.month} className="flex-1 flex flex-col items-center group">
-                    <span className="text-[10px] font-bold text-emerald-500 mb-1 opacity-90 group-hover:scale-110 transition-transform">
+                  <div key={m.month} className="flex-1 flex flex-col items-center group cursor-pointer">
+                    <span className="text-[10px] font-black text-emerald-400 mb-1 opacity-90 group-hover:scale-125 transition-transform">
                       {m.percentage}%
                     </span>
-                    <div className="w-full bg-black/5 dark:bg-white/5 rounded-2xl h-32 flex items-end overflow-hidden p-0.5">
+                    <div className="w-full bg-black/10 dark:bg-white/5 rounded-2xl h-36 flex items-end overflow-hidden p-1 shadow-inner">
                       <div
-                        className="w-full rounded-xl bg-gradient-to-t from-teal-500 to-emerald-400 transition-all duration-700 group-hover:brightness-110 shadow-md"
+                        className="w-full rounded-xl bg-gradient-to-t from-teal-500 via-emerald-400 to-cyan-300 transition-all duration-700 group-hover:brightness-125 group-hover:shadow-[0_0_15px_rgba(16,185,129,0.5)]"
                         style={{ height: `${heightPercent}%` }}
                       />
                     </div>
-                    <span className="text-[10px] font-bold text-[var(--text-muted)] mt-2">
+                    <span className="text-[10px] font-bold text-[var(--text-muted)] mt-2 group-hover:text-[var(--text-main)] transition-colors">
                       {m.month}
                     </span>
                   </div>
@@ -425,9 +429,9 @@ export const StudentProfileView: React.FC = () => {
           </div>
 
           {/* Bottom Average Callout */}
-          <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between text-xs">
-            <span className="font-medium text-emerald-700 dark:text-emerald-300">Average Attendance Rate:</span>
-            <span className="font-black text-emerald-600 dark:text-emerald-400">95.0% (Exemplary)</span>
+          <div className="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-between text-xs shadow-inner">
+            <span className="font-semibold text-emerald-400">Average Attendance Rate:</span>
+            <span className="font-black text-emerald-400">95.0% (Exemplary)</span>
           </div>
         </div>
       </div>

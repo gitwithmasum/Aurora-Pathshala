@@ -4,14 +4,15 @@
 
 :root {
   --bg-page: #F3F8FC;
-  --bg-card: #FFFFFF;
+  --bg-card: rgba(255, 255, 255, 0.88);
+  --bg-card-hover: rgba(255, 255, 255, 0.96);
   --bg-card-solid: #FFFFFF;
   --bg-sidebar: #063D3A;
   --sidebar-text: #E2F1E7;
   --sidebar-muted: #7EABA3;
-  --sidebar-active: #0A5C57;
+  --sidebar-active: linear-gradient(135deg, #0A5C57 0%, #087E83 100%);
   --sidebar-active-text: #FFFFFF;
-  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-border: rgba(255, 255, 255, 0.12);
   --primary: #087E83;
   --primary-hover: #076C70;
   --secondary: #0EA5A4;
@@ -22,56 +23,62 @@
   --text-main: #172B45;
   --text-muted: #718096;
   --text-inverse: #FFFFFF;
-  --border-subtle: #DFE8EE;
-  --border-strong: #C8D8E4;
-  --badge-bg: #E6F4F4;
+  --border-subtle: rgba(223, 232, 238, 0.85);
+  --border-strong: rgba(200, 216, 228, 0.9);
+  --border-glass: rgba(255, 255, 255, 0.6);
+  --badge-bg: rgba(8, 126, 131, 0.1);
   --badge-text: #087E83;
-  --card-shadow: 0 2px 12px -2px rgba(23, 43, 69, 0.06), 0 1px 3px 0 rgba(23, 43, 69, 0.04);
-  --header-bg: rgba(255, 255, 255, 0.92);
+  --card-shadow: 0 10px 30px -5px rgba(23, 43, 69, 0.08), 0 0 0 1px rgba(255, 255, 255, 0.8) inset;
+  --card-glow: 0 0 20px -3px rgba(8, 126, 131, 0.15);
+  --header-bg: rgba(255, 255, 255, 0.82);
 }
 
-/* THEME 02 — HYBRID AURORA (GREEN + BLUE) — As seen in Screenshot 2 */
+/* THEME 02 — HYBRID AURORA (GREEN + BLUE) — Apple Glassmorphism + Futuristic SaaS */
 html.theme-aurora,
 [data-theme='aurora'] {
   --bg-page: #05161A;
-  --bg-card: rgba(7, 46, 51, 0.65);
+  --bg-card: rgba(7, 46, 51, 0.55);
+  --bg-card-hover: rgba(12, 70, 78, 0.7);
   --bg-card-solid: #072E33;
-  --bg-sidebar: rgba(5, 31, 32, 0.92);
+  --bg-sidebar: rgba(5, 31, 32, 0.88);
   --sidebar-text: #DAF1DE;
   --sidebar-muted: #8EB69B;
-  --sidebar-active: linear-gradient(135deg, rgba(12, 112, 117, 0.9) 0%, rgba(15, 150, 156, 0.9) 100%);
+  --sidebar-active: linear-gradient(135deg, rgba(15, 150, 156, 0.9) 0%, rgba(12, 112, 117, 0.9) 100%);
   --sidebar-active-text: #FFFFFF;
-  --sidebar-border: rgba(142, 182, 155, 0.15);
+  --sidebar-border: rgba(142, 182, 155, 0.18);
   --primary: #0F969C;
   --primary-hover: #0C7075;
   --secondary: #6DA5C0;
-  --accent: #8EB69B;
+  --accent: #F59E0B;
   --success: #10B981;
   --warning: #F59E0B;
   --danger: #EF4444;
-  --text-main: #F0FDF4;
+  --text-main: #F4FBF8;
   --text-muted: #8EB69B;
   --text-inverse: #05161A;
   --border-subtle: rgba(15, 150, 156, 0.28);
-  --border-strong: rgba(142, 182, 155, 0.4);
-  --badge-bg: rgba(15, 150, 156, 0.2);
+  --border-strong: rgba(142, 182, 155, 0.45);
+  --border-glass: rgba(255, 255, 255, 0.14);
+  --badge-bg: rgba(15, 150, 156, 0.22);
   --badge-text: #8EB69B;
-  --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(15, 150, 156, 0.35);
-  --header-bg: rgba(5, 22, 26, 0.85);
+  --card-shadow: 0 16px 40px 0 rgba(0, 0, 0, 0.45), inset 0 1px 1px 0 rgba(255, 255, 255, 0.15);
+  --card-glow: 0 0 35px -5px rgba(15, 150, 156, 0.35);
+  --header-bg: rgba(5, 22, 26, 0.78);
 }
 
 /* THEME 03 — OCEAN (BLUE) */
 html.theme-ocean,
 [data-theme='ocean'] {
   --bg-page: #041014;
-  --bg-card: rgba(7, 30, 42, 0.72);
+  --bg-card: rgba(7, 30, 42, 0.62);
+  --bg-card-hover: rgba(10, 40, 56, 0.75);
   --bg-card-solid: #0A2230;
-  --bg-sidebar: rgba(5, 22, 30, 0.95);
+  --bg-sidebar: rgba(5, 22, 30, 0.92);
   --sidebar-text: #E0F2FE;
   --sidebar-muted: #7DD3FC;
   --sidebar-active: linear-gradient(135deg, #0284C7 0%, #0369A1 100%);
   --sidebar-active-text: #FFFFFF;
-  --sidebar-border: rgba(125, 211, 252, 0.15);
+  --sidebar-border: rgba(125, 211, 252, 0.18);
   --primary: #0284C7;
   --primary-hover: #0369A1;
   --secondary: #38BDF8;
@@ -84,10 +91,12 @@ html.theme-ocean,
   --text-inverse: #03131A;
   --border-subtle: rgba(56, 189, 248, 0.25);
   --border-strong: rgba(56, 189, 248, 0.45);
+  --border-glass: rgba(255, 255, 255, 0.15);
   --badge-bg: rgba(2, 132, 199, 0.2);
   --badge-text: #7DD3FC;
-  --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(56, 189, 248, 0.3);
-  --header-bg: rgba(4, 16, 20, 0.85);
+  --card-shadow: 0 16px 40px 0 rgba(0, 0, 0, 0.5), inset 0 1px 1px 0 rgba(255, 255, 255, 0.18);
+  --card-glow: 0 0 35px -5px rgba(2, 132, 199, 0.35);
+  --header-bg: rgba(4, 16, 20, 0.8);
 }
 
 body {
@@ -95,22 +104,83 @@ body {
   color: var(--text-main);
   min-height: 100vh;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  overflow-x: hidden;
 }
 
-/* Glassmorphism utility classes */
+/* =================================================== */
+/* APPLE GLASSMORPHISM & FUTURISTIC SAAS UTILITIES     */
+/* =================================================== */
+
 .glass-panel {
-  background-color: var(--bg-card);
+  background: var(--bg-card);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--card-shadow);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-panel:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--card-shadow), var(--card-glow);
+}
+
+.glass-floating {
+  background: var(--bg-card);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid var(--border-glass);
+  box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.glass-island-header {
+  background: var(--header-bg);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.glass-pill {
+  background: rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border-subtle);
-  box-shadow: var(--card-shadow);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.glass-header {
-  background-color: var(--header-bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--border-subtle);
+.glass-pill:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+
+/* Glowing Neon Elements */
+.glow-emerald {
+  box-shadow: 0 0 25px -2px rgba(15, 150, 156, 0.5), inset 0 0 12px rgba(16, 185, 129, 0.3);
+}
+
+.glow-gold {
+  box-shadow: 0 0 25px -2px rgba(245, 158, 11, 0.45);
+}
+
+/* Shimmer Animation */
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.animate-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.animate-shimmer::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+  animation: shimmer 2.5s infinite;
 }
 
 /* Custom Scrollbars */

@@ -34,24 +34,25 @@ export const FeeManagementView: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header and Sub-tabs */}
-      <div className="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="glass-panel rounded-3xl p-5 sm:p-7 relative overflow-hidden flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
         <div>
-          <h2 className="text-lg sm:text-xl font-black text-[var(--text-main)] flex items-center gap-2">
+          <h2 className="text-lg sm:text-xl font-black text-[var(--text-main)] flex items-center gap-2.5 tracking-tight">
             <Receipt className="w-5 h-5 text-[var(--primary)]" />
             <span>Fee & Financial Management</span>
           </h2>
-          <p className="text-xs text-[var(--text-muted)]">
+          <p className="text-xs text-[var(--text-muted)] font-medium mt-0.5">
             Academic Session {currentSession} • Auditable Ledger & Real-time Due Collection
           </p>
         </div>
 
         {/* Tab Buttons */}
-        <div className="flex items-center space-x-1.5 p-1 rounded-2xl bg-black/5 dark:bg-white/5 border border-[var(--border-subtle)] text-xs font-semibold">
+        <div className="flex items-center space-x-1.5 p-1.5 rounded-2xl bg-black/10 dark:bg-white/5 border border-[var(--border-subtle)] text-xs font-bold">
           <button
             onClick={() => setActiveTab('collection')}
-            className={`px-3 py-1.5 rounded-xl transition-all ${
+            className={`px-3.5 py-1.5 rounded-xl transition-all ${
               activeTab === 'collection'
-                ? 'bg-[var(--primary)] text-white shadow-md'
+                ? 'bg-gradient-to-r from-[var(--primary)] to-teal-500 text-white shadow-md'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
             }`}
           >
@@ -59,9 +60,9 @@ export const FeeManagementView: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab('defaulters')}
-            className={`px-3 py-1.5 rounded-xl transition-all ${
+            className={`px-3.5 py-1.5 rounded-xl transition-all ${
               activeTab === 'defaulters'
-                ? 'bg-[var(--primary)] text-white shadow-md'
+                ? 'bg-gradient-to-r from-[var(--primary)] to-teal-500 text-white shadow-md'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
             }`}
           >
@@ -69,9 +70,9 @@ export const FeeManagementView: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab('structures')}
-            className={`px-3 py-1.5 rounded-xl transition-all ${
+            className={`px-3.5 py-1.5 rounded-xl transition-all ${
               activeTab === 'structures'
-                ? 'bg-[var(--primary)] text-white shadow-md'
+                ? 'bg-gradient-to-r from-[var(--primary)] to-teal-500 text-white shadow-md'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
             }`}
           >
@@ -79,9 +80,9 @@ export const FeeManagementView: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab('reversals')}
-            className={`px-3 py-1.5 rounded-xl transition-all ${
+            className={`px-3.5 py-1.5 rounded-xl transition-all ${
               activeTab === 'reversals'
-                ? 'bg-[var(--primary)] text-white shadow-md'
+                ? 'bg-gradient-to-r from-[var(--primary)] to-teal-500 text-white shadow-md'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
             }`}
           >

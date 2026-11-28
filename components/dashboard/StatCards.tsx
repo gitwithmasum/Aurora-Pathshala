@@ -13,7 +13,8 @@ export const StatCards: React.FC = () => {
       change: sampleDashboardStats.studentsGrowth,
       isPositive: true,
       icon: Users,
-      colorClass: 'text-blue-500 bg-blue-500/10 border-blue-500/20',
+      colorClass: 'text-blue-400 bg-blue-500/15 border-blue-400/30',
+      glowClass: 'group-hover:shadow-[0_0_25px_rgba(37,99,235,0.25)]',
       sparklineColor: '#2563EB',
     },
     {
@@ -23,7 +24,8 @@ export const StatCards: React.FC = () => {
       change: sampleDashboardStats.presentGrowth,
       isPositive: true,
       icon: CheckCircle2,
-      colorClass: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+      colorClass: 'text-emerald-400 bg-emerald-500/15 border-emerald-400/30',
+      glowClass: 'group-hover:shadow-[0_0_25px_rgba(16,185,129,0.25)]',
       sparklineColor: '#10B981',
     },
     {
@@ -33,7 +35,8 @@ export const StatCards: React.FC = () => {
       change: sampleDashboardStats.pendingFeesTrend,
       isPositive: false,
       icon: Wallet,
-      colorClass: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
+      colorClass: 'text-amber-400 bg-amber-500/15 border-amber-400/30',
+      glowClass: 'group-hover:shadow-[0_0_25px_rgba(245,158,11,0.25)]',
       sparklineColor: '#F59E0B',
     },
     {
@@ -43,35 +46,39 @@ export const StatCards: React.FC = () => {
       change: sampleDashboardStats.staffGrowth,
       isPositive: true,
       icon: UserCheck,
-      colorClass: 'text-purple-500 bg-purple-500/10 border-purple-500/20',
+      colorClass: 'text-purple-400 bg-purple-500/15 border-purple-400/30',
+      glowClass: 'group-hover:shadow-[0_0_25px_rgba(139,92,246,0.25)]',
       sparklineColor: '#8B5CF6',
     },
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
       {stats.map((stat) => {
         const IconComponent = stat.icon;
         return (
           <div
             key={stat.id}
-            className="glass-panel rounded-2xl p-4 transition-all duration-300 hover:translate-y-[-2px] flex items-center justify-between"
+            className={`glass-panel group rounded-3xl p-5 transition-all duration-300 hover:-translate-y-1 hover:border-[var(--primary)] flex items-center justify-between relative overflow-hidden ${stat.glowClass}`}
           >
+            {/* Subtle light reflection on top */}
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none" />
+
             <div className="flex items-center space-x-3.5">
               <div
-                className={`w-11 h-11 rounded-2xl flex items-center justify-center border shadow-inner ${stat.colorClass}`}
+                className={`w-12 h-12 rounded-2xl flex items-center justify-center border shadow-lg transition-transform duration-300 group-hover:scale-110 ${stat.colorClass}`}
               >
-                <IconComponent className="w-5 h-5" />
+                <IconComponent className="w-6 h-6" />
               </div>
               <div>
-                <p className="text-xs font-medium text-[var(--text-muted)]">{stat.label}</p>
+                <p className="text-xs font-semibold text-[var(--text-muted)] tracking-wide">{stat.label}</p>
                 <div className="flex items-baseline space-x-2 mt-0.5">
-                  <h3 className="text-xl sm:text-2xl font-extrabold text-[var(--text-main)] tracking-tight">
+                  <h3 className="text-2xl sm:text-3xl font-black text-[var(--text-main)] tracking-tight">
                     {stat.value}
                   </h3>
                   <span
-                    className={`inline-flex items-center text-[11px] font-bold ${
-                      stat.isPositive ? 'text-emerald-500' : 'text-red-500'
+                    className={`inline-flex items-center text-[11px] font-black px-1.5 py-0.5 rounded-md ${
+                      stat.isPositive ? 'text-emerald-500 bg-emerald-500/10' : 'text-red-500 bg-red-500/10'
                     }`}
                   >
                     {stat.isPositive ? (
@@ -86,8 +93,8 @@ export const StatCards: React.FC = () => {
             </div>
 
             {/* Sparkline mini-indicator */}
-            <div className="w-16 h-8 hidden xl:flex items-center justify-end">
-              <svg viewBox="0 0 60 25" className="w-full h-full opacity-70">
+            <div className="w-16 h-9 hidden xl:flex items-center justify-end opacity-75 group-hover:opacity-100 transition-opacity">
+              <svg viewBox="0 0 60 25" className="w-full h-full">
                 <path
                   d={
                     stat.isPositive
@@ -96,7 +103,7 @@ export const StatCards: React.FC = () => {
                   }
                   fill="none"
                   stroke={stat.sparklineColor}
-                  strokeWidth="2.5"
+                  strokeWidth="2.8"
                   strokeLinecap="round"
                 />
               </svg>

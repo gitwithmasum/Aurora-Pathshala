@@ -28,13 +28,14 @@ export const AllStudentsView: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header and Controls */}
-      <div className="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div className="glass-panel rounded-3xl p-5 sm:p-7 relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
         <div>
-          <h2 className="text-lg sm:text-xl font-black text-[var(--text-main)] flex items-center gap-2">
+          <h2 className="text-lg sm:text-xl font-black text-[var(--text-main)] flex items-center gap-2.5 tracking-tight">
             <Users className="w-5 h-5 text-[var(--primary)]" />
             <span>Students Directory</span>
           </h2>
-          <p className="text-xs text-[var(--text-muted)]">
+          <p className="text-xs text-[var(--text-muted)] font-medium mt-0.5">
             Total {students.length} enrolled students in Academic Session {currentSession}
           </p>
         </div>
@@ -44,7 +45,7 @@ export const AllStudentsView: React.FC = () => {
           <select
             value={selectedClass}
             onChange={(e) => setSelectedClass(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-main)] font-semibold"
+            className="px-3.5 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-main)] font-bold focus:outline-none focus:ring-2 focus:ring-[var(--primary)] shadow-sm"
           >
             <option value="All">All Classes</option>
             {['6', '7', '8', '9', '10', '11', '12'].map((c) => (
@@ -54,20 +55,20 @@ export const AllStudentsView: React.FC = () => {
 
           {/* Search Input */}
           <div className="relative flex-1 sm:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
             <input
               type="text"
               placeholder="Search by name, ID, phone..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] focus:ring-2 focus:ring-[var(--primary)]"
+              className="w-full pl-10 pr-3.5 py-2 text-xs rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] shadow-inner"
             />
           </div>
 
           {/* New Admission Button */}
           <button
             onClick={() => setShowAdmissionModal(true)}
-            className="flex items-center space-x-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-lg shadow-emerald-600/30 transition-all"
+            className="flex items-center space-x-2 px-5 py-2 rounded-2xl text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-400 hover:brightness-110 text-white shadow-lg shadow-emerald-500/25 transition-all active:scale-98"
           >
             <UserPlus className="w-4 h-4" />
             <span>New Admission</span>

@@ -116,12 +116,13 @@ export const Sidebar: React.FC = () => {
 
   return (
     <aside
-      className={`fixed top-0 left-0 h-screen z-40 transition-all duration-300 flex flex-col justify-between select-none ${
+      className={`fixed top-0 left-0 h-screen z-40 transition-all duration-300 flex flex-col justify-between select-none backdrop-blur-2xl ${
         sidebarCollapsed ? 'w-20' : 'w-64'
       }`}
       style={{
         backgroundColor: 'var(--bg-sidebar)',
         borderRight: '1px solid var(--sidebar-border)',
+        boxShadow: '4px 0 35px -5px rgba(0, 0, 0, 0.35)',
       }}
     >
       {/* Top Branding & User Profile */}
@@ -134,7 +135,7 @@ export const Sidebar: React.FC = () => {
               <img
                 src="/logos/aurora_pathshala_brand.png"
                 alt="Aurora Pathshala"
-                className="w-full h-auto max-h-24 sm:max-h-28 object-contain filter drop-shadow-[0_4px_16px_rgba(245,158,11,0.45)] transition-transform duration-300 hover:scale-105"
+                className="w-full h-auto max-h-24 sm:max-h-28 object-contain filter drop-shadow-[0_6px_20px_rgba(245,158,11,0.45)] transition-transform duration-300 hover:scale-105"
               />
             </div>
           ) : (
@@ -146,8 +147,8 @@ export const Sidebar: React.FC = () => {
 
         {/* Current User Card */}
         <div
-          className={`rounded-2xl p-2.5 flex items-center justify-between border border-white/10 transition-all ${
-            sidebarCollapsed ? 'justify-center' : 'bg-black/20'
+          className={`rounded-2xl p-2.5 flex items-center justify-between border border-white/10 transition-all duration-200 ${
+            sidebarCollapsed ? 'justify-center' : 'bg-black/25 backdrop-blur-md shadow-inner hover:border-white/20'
           }`}
         >
           <div className="flex items-center space-x-2.5">
@@ -156,7 +157,7 @@ export const Sidebar: React.FC = () => {
               <img
                 src={currentUser.avatarUrl}
                 alt={currentUser.name}
-                className="w-8 h-8 rounded-full object-cover ring-1 ring-emerald-400/50"
+                className="w-8 h-8 rounded-full object-cover ring-2 ring-emerald-400/50 shadow-md"
               />
               <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-[var(--bg-sidebar)]" />
             </div>
@@ -168,7 +169,7 @@ export const Sidebar: React.FC = () => {
                 <p className="text-[10px] text-emerald-300 leading-tight">Super Administrator</p>
                 <div className="flex items-center space-x-1 mt-0.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="text-[9px] text-emerald-400 font-semibold uppercase">Online</span>
+                  <span className="text-[9px] text-emerald-400 font-bold uppercase tracking-wider">Online</span>
                 </div>
               </div>
             )}
@@ -183,10 +184,10 @@ export const Sidebar: React.FC = () => {
         <div>
           <button
             onClick={() => setActiveView('dashboard')}
-            className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-2xl text-xs font-bold transition-all shadow-md ${
+            className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-2xl text-xs font-bold transition-all duration-200 shadow-md ${
               activeView === 'dashboard'
-                ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-white shadow-emerald-500/25 ring-1 ring-white/20'
-                : 'text-[var(--sidebar-text)] hover:bg-white/10'
+                ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-white shadow-emerald-500/30 ring-1 ring-white/30 scale-[1.02]'
+                : 'text-[var(--sidebar-text)] hover:bg-white/10 hover:translate-x-1'
             } ${sidebarCollapsed ? 'justify-center px-0' : ''}`}
             title="Dashboard"
           >
@@ -199,7 +200,7 @@ export const Sidebar: React.FC = () => {
         {navigationGroups.map((grp) => (
           <div key={grp.group} className="space-y-1">
             {!sidebarCollapsed && (
-              <h3 className="text-[10px] font-bold tracking-wider text-[var(--sidebar-muted)] px-3 uppercase">
+              <h3 className="text-[10px] font-black tracking-widest text-[var(--sidebar-muted)] px-3 uppercase opacity-90">
                 {grp.group}
               </h3>
             )}
@@ -217,16 +218,16 @@ export const Sidebar: React.FC = () => {
                         setActiveView(item.id);
                       }
                     }}
-                    className={`w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs transition-all ${
+                    className={`w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs transition-all duration-200 ${
                       isActive
-                        ? 'bg-[var(--sidebar-active)] text-white font-semibold shadow-sm border border-white/10'
+                        ? 'bg-[var(--sidebar-active)] text-white font-bold shadow-md border border-white/20 scale-[1.01]'
                         : item.isDanger
-                        ? 'text-red-400 hover:bg-red-500/10'
-                        : 'text-[var(--sidebar-text)] hover:bg-white/10'
+                        ? 'text-red-400 hover:bg-red-500/15'
+                        : 'text-[var(--sidebar-text)] hover:bg-white/10 hover:translate-x-0.5'
                     } ${sidebarCollapsed ? 'justify-center px-0' : ''}`}
                     title={item.label}
                   >
-                    <IconComponent className="w-4 h-4 flex-shrink-0 opacity-80" />
+                    <IconComponent className="w-4 h-4 flex-shrink-0 opacity-85" />
                     {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                   </button>
                 );
