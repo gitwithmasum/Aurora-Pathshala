@@ -126,19 +126,20 @@ export const Sidebar: React.FC = () => {
     >
       {/* Top Branding & User Profile */}
       <div className="p-4 border-b border-[var(--sidebar-border)]">
-        {/* School Crest Logo */}
-        <div className="flex items-center space-x-3 mb-4">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-amber-400 to-yellow-200 flex items-center justify-center shadow-lg ring-2 ring-amber-300/30 flex-shrink-0">
-            <span className="text-xl">🎓</span>
-          </div>
-          {!sidebarCollapsed && (
-            <div className="overflow-hidden">
-              <h2 className="text-sm font-bold text-white tracking-tight truncate leading-tight">
-                {schoolSettings.schoolName}
-              </h2>
-              <p className="text-[10px] text-emerald-300 tracking-wide font-medium">
-                {schoolSettings.tagline}
-              </p>
+        {/* School Brand Logo */}
+        <div className="flex items-center justify-center mb-4">
+          {!sidebarCollapsed ? (
+            <div className="w-full px-1 py-1 flex items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logos/aurora_pathshala_brand.png"
+                alt="Aurora Pathshala"
+                className="w-full h-auto max-h-12 object-contain filter drop-shadow-[0_2px_10px_rgba(245,158,11,0.3)] transition-transform duration-300 hover:scale-105"
+              />
+            </div>
+          ) : (
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-400 to-yellow-200 flex items-center justify-center shadow-lg ring-2 ring-amber-300/30 flex-shrink-0">
+              <span className="text-xl">🎓</span>
             </div>
           )}
         </div>

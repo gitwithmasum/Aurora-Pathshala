@@ -11,11 +11,11 @@ export default function LogosShowcasePage() {
   const logoSamples = [
     {
       id: 1,
-      title: 'Sample 01: The Royal Aurora Shield Crest',
-      badge: 'Traditional & Majestic',
-      description: 'Classic university shield crest combining an open book with glowing emerald & turquoise aurora ribbons rising into an eternal flame of knowledge, framed with golden laurel leaves.',
-      imageSrc: '/logos/aurora_pathshala_logo.jpg',
-      tags: ['Crest', 'Traditional', 'Gold & Emerald', 'Official Seal'],
+      title: 'Featured: 3D Metallic Aurora & Golden Pathshala',
+      badge: 'Official Design ⭐ Top Choice',
+      description: 'Futuristic silver chrome 3D letter "A" embracing an open golden book at its root, circled by a golden orbital ring with a radiant shining star, accompanied by bold golden "Pathshala" and graduation cap.',
+      imageSrc: '/logos/aurora_pathshala_brand.png',
+      tags: ['3D Chrome', 'Gold Orbit', 'Graduation Cap', 'Modern Brand'],
     },
     {
       id: 2,
@@ -27,11 +27,11 @@ export default function LogosShowcasePage() {
     },
     {
       id: 3,
-      title: 'Sample 03: Circular Academy Seal',
-      badge: 'Collegiate Emblem',
-      description: 'Round institutional seal featuring a graduation mortarboard cap, rising morning sun, open pages, and laurel wreath. Ideal for stamps, certificates, and ID cards.',
-      imageSrc: '/logos/sample_3_circular.jpg',
-      tags: ['Circular Seal', 'Collegiate', 'Stamp Ready', 'Academic'],
+      title: 'Sample 03: The Royal Aurora Shield Crest',
+      badge: 'Traditional & Majestic',
+      description: 'Classic university shield crest combining an open book with glowing emerald & turquoise aurora ribbons rising into an eternal flame of knowledge, framed with golden laurel leaves.',
+      imageSrc: '/logos/aurora_pathshala_logo.jpg',
+      tags: ['Crest', 'Traditional', 'Gold & Emerald', 'Official Seal'],
     },
   ];
 
