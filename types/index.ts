@@ -1,0 +1,175 @@
+export type ThemeMode = 'white' | 'aurora' | 'ocean';
+
+export type UserRole =
+  | 'super_admin'
+  | 'school_admin'
+  | 'principal'
+  | 'accountant'
+  | 'teacher'
+  | 'receptionist'
+  | 'librarian'
+  | 'transport_manager'
+  | 'parent'
+  | 'student';
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  avatarUrl: string;
+  phone?: string;
+  status: 'online' | 'offline' | 'away';
+}
+
+export interface AcademicSession {
+  id: string;
+  name: string; // e.g. "2027-28"
+  startDate: string;
+  endDate: string;
+  isCurrent: boolean;
+}
+
+export interface SchoolClass {
+  id: string;
+  name: string; // e.g. "Class 10"
+  numericValue: number;
+  capacity: number;
+  classTeacher?: string;
+}
+
+export interface Section {
+  id: string;
+  classId: string;
+  name: string; // e.g. "A"
+  capacity: number;
+}
+
+export interface SubjectItem {
+  id: string;
+  code: string;
+  name: string;
+  teacher: string;
+  maxMarks: number;
+  obtainedMarks?: number;
+  percentage?: number;
+  grade?: string;
+  status?: 'Excellent' | 'Good' | 'Average' | 'Needs Improvement';
+}
+
+export interface FeeTransaction {
+  id: string;
+  receiptNo: string;
+  feeType: string;
+  month: string;
+  amount: number;
+  paid: number;
+  balance: number;
+  date: string;
+  mode: 'Cash' | 'Bank' | 'Online' | 'MFS (bKash/Nagad)';
+  status: 'Paid' | 'Partial' | 'Pending';
+  remarks?: string;
+}
+
+export interface StudentFeeSummary {
+  totalFee: number;
+  paidAmount: number;
+  balance: number;
+  admissionFee: number;
+  tuitionFee: number;
+  others: number;
+  currency: string; // e.g. "৳"
+}
+
+export interface Student {
+  id: string;
+  admissionNo: string; // e.g. "ADM002"
+  formNo?: string;
+  name: string;
+  photoUrl: string;
+  fatherName: string;
+  motherName: string;
+  guardianName: string;
+  contact: string;
+  altContact?: string;
+  email?: string;
+  dateOfBirth: string;
+  gender: 'Male' | 'Female' | 'Other';
+  bloodGroup?: string;
+  address: string;
+  district?: string;
+  division?: string;
+  postalCode?: string;
+  status: 'Active' | 'Archived' | 'Passed Out' | 'Suspended';
+  academicSession: string; // "2027-28"
+  class: string; // "10"
+  section: string; // "A"
+  roll: string; // "024"
+  admissionDate: string;
+  previousSchool?: string;
+  fees: StudentFeeSummary;
+  assignedSubjects: SubjectItem[];
+  feeTransactions: FeeTransaction[];
+  attendanceMonthly: { month: string; percentage: number }[];
+  remarks?: string;
+}
+
+export interface AttendanceRecord {
+  id: string;
+  studentId: string;
+  studentName: string;
+  roll: string;
+  date: string;
+  status: 'Present' | 'Absent' | 'Late' | 'Excused';
+  remarks?: string;
+}
+
+export interface StaffMember {
+  id: string;
+  employeeId: string;
+  name: string;
+  designation: string;
+  department: string;
+  joiningDate: string;
+  phone: string;
+  email: string;
+  basicSalary: number;
+  allowances: number;
+  deductions: number;
+  netSalary: number;
+  status: 'Active' | 'On Leave' | 'Resigned';
+  avatarUrl: string;
+}
+
+export interface ExamRecord {
+  id: string;
+  name: string;
+  academicSession: string;
+  className: string;
+  startDate: string;
+  endDate: string;
+  status: 'Upcoming' | 'Ongoing' | 'Completed';
+}
+
+export interface NoticeItem {
+  id: string;
+  title: string;
+  date: string;
+  targetRole: string;
+  content: string;
+  priority: 'High' | 'Normal' | 'Low';
+}
+
+export interface SchoolSettings {
+  schoolName: string;
+  tagline: string;
+  address: string;
+  phone: string;
+  email: string;
+  website: string;
+  establishedYear: string;
+  currencySymbol: string;
+  currencyName: string;
+  currentSession: string;
+  logoUrl?: string;
+}

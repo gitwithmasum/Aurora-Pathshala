@@ -1,0 +1,144 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-page: #F3F8FC;
+  --bg-card: #FFFFFF;
+  --bg-card-solid: #FFFFFF;
+  --bg-sidebar: #063D3A;
+  --sidebar-text: #E2F1E7;
+  --sidebar-muted: #7EABA3;
+  --sidebar-active: #0A5C57;
+  --sidebar-active-text: #FFFFFF;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --primary: #087E83;
+  --primary-hover: #076C70;
+  --secondary: #0EA5A4;
+  --accent: #2563EB;
+  --success: #16A36A;
+  --warning: #D97706;
+  --danger: #DC2626;
+  --text-main: #172B45;
+  --text-muted: #718096;
+  --text-inverse: #FFFFFF;
+  --border-subtle: #DFE8EE;
+  --border-strong: #C8D8E4;
+  --badge-bg: #E6F4F4;
+  --badge-text: #087E83;
+  --card-shadow: 0 2px 12px -2px rgba(23, 43, 69, 0.06), 0 1px 3px 0 rgba(23, 43, 69, 0.04);
+  --header-bg: rgba(255, 255, 255, 0.92);
+}
+
+/* THEME 02 — HYBRID AURORA (GREEN + BLUE) — As seen in Screenshot 2 */
+html.theme-aurora,
+[data-theme='aurora'] {
+  --bg-page: #05161A;
+  --bg-card: rgba(7, 46, 51, 0.65);
+  --bg-card-solid: #072E33;
+  --bg-sidebar: rgba(5, 31, 32, 0.92);
+  --sidebar-text: #DAF1DE;
+  --sidebar-muted: #8EB69B;
+  --sidebar-active: linear-gradient(135deg, rgba(12, 112, 117, 0.9) 0%, rgba(15, 150, 156, 0.9) 100%);
+  --sidebar-active-text: #FFFFFF;
+  --sidebar-border: rgba(142, 182, 155, 0.15);
+  --primary: #0F969C;
+  --primary-hover: #0C7075;
+  --secondary: #6DA5C0;
+  --accent: #8EB69B;
+  --success: #10B981;
+  --warning: #F59E0B;
+  --danger: #EF4444;
+  --text-main: #F0FDF4;
+  --text-muted: #8EB69B;
+  --text-inverse: #05161A;
+  --border-subtle: rgba(15, 150, 156, 0.28);
+  --border-strong: rgba(142, 182, 155, 0.4);
+  --badge-bg: rgba(15, 150, 156, 0.2);
+  --badge-text: #8EB69B;
+  --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(15, 150, 156, 0.35);
+  --header-bg: rgba(5, 22, 26, 0.85);
+}
+
+/* THEME 03 — OCEAN (BLUE) */
+html.theme-ocean,
+[data-theme='ocean'] {
+  --bg-page: #041014;
+  --bg-card: rgba(7, 30, 42, 0.72);
+  --bg-card-solid: #0A2230;
+  --bg-sidebar: rgba(5, 22, 30, 0.95);
+  --sidebar-text: #E0F2FE;
+  --sidebar-muted: #7DD3FC;
+  --sidebar-active: linear-gradient(135deg, #0284C7 0%, #0369A1 100%);
+  --sidebar-active-text: #FFFFFF;
+  --sidebar-border: rgba(125, 211, 252, 0.15);
+  --primary: #0284C7;
+  --primary-hover: #0369A1;
+  --secondary: #38BDF8;
+  --accent: #60A5FA;
+  --success: #10B981;
+  --warning: #F59E0B;
+  --danger: #EF4444;
+  --text-main: #F0F9FF;
+  --text-muted: #7DD3FC;
+  --text-inverse: #03131A;
+  --border-subtle: rgba(56, 189, 248, 0.25);
+  --border-strong: rgba(56, 189, 248, 0.45);
+  --badge-bg: rgba(2, 132, 199, 0.2);
+  --badge-text: #7DD3FC;
+  --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(56, 189, 248, 0.3);
+  --header-bg: rgba(4, 16, 20, 0.85);
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  min-height: 100vh;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+}
+
+/* Glassmorphism utility classes */
+.glass-panel {
+  background-color: var(--bg-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--card-shadow);
+}
+
+.glass-header {
+  background-color: var(--header-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Print styles for Report Cards, ID Cards and Receipts */
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}
