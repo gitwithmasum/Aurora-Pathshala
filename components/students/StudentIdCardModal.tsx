@@ -45,14 +45,15 @@ export const StudentIdCardModal: React.FC<Props> = ({ student, isOpen, onClose }
         >
           {/* Card Header */}
           <div className="text-center pb-3 border-b border-white/20">
-            <div className="w-8 h-8 mx-auto rounded-full bg-amber-400 flex items-center justify-center text-sm shadow mb-1">
-              🎓
+            <div className="w-48 mx-auto mb-1 flex items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logos/aurora_pathshala_brand.png"
+                alt="Aurora Pathshala"
+                className="w-full h-auto max-h-14 object-contain filter drop-shadow-[0_2px_8px_rgba(245,158,11,0.4)]"
+              />
             </div>
-            <h3 className="font-extrabold text-sm tracking-wide text-amber-200 uppercase leading-tight">
-              {schoolSettings.schoolName}
-            </h3>
-            <p className="text-[9px] text-emerald-200">{schoolSettings.tagline}</p>
-            <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[8px] font-bold bg-emerald-500/30 text-emerald-300 border border-emerald-400/40">
+            <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[8px] font-bold bg-emerald-500/30 text-emerald-300 border border-emerald-400/40">
               STUDENT IDENTITY CARD • {student.academicSession}
             </span>
           </div>

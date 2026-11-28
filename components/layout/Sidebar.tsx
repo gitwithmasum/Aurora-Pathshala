@@ -127,15 +127,23 @@ export const Sidebar: React.FC = () => {
       {/* Top Branding & User Profile */}
       <div className="p-4 border-b border-[var(--sidebar-border)]">
         {/* School Brand Logo */}
-        <div className="flex items-center justify-center mb-4">
+        <div className="flex flex-col items-center justify-center mb-4 pt-1">
           {!sidebarCollapsed ? (
-            <div className="w-full px-1 py-1 flex items-center justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/logos/aurora_pathshala_brand.png"
-                alt="Aurora Pathshala"
-                className="w-full h-auto max-h-12 object-contain filter drop-shadow-[0_2px_10px_rgba(245,158,11,0.3)] transition-transform duration-300 hover:scale-105"
-              />
+            <div className="w-full flex flex-col items-center justify-center group px-1">
+              <div className="w-full flex items-center justify-center py-1">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/logos/aurora_pathshala_brand.png"
+                  alt="Aurora Pathshala"
+                  className="w-full h-auto max-h-24 sm:max-h-28 object-contain filter drop-shadow-[0_4px_16px_rgba(245,158,11,0.45)] transition-transform duration-300 group-hover:scale-105"
+                />
+              </div>
+              {/* Enhanced High-Contrast Tagline Badge */}
+              <div className="mt-1.5 flex items-center justify-center space-x-1.5 px-3 py-1 rounded-full bg-black/40 border border-amber-400/30 shadow-md">
+                <span className="text-[10px] font-black tracking-[0.22em] text-amber-300 uppercase">
+                  LEARN <span className="text-emerald-400 mx-0.5">•</span> GROW <span className="text-emerald-400 mx-0.5">•</span> ACHIEVE
+                </span>
+              </div>
             </div>
           ) : (
             <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-400 to-yellow-200 flex items-center justify-center shadow-lg ring-2 ring-amber-300/30 flex-shrink-0">

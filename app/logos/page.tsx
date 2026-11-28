@@ -96,7 +96,7 @@ export default function LogosShowcasePage() {
             >
               <div>
                 {/* Visual Image Preview */}
-                <div className="w-full aspect-square rounded-2xl bg-white p-4 flex items-center justify-center overflow-hidden shadow-inner mb-4 relative group">
+                <div className="w-full aspect-[16/10] rounded-2xl bg-white p-2.5 flex items-center justify-center overflow-hidden shadow-inner mb-4 relative group">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={sample.imageSrc}
