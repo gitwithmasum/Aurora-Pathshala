@@ -321,13 +321,16 @@ export const Sidebar: React.FC = () => {
 
   return (
     <aside
-      className={`fixed top-0 left-0 h-screen z-40 transition-all duration-300 flex flex-col justify-between select-none backdrop-blur-2xl ${
-        sidebarCollapsed ? 'w-20' : 'w-64'
+      className={`fixed top-3 left-3 bottom-3 z-40 transition-all duration-300 flex flex-col justify-between select-none rounded-[32px] overflow-hidden ${
+        sidebarCollapsed ? 'w-20' : 'w-64 sm:w-[268px]'
       }`}
       style={{
         backgroundColor: 'var(--bg-sidebar)',
-        borderRight: '1px solid var(--sidebar-border)',
-        boxShadow: '4px 0 35px -5px rgba(0, 0, 0, 0.35)',
+        backdropFilter: 'blur(32px) saturate(190%)',
+        WebkitBackdropFilter: 'blur(32px) saturate(190%)',
+        border: '1px solid var(--sidebar-border)',
+        boxShadow:
+          '0 20px 50px -10px rgba(0, 0, 0, 0.45), 0 0 25px -5px rgba(15, 150, 156, 0.2), inset 0 1px 1px 0 rgba(255, 255, 255, 0.25)',
       }}
     >
       {/* Top Branding & Mode Toggle Segment */}
