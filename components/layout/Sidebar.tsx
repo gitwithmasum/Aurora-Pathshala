@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   LayoutDashboard,
   UserPlus,
@@ -26,20 +26,215 @@ import {
   ShieldCheck,
   KeyRound,
   LogOut,
-  ChevronDown,
   Sparkles,
+  Check,
+  Rows3,
+  LayoutGrid,
+  SlidersHorizontal,
+  Bell,
+  Search,
+  X,
+  UserCheck,
 } from 'lucide-react';
 import { useAcademic } from '@/lib/academic-context';
+
+interface BentoModule {
+  id: string;
+  label: string;
+  shortLabel: string;
+  category: string;
+  icon: React.ElementType;
+  colorClass: string;
+  glowClass: string;
+  badge?: string;
+}
 
 export const Sidebar: React.FC = () => {
   const {
     activeView,
     setActiveView,
     sidebarCollapsed,
-    currentUser,
     schoolSettings,
   } = useAcademic();
 
+  const [sidebarMode, setSidebarMode] = useState<'pods' | 'grid'>('pods');
+  const [showFilterInput, setShowFilterInput] = useState(false);
+  const [filterQuery, setFilterQuery] = useState('');
+
+  // 18 Bento Grid Modules (MODULES // BENTO GRID)
+  const bentoModules: BentoModule[] = [
+    {
+      id: 'dashboard',
+      label: 'Dashboard',
+      shortLabel: 'Overview',
+      category: 'MAIN',
+      icon: LayoutDashboard,
+      colorClass: 'from-emerald-400 to-teal-500 text-white',
+      glowClass: 'shadow-emerald-500/30',
+      badge: 'Live',
+    },
+    {
+      id: 'all-students',
+      label: 'All Students',
+      shortLabel: 'Directory',
+      category: 'STUDENTS',
+      icon: Users,
+      colorClass: 'from-blue-400 to-cyan-500 text-white',
+      glowClass: 'shadow-blue-500/30',
+      badge: '1.2k',
+    },
+    {
+      id: 'new-admission',
+      label: 'New Admission',
+      shortLabel: 'Enrollment',
+      category: 'STUDENTS',
+      icon: GraduationCap,
+      colorClass: 'from-indigo-400 to-sky-400 text-white',
+      glowClass: 'shadow-indigo-500/30',
+      badge: 'New',
+    },
+    {
+      id: 'student-profile',
+      label: 'Student Bio',
+      shortLabel: 'Profile 360°',
+      category: 'STUDENTS',
+      icon: UserCheck,
+      colorClass: 'from-teal-400 to-emerald-400 text-white',
+      glowClass: 'shadow-teal-500/30',
+    },
+    {
+      id: 'fee-collection',
+      label: 'Fee Collect',
+      shortLabel: 'Counter POS',
+      category: 'FEES',
+      icon: CreditCard,
+      colorClass: 'from-emerald-500 to-green-400 text-white',
+      glowClass: 'shadow-emerald-500/30',
+      badge: '৳ Cash',
+    },
+    {
+      id: 'quick-fee-collect',
+      label: 'Quick Pay',
+      shortLabel: 'Instant Due',
+      category: 'FEES',
+      icon: Zap,
+      colorClass: 'from-amber-400 to-orange-400 text-white',
+      glowClass: 'shadow-amber-500/30',
+      badge: 'Fast',
+    },
+    {
+      id: 'fee-structure',
+      label: 'Fee Structure',
+      shortLabel: 'Heads & Dues',
+      category: 'FEES',
+      icon: Receipt,
+      colorClass: 'from-teal-500 to-cyan-400 text-white',
+      glowClass: 'shadow-teal-500/30',
+    },
+    {
+      id: 'whatsapp-reminder',
+      label: 'Reminders',
+      shortLabel: 'WhatsApp',
+      category: 'FEES',
+      icon: MessageSquare,
+      colorClass: 'from-green-500 to-emerald-400 text-white',
+      glowClass: 'shadow-green-500/30',
+    },
+    {
+      id: 'attendance',
+      label: 'Attendance',
+      shortLabel: 'Roll Call',
+      category: 'ACADEMICS',
+      icon: CalendarCheck,
+      colorClass: 'from-cyan-400 to-blue-500 text-white',
+      glowClass: 'shadow-cyan-500/30',
+      badge: '95%',
+    },
+    {
+      id: 'exams',
+      label: 'Examinations',
+      shortLabel: 'Term Tests',
+      category: 'ACADEMICS',
+      icon: Award,
+      colorClass: 'from-amber-400 to-yellow-300 text-slate-950',
+      glowClass: 'shadow-amber-500/30',
+    },
+    {
+      id: 'marks-entry',
+      label: 'Marks Entry',
+      shortLabel: 'Grade Book',
+      category: 'ACADEMICS',
+      icon: ClipboardList,
+      colorClass: 'from-purple-400 to-indigo-500 text-white',
+      glowClass: 'shadow-purple-500/30',
+    },
+    {
+      id: 'class-result',
+      label: 'Class Results',
+      shortLabel: 'Tabulation',
+      category: 'ACADEMICS',
+      icon: FileSpreadsheet,
+      colorClass: 'from-pink-500 to-rose-400 text-white',
+      glowClass: 'shadow-pink-500/30',
+    },
+    {
+      id: 'subjects',
+      label: 'Subjects Map',
+      shortLabel: 'Curriculum',
+      category: 'ACADEMICS',
+      icon: BookOpen,
+      colorClass: 'from-sky-400 to-teal-400 text-white',
+      glowClass: 'shadow-sky-500/30',
+    },
+    {
+      id: 'staff-management',
+      label: 'Staff Faculty',
+      shortLabel: 'HR Directory',
+      category: 'STAFF',
+      icon: Briefcase,
+      colorClass: 'from-violet-400 to-purple-500 text-white',
+      glowClass: 'shadow-violet-500/30',
+    },
+    {
+      id: 'salary-management',
+      label: 'Staff Payroll',
+      shortLabel: 'Disbursement',
+      category: 'STAFF',
+      icon: DollarSign,
+      colorClass: 'from-emerald-400 to-teal-400 text-white',
+      glowClass: 'shadow-emerald-500/30',
+    },
+    {
+      id: 'expenses',
+      label: 'Cashbook',
+      shortLabel: 'Inflow & Vouchers',
+      category: 'FINANCE',
+      icon: TrendingUp,
+      colorClass: 'from-rose-400 to-amber-400 text-white',
+      glowClass: 'shadow-rose-500/30',
+    },
+    {
+      id: 'notices',
+      label: 'Notice Board',
+      shortLabel: 'Circulars',
+      category: 'COMMUNICATION',
+      icon: Bell,
+      colorClass: 'from-blue-400 to-indigo-400 text-white',
+      glowClass: 'shadow-blue-500/30',
+      badge: '3 New',
+    },
+    {
+      id: 'system-settings',
+      label: 'School OS',
+      shortLabel: 'Configuration',
+      category: 'ADMIN',
+      icon: ShieldCheck,
+      colorClass: 'from-slate-400 to-teal-500 text-white',
+      glowClass: 'shadow-slate-500/30',
+    },
+  ];
+
+  // Pods Navigation Groups (NAVIGATION // PODS)
   const navigationGroups = [
     {
       group: 'STUDENTS',
@@ -114,6 +309,15 @@ export const Sidebar: React.FC = () => {
     },
   ];
 
+  // Filtering for Bento modules
+  const filteredBentoModules = bentoModules.filter((m) =>
+    filterQuery.trim() === ''
+      ? true
+      : m.label.toLowerCase().includes(filterQuery.toLowerCase()) ||
+        m.shortLabel.toLowerCase().includes(filterQuery.toLowerCase()) ||
+        m.category.toLowerCase().includes(filterQuery.toLowerCase())
+  );
+
   return (
     <aside
       className={`fixed top-0 left-0 h-screen z-40 transition-all duration-300 flex flex-col justify-between select-none backdrop-blur-2xl ${
@@ -125,10 +329,10 @@ export const Sidebar: React.FC = () => {
         boxShadow: '4px 0 35px -5px rgba(0, 0, 0, 0.35)',
       }}
     >
-      {/* Top Branding & User Profile */}
+      {/* Top Branding & Mode Toggle Segment */}
       <div className="p-4 border-b border-[var(--sidebar-border)]">
         {/* School Brand Logo */}
-        <div className="flex items-center justify-center mb-4 pt-1">
+        <div className="flex items-center justify-center mb-3 pt-1">
           {!sidebarCollapsed ? (
             <div className="w-full flex items-center justify-center px-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -145,96 +349,299 @@ export const Sidebar: React.FC = () => {
           )}
         </div>
 
-        {/* Current User Card */}
-        <div
-          className={`rounded-2xl p-2.5 flex items-center justify-between border border-white/10 transition-all duration-200 ${
-            sidebarCollapsed ? 'justify-center' : 'bg-black/25 backdrop-blur-md shadow-inner hover:border-white/20'
-          }`}
-        >
-          <div className="flex items-center space-x-2.5">
-            <div className="relative">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={currentUser.avatarUrl}
-                alt={currentUser.name}
-                className="w-8 h-8 rounded-full object-cover ring-2 ring-emerald-400/50 shadow-md"
-              />
-              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-[var(--bg-sidebar)]" />
+        {/* Sidebar Segmented Toggle: [ ✓ Pods | Grid ] + Settings Button (Matching Screenshot 2) */}
+        {!sidebarCollapsed ? (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-1.5">
+              {/* Capsule Segmented Control */}
+              <div className="flex-1 rounded-full bg-black/40 border border-white/10 p-1 flex items-center justify-between shadow-inner">
+                {/* Pods Mode Button */}
+                <button
+                  onClick={() => setSidebarMode('pods')}
+                  className={`flex-1 py-1 px-2.5 rounded-full text-xs transition-all duration-200 flex items-center justify-center space-x-1.5 ${
+                    sidebarMode === 'pods'
+                      ? 'bg-[#38BDF8] text-[#05161A] shadow-md shadow-[#38BDF8]/30 font-black scale-[1.02]'
+                      : 'text-[var(--sidebar-muted)] hover:text-white font-medium'
+                  }`}
+                  title="Pods View (Tactile Rows)"
+                >
+                  {sidebarMode === 'pods' && <Check className="w-3 h-3 stroke-[3]" />}
+                  <Rows3 className="w-3.5 h-3.5" />
+                  <span>Pods</span>
+                </button>
+
+                {/* Grid Mode Button */}
+                <button
+                  onClick={() => setSidebarMode('grid')}
+                  className={`flex-1 py-1 px-2.5 rounded-full text-xs transition-all duration-200 flex items-center justify-center space-x-1.5 ${
+                    sidebarMode === 'grid'
+                      ? 'bg-[#38BDF8] text-[#05161A] shadow-md shadow-[#38BDF8]/30 font-black scale-[1.02]'
+                      : 'text-[var(--sidebar-muted)] hover:text-white font-medium'
+                  }`}
+                  title="Bento Grid View (2-Column Tiles)"
+                >
+                  {sidebarMode === 'grid' && <Check className="w-3 h-3 stroke-[3]" />}
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span>Grid</span>
+                </button>
+              </div>
+
+              {/* Circular Sliders / Filter Button */}
+              <button
+                onClick={() => setShowFilterInput((prev) => !prev)}
+                className={`w-8 h-8 rounded-full border flex items-center justify-center transition-all duration-200 shadow-sm flex-shrink-0 active:scale-95 ${
+                  showFilterInput || filterQuery
+                    ? 'border-amber-400 bg-amber-400 text-slate-950 font-bold shadow-[0_0_12px_rgba(245,158,11,0.5)]'
+                    : 'border-amber-400/40 bg-amber-400/10 text-amber-300 hover:bg-amber-400/20 hover:border-amber-400/70'
+                }`}
+                title="Filter & Quick Search Modules"
+                aria-label="Filter navigation modules"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+              </button>
             </div>
-            {!sidebarCollapsed && (
-              <div className="text-left overflow-hidden">
-                <p className="text-xs font-bold text-white truncate leading-tight">
-                  {currentUser.name}
-                </p>
-                <p className="text-[10px] text-emerald-300 leading-tight">Super Administrator</p>
-                <div className="flex items-center space-x-1 mt-0.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="text-[9px] text-emerald-400 font-bold uppercase tracking-wider">Online</span>
-                </div>
+
+            {/* Quick Filter Search Capsule */}
+            {showFilterInput && (
+              <div className="relative animate-fade-in pt-0.5">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-amber-300" />
+                <input
+                  type="text"
+                  placeholder="Filter modules..."
+                  value={filterQuery}
+                  onChange={(e) => setFilterQuery(e.target.value)}
+                  autoFocus
+                  className="w-full pl-8 pr-7 py-1 text-xs rounded-xl bg-black/40 border border-amber-400/40 text-white placeholder:text-amber-200/50 focus:outline-none focus:ring-1 focus:ring-amber-400 shadow-inner"
+                />
+                {filterQuery && (
+                  <button
+                    onClick={() => setFilterQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-amber-200/60 hover:text-white"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
               </div>
             )}
           </div>
-          {!sidebarCollapsed && <ChevronDown className="w-3.5 h-3.5 text-emerald-300/70" />}
-        </div>
+        ) : (
+          /* Collapsed Mode Mini Toggle */
+          <div className="flex justify-center">
+            <button
+              onClick={() => setSidebarMode((prev) => (prev === 'pods' ? 'grid' : 'pods'))}
+              className="p-2 rounded-xl bg-black/30 border border-white/10 text-cyan-400 hover:border-cyan-400 transition-all shadow-sm"
+              title={`Switch to ${sidebarMode === 'pods' ? 'Grid' : 'Pods'} Mode`}
+            >
+              {sidebarMode === 'pods' ? <Rows3 className="w-4 h-4" /> : <LayoutGrid className="w-4 h-4" />}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Main Navigation - Scrollable Area */}
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
-        {/* Dashboard Highlighted Button */}
-        <div>
-          <button
-            onClick={() => setActiveView('dashboard')}
-            className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-2xl text-xs font-bold transition-all duration-200 shadow-md ${
-              activeView === 'dashboard'
-                ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-white shadow-emerald-500/30 ring-1 ring-white/30 scale-[1.02]'
-                : 'text-[var(--sidebar-text)] hover:bg-white/10 hover:translate-x-1'
-            } ${sidebarCollapsed ? 'justify-center px-0' : ''}`}
-            title="Dashboard"
-          >
-            <LayoutDashboard className="w-4 h-4 flex-shrink-0" />
-            {!sidebarCollapsed && <span>Dashboard</span>}
-          </button>
-        </div>
-
-        {/* Grouped Modules */}
-        {navigationGroups.map((grp) => (
-          <div key={grp.group} className="space-y-1">
+        {/* ======================================================== */}
+        {/* MODE 1: PODS MODE (NAVIGATION // PODS)                  */}
+        {/* ======================================================== */}
+        {sidebarMode === 'pods' && (
+          <div className="space-y-4 animate-fade-in">
+            {/* Header label for Pods Mode */}
             {!sidebarCollapsed && (
-              <h3 className="text-[10px] font-black tracking-widest text-[var(--sidebar-muted)] px-3 uppercase opacity-90">
-                {grp.group}
-              </h3>
+              <div className="flex items-center justify-between px-2 pt-0.5 pb-1">
+                <div className="flex items-center space-x-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
+                  <span className="text-[10px] font-black tracking-widest text-[var(--sidebar-muted)] uppercase">
+                    NAVIGATION // PODS
+                  </span>
+                </div>
+                <span className="text-[9px] font-mono text-[var(--sidebar-muted)]">TACTILE</span>
+              </div>
             )}
-            <div className="space-y-0.5">
-              {grp.items.map((item) => {
-                const IconComponent = item.icon;
-                const isActive = activeView === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      if (item.id === 'logout') {
-                        alert('Logged out safely (Demo mode)');
-                      } else {
-                        setActiveView(item.id);
-                      }
-                    }}
-                    className={`w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs transition-all duration-200 ${
-                      isActive
-                        ? 'bg-[var(--sidebar-active)] text-white font-bold shadow-md border border-white/20 scale-[1.01]'
-                        : item.isDanger
-                        ? 'text-red-400 hover:bg-red-500/15'
-                        : 'text-[var(--sidebar-text)] hover:bg-white/10 hover:translate-x-0.5'
-                    } ${sidebarCollapsed ? 'justify-center px-0' : ''}`}
-                    title={item.label}
-                  >
-                    <IconComponent className="w-4 h-4 flex-shrink-0 opacity-85" />
-                    {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
-                  </button>
-                );
-              })}
+
+            {/* Dashboard Highlighted Pod */}
+            <div>
+              <button
+                onClick={() => setActiveView('dashboard')}
+                className={`w-full flex items-center space-x-3 px-3 py-2.5 rounded-2xl text-xs font-bold transition-all duration-200 shadow-md ${
+                  activeView === 'dashboard'
+                    ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-white shadow-emerald-500/30 ring-1 ring-white/30 scale-[1.02]'
+                    : 'text-[var(--sidebar-text)] hover:bg-white/10 hover:translate-x-1'
+                } ${sidebarCollapsed ? 'justify-center px-0' : ''}`}
+                title="Dashboard"
+              >
+                <div
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all ${
+                    activeView === 'dashboard'
+                      ? 'bg-white/20 text-white shadow-sm'
+                      : 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/20'
+                  }`}
+                >
+                  <LayoutDashboard className="w-4 h-4 flex-shrink-0" />
+                </div>
+                {!sidebarCollapsed && <span className="font-bold">Dashboard</span>}
+              </button>
             </div>
+
+            {/* Grouped Tactile Pod Rows */}
+            {navigationGroups.map((grp) => {
+              const filteredItems = grp.items.filter((item) =>
+                filterQuery.trim() === ''
+                  ? true
+                  : item.label.toLowerCase().includes(filterQuery.toLowerCase())
+              );
+
+              if (filteredItems.length === 0) return null;
+
+              return (
+                <div key={grp.group} className="space-y-1">
+                  {!sidebarCollapsed && (
+                    <h3 className="text-[10px] font-black tracking-widest text-[var(--sidebar-muted)] px-3 uppercase opacity-90">
+                      {grp.group}
+                    </h3>
+                  )}
+                  <div className="space-y-0.5">
+                    {filteredItems.map((item) => {
+                      const IconComponent = item.icon;
+                      const isActive = activeView === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => {
+                            if (item.id === 'logout') {
+                              alert('Logged out safely (Demo mode)');
+                            } else {
+                              setActiveView(item.id);
+                            }
+                          }}
+                          className={`w-full flex items-center space-x-2.5 px-2.5 py-1.5 rounded-xl text-xs transition-all duration-200 group ${
+                            isActive
+                              ? 'bg-[var(--sidebar-active)] text-white font-bold shadow-md border border-white/20 scale-[1.01]'
+                              : item.isDanger
+                              ? 'text-red-400 hover:bg-red-500/15'
+                              : 'text-[var(--sidebar-text)] hover:bg-white/10 hover:translate-x-1'
+                          } ${sidebarCollapsed ? 'justify-center px-0' : ''}`}
+                          title={item.label}
+                        >
+                          {/* Glowing Icon Pod */}
+                          <div
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all duration-200 flex-shrink-0 ${
+                              isActive
+                                ? 'bg-gradient-to-tr from-emerald-500 to-teal-400 text-white shadow-[0_0_12px_rgba(16,185,129,0.5)] border border-white/20'
+                                : 'bg-white/5 border border-white/10 text-[var(--sidebar-muted)] group-hover:text-white group-hover:bg-white/10 group-hover:border-white/20 group-hover:shadow-[0_0_8px_rgba(255,255,255,0.15)]'
+                            }`}
+                          >
+                            <IconComponent className="w-3.5 h-3.5" />
+                          </div>
+                          {!sidebarCollapsed && <span className="truncate font-semibold">{item.label}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        ))}
+        )}
+
+        {/* ======================================================== */}
+        {/* MODE 2: GRID MODE (MODULES // BENTO GRID)               */}
+        {/* ======================================================== */}
+        {sidebarMode === 'grid' && (
+          <div className="space-y-3 animate-fade-in">
+            {/* Header label for Bento Grid Mode */}
+            {!sidebarCollapsed && (
+              <div className="flex items-center justify-between px-2 pt-0.5 pb-1">
+                <div className="flex items-center space-x-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]" />
+                  <span className="text-[10px] font-black tracking-widest text-[var(--sidebar-muted)] uppercase">
+                    MODULES // BENTO GRID
+                  </span>
+                </div>
+                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 font-bold border border-emerald-500/20">
+                  {filteredBentoModules.length} TILES
+                </span>
+              </div>
+            )}
+
+            {/* 2-Column Bento Grid Container */}
+            {!sidebarCollapsed ? (
+              <div className="grid grid-cols-2 gap-2">
+                {filteredBentoModules.map((mod) => {
+                  const IconComponent = mod.icon;
+                  const isActive = activeView === mod.id;
+
+                  return (
+                    <button
+                      key={mod.id}
+                      onClick={() => {
+                        if (mod.id === 'logout') {
+                          alert('Logged out safely (Demo mode)');
+                        } else {
+                          setActiveView(mod.id);
+                        }
+                      }}
+                      className={`p-2.5 rounded-2xl flex flex-col justify-between text-left transition-all duration-200 relative group overflow-hidden ${
+                        isActive
+                          ? 'bg-gradient-to-br from-emerald-500/25 via-teal-500/20 to-black/30 border-2 border-emerald-400 shadow-[0_0_18px_rgba(16,185,129,0.35)] scale-[1.02]'
+                          : 'bg-black/25 dark:bg-white/5 border border-white/10 hover:border-emerald-400/50 hover:bg-black/35 hover:scale-[1.02] shadow-sm'
+                      }`}
+                      title={`${mod.label} (${mod.category})`}
+                    >
+                      {/* Top Row: Squircle Glowing Icon Pod + Badge */}
+                      <div className="flex items-center justify-between mb-2 w-full">
+                        <div
+                          className={`w-8 h-8 rounded-xl bg-gradient-to-tr ${mod.colorClass} flex items-center justify-center shadow-md ${mod.glowClass} group-hover:scale-110 transition-transform`}
+                        >
+                          <IconComponent className="w-4 h-4" />
+                        </div>
+                        {mod.badge && (
+                          <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-white/10 text-emerald-300 border border-white/10">
+                            {mod.badge}
+                          </span>
+                        )}
+                        {isActive && !mod.badge && (
+                          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]" />
+                        )}
+                      </div>
+
+                      {/* Bottom Row: Label & Category */}
+                      <div className="w-full overflow-hidden">
+                        <p className="text-xs font-black text-white leading-tight truncate group-hover:text-emerald-300 transition-colors">
+                          {mod.label}
+                        </p>
+                        <p className="text-[9px] text-[var(--sidebar-muted)] truncate font-mono mt-0.5">
+                          {mod.shortLabel}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              /* Collapsed Bento Column */
+              <div className="space-y-1.5">
+                {filteredBentoModules.map((mod) => {
+                  const IconComponent = mod.icon;
+                  const isActive = activeView === mod.id;
+                  return (
+                    <button
+                      key={mod.id}
+                      onClick={() => setActiveView(mod.id)}
+                      className={`w-full py-2 flex items-center justify-center rounded-xl transition-all ${
+                        isActive
+                          ? 'bg-gradient-to-tr from-emerald-500 to-teal-400 text-white shadow-md'
+                          : 'text-[var(--sidebar-text)] hover:bg-white/10'
+                      }`}
+                      title={mod.label}
+                    >
+                      <IconComponent className="w-4 h-4" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Bottom Footer Aura Accent */}
