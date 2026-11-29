@@ -11,6 +11,13 @@ import {
   Sparkles,
   Bell,
   CheckCircle2,
+  LayoutDashboard,
+  Users,
+  Receipt,
+  BookOpen,
+  Briefcase,
+  TrendingUp,
+  ShieldCheck,
 } from 'lucide-react';
 import { useTheme } from '@/lib/theme-context';
 import { useAcademic } from '@/lib/academic-context';
@@ -36,33 +43,89 @@ export const Header: React.FC<HeaderProps> = ({
     sidebarCollapsed,
     setSidebarCollapsed,
     setActiveView,
+    activeView,
   } = useAcademic();
 
   const [showSessionMenu, setShowSessionMenu] = useState(false);
   const [showNotificationMenu, setShowNotificationMenu] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
 
+  // Dynamic module icon based on active view
+  const getPageIcon = () => {
+    switch (activeView) {
+      case 'dashboard':
+        return LayoutDashboard;
+      case 'student-profile':
+      case 'all-students':
+      case 'new-admission':
+      case 'admission-enquiry':
+      case 'passed-out':
+      case 'promotion':
+      case 'session-report':
+        return Users;
+      case 'fee-structure':
+      case 'fee-collection':
+      case 'quick-fee-collect':
+      case 'whatsapp-reminder':
+      case 'fee-deletion-log':
+        return Receipt;
+      case 'attendance':
+      case 'attendance-report':
+      case 'exams':
+      case 'marks-entry':
+      case 'class-result':
+      case 'subjects':
+      case 'class-subject-map':
+      case 'exam-schedule':
+        return BookOpen;
+      case 'staff-management':
+      case 'salary-management':
+      case 'salary-report':
+        return Briefcase;
+      case 'expenses':
+      case 'financial-reports':
+      case 'income-vs-expense':
+        return TrendingUp;
+      case 'admin-settings':
+      case 'system-settings':
+      case 'my-profile':
+        return ShieldCheck;
+      default:
+        return Sparkles;
+    }
+  };
+
+  const PageIcon = getPageIcon();
+
   return (
     <div className="sticky top-0 z-30 px-4 sm:px-6 pt-3 pb-2 transition-all duration-300">
       <header className="glass-island-header rounded-3xl flex items-center justify-between px-4 sm:px-6 py-2.5 transition-all duration-300 shadow-xl">
-        {/* Left: Sidebar Toggle & Page Info */}
-        <div className="flex items-center space-x-3 sm:space-x-4">
+        {/* Left: iOS-inspired Circular Sidebar Toggle & Minimalist Page Pod */}
+        <div className="flex items-center space-x-2 sm:space-x-2.5">
+          {/* Circular iOS Sidebar Toggle Button */}
           <button
             onClick={() => setSidebarCollapsed((prev) => !prev)}
-            className="p-2 rounded-2xl glass-pill hover:scale-105 active:scale-95 transition-all text-[var(--text-main)]"
+            className="w-8 h-8 rounded-full glass-pill flex items-center justify-center hover:scale-105 active:scale-95 transition-all text-[var(--text-main)] shadow-sm flex-shrink-0"
             title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
             aria-label="Toggle navigation sidebar"
           >
-            <Menu className="w-5 h-5" />
+            <Menu className="w-4 h-4" />
           </button>
 
-          <div className="min-w-0">
-            <h1 className="text-sm sm:text-base lg:text-lg font-black tracking-tight text-[var(--text-main)] truncate max-w-[140px] sm:max-w-xs md:max-w-none">
+          {/* iOS-Inspired Minimalist Circular Pod & Title Capsule */}
+          <div className="glass-pill pl-1.5 pr-3 py-1 rounded-full flex items-center space-x-2 border border-[var(--border-subtle)] shadow-sm animate-fade-in group">
+            {/* iOS Gradient Circle Badge with Module Icon */}
+            <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-[var(--primary)] to-[var(--secondary)] flex items-center justify-center text-white shadow-sm flex-shrink-0 group-hover:scale-105 transition-transform">
+              <PageIcon className="w-3.5 h-3.5" />
+            </div>
+
+            {/* Clean Minimalist Page Title */}
+            <h1 className="text-xs font-black tracking-tight text-[var(--text-main)] whitespace-nowrap">
               {pageTitle}
             </h1>
-            <p className="hidden md:block text-[11px] text-[var(--text-muted)] font-medium truncate">
-              {pageSubtitle}
-            </p>
+
+            {/* Pulsing Active Status Dot */}
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_6px_#34d399]" />
           </div>
         </div>
 

@@ -21,19 +21,19 @@ export default function Home() {
     switch (activeView) {
       case 'dashboard':
         return {
-          title: 'Institutional Dashboard',
-          subtitle: 'Real-time overview of academic and administrative operations',
+          title: 'Dashboard',
+          subtitle: 'Real-time overview of operations',
         };
       case 'student-profile':
         return {
           title: 'Student Profile',
-          subtitle: 'Complete student information and academic details',
+          subtitle: 'Student records & credentials',
         };
       case 'all-students':
       case 'new-admission':
         return {
           title: 'Student Directory',
-          subtitle: 'Manage admissions, enrollments and student records',
+          subtitle: 'Admissions and student records',
         };
       case 'fee-structure':
       case 'fee-collection':
@@ -42,7 +42,7 @@ export default function Home() {
       case 'fee-deletion-log':
         return {
           title: 'Fee Management',
-          subtitle: 'Fee structures, collections, defaulters & auditable reversals',
+          subtitle: 'Fee structures & collections',
         };
       case 'attendance':
       case 'attendance-report':
@@ -52,34 +52,34 @@ export default function Home() {
       case 'subjects':
       case 'exam-schedule':
         return {
-          title: 'Academics & Examination Hub',
-          subtitle: 'Daily attendance, terminal examination schedules and results',
+          title: 'Academics & Exams',
+          subtitle: 'Attendance, schedules & grades',
         };
       case 'staff-management':
       case 'salary-management':
       case 'salary-report':
         return {
-          title: 'Staff & Payroll Administration',
-          subtitle: 'Teacher profiles, designations and monthly payroll processing',
+          title: 'Staff & Payroll',
+          subtitle: 'Faculty and salary records',
         };
       case 'expenses':
       case 'financial-reports':
       case 'income-vs-expense':
         return {
-          title: 'Finance & General Ledger',
-          subtitle: 'Voucher management, institutional cashflow and income vs expense',
+          title: 'Finance & Ledger',
+          subtitle: 'Vouchers & transactions',
         };
       case 'admin-settings':
       case 'system-settings':
       case 'my-profile':
         return {
-          title: 'System Settings',
-          subtitle: 'School identification, theme personalization and academic sessions',
+          title: 'Settings',
+          subtitle: 'School configurations',
         };
       default:
         return {
           title: 'Student Profile',
-          subtitle: 'Complete student information and academic details',
+          subtitle: 'Student records & credentials',
         };
     }
   };
