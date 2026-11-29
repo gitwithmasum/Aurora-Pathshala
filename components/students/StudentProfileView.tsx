@@ -63,7 +63,7 @@ export const StudentProfileView: React.FC = () => {
           <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
 
           {/* Quick Action Button Bar */}
-          <div className="flex flex-wrap items-center justify-end gap-2 pb-4 border-b border-[var(--border-subtle)]">
+          <div className="flex flex-wrap items-center justify-start sm:justify-end gap-2 pb-4 border-b border-[var(--border-subtle)]">
             <button
               onClick={() => setShowIdCard(true)}
               className="glass-pill flex items-center space-x-1.5 px-3.5 py-1.5 rounded-2xl text-xs font-bold text-blue-500 hover:text-blue-400 hover:shadow-[0_0_15px_rgba(59,130,246,0.35)]"

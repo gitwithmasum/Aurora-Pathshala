@@ -57,11 +57,11 @@ export const Header: React.FC<HeaderProps> = ({
             <Menu className="w-5 h-5" />
           </button>
 
-          <div>
-            <h1 className="text-base sm:text-lg font-black tracking-tight text-[var(--text-main)] flex items-center gap-2">
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base lg:text-lg font-black tracking-tight text-[var(--text-main)] truncate max-w-[140px] sm:max-w-xs md:max-w-none">
               {pageTitle}
             </h1>
-            <p className="hidden sm:block text-[11px] text-[var(--text-muted)] font-medium">
+            <p className="hidden md:block text-[11px] text-[var(--text-muted)] font-medium truncate">
               {pageSubtitle}
             </p>
           </div>
@@ -90,10 +90,11 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="relative">
             <button
               onClick={() => setShowSessionMenu(!showSessionMenu)}
-              className="glass-pill flex items-center space-x-1.5 px-3 py-1.5 rounded-2xl text-xs font-bold text-[var(--text-main)] hover:border-[var(--primary)]"
+              className="glass-pill flex items-center space-x-1 sm:space-x-1.5 px-2 sm:px-3 py-1.5 rounded-2xl text-xs font-bold text-[var(--text-main)] hover:border-[var(--primary)]"
             >
               <Calendar className="w-3.5 h-3.5 text-[var(--primary)]" />
-              <span>{currentSession}</span>
+              <span className="hidden sm:inline">{currentSession}</span>
+              <span className="sm:hidden">{currentSession.slice(-5)}</span>
               <ChevronDown className="w-3 h-3 text-[var(--text-muted)]" />
             </button>
 

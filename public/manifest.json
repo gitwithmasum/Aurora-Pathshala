@@ -1,21 +1,164 @@
 {
-  "name": "Aurora Pathshala",
-  "short_name": "Aurora Pathshala",
-  "description": "Enterprise grade School Operating System with glassmorphic dual-theme UI and comprehensive operational management.",
+  "$schema": "https://json.schemastore.org/web-manifest-combined.json",
+  "name": "Aurora Pathshala — Smart School Management OS",
+  "short_name": "Aurora",
+  "description": "Enterprise grade School Operating System with Apple-inspired glassmorphic UI, real-time fee collection, attendance, examination grading, and staff payroll management.",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
   "background_color": "#05161A",
   "theme_color": "#0F969C",
+  "dir": "ltr",
+  "lang": "en",
+  "categories": [
+    "education",
+    "productivity",
+    "finance"
+  ],
+  "prefer_related_applications": false,
   "icons": [
     {
-      "src": "/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png"
+      "src": "/icons/icon-48x48.png",
+      "sizes": "48x48",
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/icons/icon-72x72.png",
+      "sizes": "72x72",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-96x96.png",
+      "sizes": "96x96",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-128x128.png",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-144x144.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-256x256.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-384x384.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/maskable-icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Dashboard",
+      "short_name": "Overview",
+      "description": "View institutional dashboard and key performance metrics",
+      "url": "/?view=dashboard",
+      "icons": [
+        {
+          "src": "/icons/shortcut-dashboard.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "All Students",
+      "short_name": "Students",
+      "description": "Browse and search student directory",
+      "url": "/?view=all-students",
+      "icons": [
+        {
+          "src": "/icons/shortcut-students.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Fee Collection",
+      "short_name": "Fees",
+      "description": "Quick fee counter and payment receipt collection",
+      "url": "/?view=fee-collection",
+      "icons": [
+        {
+          "src": "/icons/shortcut-fees.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Daily Attendance",
+      "short_name": "Attendance",
+      "description": "Mark and inspect student attendance register",
+      "url": "/?view=attendance",
+      "icons": [
+        {
+          "src": "/icons/shortcut-attendance.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/desktop-preview.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Aurora Pathshala Dashboard on Desktop"
+    },
+    {
+      "src": "/screenshots/mobile-preview.png",
+      "sizes": "540x960",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Aurora Pathshala Mobile App Interface"
     }
   ]
 }

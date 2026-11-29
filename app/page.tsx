@@ -142,8 +142,8 @@ export default function Home() {
 
       {/* Main Content Area */}
       <div
-        className={`flex-1 flex flex-col min-h-screen transition-all duration-300 relative z-10 ${
-          sidebarCollapsed ? 'ml-24' : 'ml-72 sm:ml-[284px]'
+        className={`flex-1 flex flex-col min-h-screen transition-all duration-300 relative z-10 w-full min-w-0 ${
+          sidebarCollapsed ? 'ml-0 lg:ml-24' : 'ml-0 lg:ml-72 sm:lg:ml-[284px]'
         }`}
       >
         <Header pageTitle={title} pageSubtitle={subtitle} />

@@ -55,12 +55,24 @@ export const Sidebar: React.FC = () => {
     activeView,
     setActiveView,
     sidebarCollapsed,
+    setSidebarCollapsed,
     schoolSettings,
   } = useAcademic();
 
   const [sidebarMode, setSidebarMode] = useState<'pods' | 'grid'>('pods');
   const [showFilterInput, setShowFilterInput] = useState(false);
   const [filterQuery, setFilterQuery] = useState('');
+
+  const handleNavClick = (id: string) => {
+    if (id === 'logout') {
+      alert('Logged out safely (Demo mode)');
+    } else {
+      setActiveView(id);
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setSidebarCollapsed(true);
+      }
+    }
+  };
 
   // 18 Bento Grid Modules (MODULES // BENTO GRID)
   const bentoModules: BentoModule[] = [
@@ -320,22 +332,46 @@ export const Sidebar: React.FC = () => {
   );
 
   return (
-    <aside
-      className={`fixed top-3 left-3 bottom-3 z-40 transition-all duration-300 flex flex-col justify-between select-none rounded-[32px] overflow-hidden ${
-        sidebarCollapsed ? 'w-20' : 'w-64 sm:w-[268px]'
-      }`}
-      style={{
-        backgroundColor: 'var(--bg-sidebar)',
-        backdropFilter: 'blur(32px) saturate(190%)',
-        WebkitBackdropFilter: 'blur(32px) saturate(190%)',
-        border: '1px solid var(--sidebar-border)',
-        boxShadow:
-          '0 20px 50px -10px rgba(0, 0, 0, 0.45), 0 0 25px -5px rgba(15, 150, 156, 0.2), inset 0 1px 1px 0 rgba(255, 255, 255, 0.25)',
-      }}
-    >
-      {/* Top Branding & Mode Toggle Segment */}
-      <div className="p-4 border-b border-[var(--sidebar-border)]">
-        {/* School Brand Logo */}
+    <>
+      {/* Mobile Drawer Backdrop Overlay */}
+      {!sidebarCollapsed && (
+        <div
+          onClick={() => setSidebarCollapsed(true)}
+          className="fixed inset-0 bg-black/60 backdrop-blur-md z-30 lg:hidden transition-opacity duration-300 animate-fade-in"
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        className={`fixed top-3 left-3 bottom-3 z-40 transition-all duration-300 flex flex-col justify-between select-none rounded-[32px] overflow-hidden ${
+          sidebarCollapsed
+            ? '-translate-x-[120%] lg:translate-x-0 lg:w-20'
+            : 'translate-x-0 w-[calc(100vw-24px)] max-w-[280px] sm:w-[268px]'
+        }`}
+        style={{
+          backgroundColor: 'var(--bg-sidebar)',
+          backdropFilter: 'blur(32px) saturate(190%)',
+          WebkitBackdropFilter: 'blur(32px) saturate(190%)',
+          border: '1px solid var(--sidebar-border)',
+          boxShadow:
+            '0 20px 50px -10px rgba(0, 0, 0, 0.45), 0 0 25px -5px rgba(15, 150, 156, 0.2), inset 0 1px 1px 0 rgba(255, 255, 255, 0.25)',
+        }}
+      >
+        {/* Top Branding & Mode Toggle Segment */}
+        <div className="p-4 border-b border-[var(--sidebar-border)] relative">
+          {/* Mobile Close Button */}
+          {!sidebarCollapsed && (
+            <button
+              onClick={() => setSidebarCollapsed(true)}
+              className="lg:hidden absolute top-3 right-3 p-1.5 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors z-10"
+              title="Close Sidebar"
+              aria-label="Close navigation sidebar"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+
+          {/* School Brand Logo */}
         <div className="flex items-center justify-center mb-3 pt-1">
           {!sidebarCollapsed ? (
             <div className="w-full flex items-center justify-center px-1">
@@ -465,7 +501,7 @@ export const Sidebar: React.FC = () => {
             {/* Dashboard Highlighted Pod */}
             <div>
               <button
-                onClick={() => setActiveView('dashboard')}
+                onClick={() => handleNavClick('dashboard')}
                 className={`w-full flex items-center space-x-3 px-3 py-2.5 rounded-2xl text-xs font-bold transition-all duration-200 shadow-md ${
                   activeView === 'dashboard'
                     ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-white shadow-emerald-500/30 ring-1 ring-white/30 scale-[1.02]'
@@ -510,13 +546,7 @@ export const Sidebar: React.FC = () => {
                       return (
                         <button
                           key={item.id}
-                          onClick={() => {
-                            if (item.id === 'logout') {
-                              alert('Logged out safely (Demo mode)');
-                            } else {
-                              setActiveView(item.id);
-                            }
-                          }}
+                          onClick={() => handleNavClick(item.id)}
                           className={`w-full flex items-center space-x-2.5 px-2.5 py-1.5 rounded-xl text-xs transition-all duration-200 group ${
                             isActive
                               ? 'bg-[var(--sidebar-active)] text-white font-bold shadow-md border border-white/20 scale-[1.01]'
@@ -577,13 +607,7 @@ export const Sidebar: React.FC = () => {
                   return (
                     <button
                       key={mod.id}
-                      onClick={() => {
-                        if (mod.id === 'logout') {
-                          alert('Logged out safely (Demo mode)');
-                        } else {
-                          setActiveView(mod.id);
-                        }
-                      }}
+                      onClick={() => handleNavClick(mod.id)}
                       className={`p-2.5 rounded-2xl flex flex-col justify-between text-left transition-all duration-200 relative group overflow-hidden ${
                         isActive
                           ? 'bg-gradient-to-br from-emerald-500/25 via-teal-500/20 to-black/30 border-2 border-emerald-400 shadow-[0_0_18px_rgba(16,185,129,0.35)] scale-[1.02]'
@@ -630,7 +654,7 @@ export const Sidebar: React.FC = () => {
                   return (
                     <button
                       key={mod.id}
-                      onClick={() => setActiveView(mod.id)}
+                      onClick={() => handleNavClick(mod.id)}
                       className={`w-full py-2 flex items-center justify-center rounded-xl transition-all ${
                         isActive
                           ? 'bg-gradient-to-tr from-emerald-500 to-teal-400 text-white shadow-md'
@@ -717,5 +741,6 @@ export const Sidebar: React.FC = () => {
         </div>
       )}
     </aside>
+  </>
   );
 };

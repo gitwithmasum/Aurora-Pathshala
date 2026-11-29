@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Student, SchoolSettings, UserProfile } from '@/types';
 import {
   initialSchoolSettings,
@@ -44,6 +44,17 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguage] = useState<'en' | 'bn'>('en');
   const [globalSearch, setGlobalSearch] = useState<string>('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setSidebarCollapsed(true);
+      }
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const updateSchoolSettings = (settings: Partial<SchoolSettings>) => {
     setSchoolSettings((prev) => ({ ...prev, ...settings }));

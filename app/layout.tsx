@@ -1,7 +1,16 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { ThemeProvider } from '@/lib/theme-context';
 import { AcademicProvider } from '@/lib/academic-context';
+import { ServiceWorkerRegister } from '@/components/pwa/ServiceWorkerRegister';
+
+export const viewport: Viewport = {
+  themeColor: '#0F969C',
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: 'cover',
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://aurora-pathshala.vercel.app'),
@@ -11,12 +20,21 @@ export const metadata: Metadata = {
   },
   applicationName: 'Aurora Pathshala',
   description: 'Aurora Pathshala — Enterprise grade School Operating System with Apple-inspired glassmorphic UI and comprehensive institutional management.',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Aurora Pathshala',
+  },
+  formatDetection: {
+    telephone: false,
+  },
   icons: {
     icon: [
       { url: '/favicon.ico' },
       { url: '/icon.png', type: 'image/png', sizes: '512x512' },
       { url: '/favicon-32x32.png', type: 'image/png', sizes: '32x32' },
       { url: '/favicon-16x16.png', type: 'image/png', sizes: '16x16' },
+      { url: '/icons/icon-192x192.png', type: 'image/png', sizes: '192x192' },
     ],
     apple: [
       { url: '/apple-icon.png', sizes: '180x180', type: 'image/png' },
@@ -48,6 +66,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="antialiased selection:bg-teal-500 selection:text-white">
+        <ServiceWorkerRegister />
         <ThemeProvider>
           <AcademicProvider>{children}</AcademicProvider>
         </ThemeProvider>
