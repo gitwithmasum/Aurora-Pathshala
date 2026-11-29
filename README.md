@@ -1,6 +1,6 @@
-# Aurora School Management OS — Complete School ERP Platform
+# Aurora Pathshala — Smart School Management OS
 
-[![Repository](https://img.shields.io/badge/GitHub-Aurora--School--Management--OS-teal.svg)](https://github.com/gitwithmasum/Aurora-School-Management-OS)
+[![Repository](https://img.shields.io/badge/GitHub-Aurora--Pathshala-teal.svg)](https://github.com/gitwithmasum/Aurora-Pathshala)
 [![Next.js](https://img.shields.io/badge/Next.js-14.2-black.svg)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-blue.svg)](https://www.typescriptlang.org)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-Glassmorphism-38bdf8.svg)](https://tailwindcss.com)
@@ -10,7 +10,7 @@
 
 ## 🌟 Overview & Vision
 
-**Aurora School Management OS** is a production-ready, modern School Management Operating System (School ERP Platform) designed to centralize and automate all operational workflows of educational institutions. Built with an **Apple-inspired Glassmorphism + Futuristic SaaS OS** aesthetic, it delivers unparalleled visual polish, micro-interactions, and comprehensive functionality.
+**Aurora Pathshala** is a production-ready, modern School Management Operating System (School ERP Platform) designed to centralize and automate all operational workflows of educational institutions. Built with an **Apple-inspired Glassmorphism + Futuristic SaaS OS** aesthetic, it delivers unparalleled visual polish, micro-interactions, and comprehensive functionality.
 
 - **Initial Demo Identity:** *Dream Valley Public School* ("Learn • Grow • Excel")
 - **Default Currency:** BDT (৳) — Bangladesh Taka
