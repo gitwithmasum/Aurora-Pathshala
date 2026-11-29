@@ -66,18 +66,18 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Center: Apple-style Floating Search Bar (As seen in Screenshot 2) */}
-        <div className="hidden lg:flex items-center flex-1 max-w-md mx-6">
-          <div className="relative w-full group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--text-muted)] group-focus-within:text-[var(--primary)] transition-colors" />
+        {/* Center: Compact Apple-style Floating Search Bar */}
+        <div className="hidden lg:flex items-center mx-4">
+          <div className="relative w-52 xl:w-60 focus-within:w-72 transition-all duration-300 group">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-[var(--text-muted)] group-focus-within:text-[var(--primary)] transition-colors" />
             <input
               type="text"
-              placeholder="Search students, fees, or reports..."
+              placeholder="Search..."
               value={globalSearch}
               onChange={(e) => setGlobalSearch(e.target.value)}
-              className="w-full pl-8 pr-14 py-1.5 text-xs rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent transition-all shadow-inner"
+              className="w-full pl-7 pr-10 py-1 text-[11px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1.5 focus:ring-[var(--primary)] focus:border-transparent transition-all shadow-inner"
             />
-            <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[9px] font-mono rounded-md bg-black/5 dark:bg-white/10 text-[var(--text-muted)] border border-[var(--border-subtle)]">
+            <kbd className="absolute right-2 top-1/2 -translate-y-1/2 px-1 py-0.5 text-[8.5px] font-mono rounded bg-black/5 dark:bg-white/10 text-[var(--text-muted)] border border-[var(--border-subtle)] leading-none">
               ⌘K
             </kbd>
           </div>
