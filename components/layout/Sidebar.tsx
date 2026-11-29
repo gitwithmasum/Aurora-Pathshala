@@ -35,6 +35,7 @@ import {
   Search,
   X,
   UserCheck,
+  ExternalLink,
 } from 'lucide-react';
 import { useAcademic } from '@/lib/academic-context';
 
@@ -644,16 +645,72 @@ export const Sidebar: React.FC = () => {
         )}
       </div>
 
-      {/* Bottom Footer Aura Accent */}
-      {!sidebarCollapsed && (
-        <div className="p-3 text-center border-t border-[var(--sidebar-border)] bg-black/10">
-          <div className="flex items-center justify-center space-x-1 text-[10px] text-emerald-300 font-semibold mb-1">
-            <Sparkles className="w-3 h-3 text-emerald-400" />
-            <span>School OS 2.0</span>
+      {/* Bottom Footer: iOS-inspired Glassmorphic Institution Card */}
+      {!sidebarCollapsed ? (
+        <div className="p-2.5 border-t border-[var(--sidebar-border)] bg-black/15">
+          <div className="rounded-2xl p-2.5 bg-black/30 dark:bg-white/5 border border-white/10 backdrop-blur-xl shadow-[0_8px_25px_rgba(0,0,0,0.35)] relative overflow-hidden group hover:border-emerald-400/40 transition-all duration-300">
+            {/* Subtle top light reflection line */}
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
+
+            {/* School Crest + Brand info */}
+            <div className="flex items-center space-x-2.5">
+              {/* Crest Pod */}
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-400/20 via-emerald-500/20 to-teal-400/20 border border-amber-400/40 flex-shrink-0 flex items-center justify-center text-sm shadow-md relative group-hover:scale-105 transition-transform duration-200">
+                <span>🎓</span>
+                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-400 flex items-center justify-center text-[7px] text-black font-black">
+                  ★
+                </span>
+              </div>
+
+              {/* Title & EIIN */}
+              <div className="flex-1 min-w-0">
+                <h4 className="text-[11px] font-black text-white truncate leading-tight group-hover:text-emerald-300 transition-colors">
+                  Dream Valley Public School
+                </h4>
+                <p className="text-[9px] text-[var(--sidebar-muted)] font-mono truncate leading-none mt-0.5">
+                  EIIN: 134521 • Dhaka Board
+                </p>
+              </div>
+            </div>
+
+            {/* Campus & Web Portal row */}
+            <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-white/10 text-[9px]">
+              <div className="flex items-center space-x-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_6px_#34d399]" />
+                <span className="font-bold text-emerald-300">Main Campus, Dhaka</span>
+              </div>
+              <a
+                href={schoolSettings.website || '#'}
+                target="_blank"
+                rel="noreferrer"
+                className="px-1.5 py-0.5 rounded-md bg-amber-400/10 hover:bg-amber-400/20 border border-amber-400/30 text-amber-300 font-bold flex items-center space-x-0.5 transition-colors"
+                title="Open School Public Portal"
+              >
+                <span>Portal</span>
+                <ExternalLink className="w-2.5 h-2.5 inline" />
+              </a>
+            </div>
+
+            {/* Bottom micro-attribution */}
+            <div className="mt-1.5 pt-1 border-t border-white/5 flex items-center justify-between text-[8px] text-[var(--sidebar-muted)]">
+              <span className="flex items-center space-x-1">
+                <Sparkles className="w-2.5 h-2.5 text-emerald-400 inline" />
+                <span>Powered by <strong className="text-white/90">Aurora Pathshala</strong></span>
+              </span>
+              <span className="font-mono text-[7.5px] px-1 py-0.2 rounded bg-black/40 text-emerald-300/80">v2.0</span>
+            </div>
           </div>
-          <p className="text-[9px] text-[var(--sidebar-muted)]">
-            © 2027 Dream Valley Public School
-          </p>
+        </div>
+      ) : (
+        /* Collapsed Mode School Crest */
+        <div className="p-2 border-t border-[var(--sidebar-border)] flex justify-center bg-black/15">
+          <div
+            className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-400/20 via-emerald-500/20 to-teal-400/20 border border-amber-400/40 flex items-center justify-center shadow-md relative cursor-pointer hover:scale-105 transition-transform"
+            title="Dream Valley Public School (EIIN: 134521)"
+          >
+            <span className="text-base">🎓</span>
+            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          </div>
         </div>
       )}
     </aside>
