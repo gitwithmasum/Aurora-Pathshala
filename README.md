@@ -1,4 +1,4 @@
-# Aurora Pathshala — Smart School Management OS
+# Aurora Pathshala
 
 [![Repository](https://img.shields.io/badge/GitHub-Aurora--Pathshala-teal.svg)](https://github.com/gitwithmasum/Aurora-Pathshala)
 [![Next.js](https://img.shields.io/badge/Next.js-14.2-black.svg)](https://nextjs.org)
@@ -10,7 +10,7 @@
 
 ## 🌟 Overview & Vision
 
-**Aurora Pathshala** is a production-ready, modern School Management Operating System (School ERP Platform) designed to centralize and automate all operational workflows of educational institutions. Built with an **Apple-inspired Glassmorphism + Futuristic SaaS OS** aesthetic, it delivers unparalleled visual polish, micro-interactions, and comprehensive functionality.
+**Aurora Pathshala** is a production-ready, modern School ERP Platform designed to centralize and automate all operational workflows of educational institutions. Built with an **Apple-inspired Glassmorphism + Futuristic SaaS OS** aesthetic, it delivers unparalleled visual polish, micro-interactions, and comprehensive functionality.
 
 - **Initial Demo Identity:** *Dream Valley Public School* ("Learn • Grow • Excel")
 - **Default Currency:** BDT (৳) — Bangladesh Taka
@@ -107,10 +107,10 @@ The complete SQL schema is located at `lib/database/schema.sql` and includes:
 
 ```bash
 # Clone the repository
-git clone https://github.com/gitwithmasum/Aurora-School-Management-OS.git
+git clone https://github.com/gitwithmasum/Aurora-Pathshala.git
 
 # Navigate to project folder
-cd Aurora-School-Management-OS
+cd Aurora-Pathshala
 
 # Install dependencies
 npm install

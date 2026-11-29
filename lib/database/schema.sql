@@ -1,5 +1,5 @@
 -- ============================================================
--- AURORA SCHOOL MANAGEMENT OS — MASTER POSTGRESQL SCHEMA (SUPABASE)
+-- AURORA PATHSHALA — MASTER POSTGRESQL SCHEMA (SUPABASE)
 -- ============================================================
 
 -- Enable UUID extension

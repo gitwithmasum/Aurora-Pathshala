@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/web-manifest-combined.json",
-  "name": "Aurora Pathshala — Smart School Management OS",
-  "short_name": "Aurora",
+  "name": "Aurora Pathshala",
+  "short_name": "Aurora Pathshala",
   "description": "Enterprise grade School Operating System with Apple-inspired glassmorphic UI, real-time fee collection, attendance, examination grading, and staff payroll management.",
   "id": "/",
   "start_url": "/",

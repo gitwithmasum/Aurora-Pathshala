@@ -50,7 +50,7 @@ export default function LogosShowcasePage() {
               className="inline-flex items-center space-x-1.5 text-xs font-semibold text-emerald-400 hover:underline mb-2"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to School OS</span>
+              <span>Back to Aurora Pathshala</span>
             </Link>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight flex items-center gap-2">
               <Sparkles className="w-7 h-7 text-amber-400" />
@@ -169,7 +169,7 @@ export default function LogosShowcasePage() {
               <div>
                 <h4 className="font-extrabold text-sm text-white">Aurora Pathshala</h4>
                 <p className="text-[11px] text-emerald-400">অরোরা পাঠশালা • Learn • Grow • Excel</p>
-                <span className="text-[10px] text-slate-400">Institutional School Management OS</span>
+                <span className="text-[10px] text-slate-400">Aurora Pathshala</span>
               </div>
             </div>
 

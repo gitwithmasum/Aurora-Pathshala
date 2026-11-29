@@ -238,7 +238,7 @@ export const Sidebar: React.FC = () => {
     },
     {
       id: 'system-settings',
-      label: 'School OS',
+      label: 'Aurora Pathshala',
       shortLabel: 'Configuration',
       category: 'ADMIN',
       icon: ShieldCheck,

@@ -44,7 +44,7 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   openGraph: {
     title: 'Aurora Pathshala',
-    description: 'Smart School Management OS',
+    description: 'Aurora Pathshala',
     siteName: 'Aurora Pathshala',
     images: [
       {

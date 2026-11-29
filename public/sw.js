@@ -1,5 +1,5 @@
 // Aurora Pathshala Service Worker (PWA & TWA Google Play Store Ready)
-const CACHE_NAME = 'aurora-pathshala-v2.0';
+const CACHE_NAME = 'aurora-pathshala-v2.1';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
