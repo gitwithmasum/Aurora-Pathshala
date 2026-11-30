@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/aurora-pathshala-banner.webp" alt="Aurora Pathshala — Learn • Grow • Achieve" width="100%" />
+</p>
+
 # Aurora Pathshala
 
 [![Repository](https://img.shields.io/badge/GitHub-Aurora--Pathshala-teal.svg)](https://github.com/gitwithmasum/Aurora-Pathshala)
