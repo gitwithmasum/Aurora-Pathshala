@@ -383,8 +383,13 @@ export const Sidebar: React.FC = () => {
               />
             </div>
           ) : (
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-400 to-yellow-200 flex items-center justify-center shadow-lg ring-2 ring-amber-300/30 flex-shrink-0">
-              <span className="text-xl">🎓</span>
+            <div className="w-10 h-10 rounded-2xl overflow-hidden shadow-xl ring-2 ring-emerald-400/40 flex-shrink-0 hover:scale-110 active:scale-95 transition-all duration-300 relative group cursor-pointer bg-[#000317] flex items-center justify-center p-0.5" title="Aurora Pathshala">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/icon.png"
+                alt="Aurora Pathshala"
+                className="w-full h-full object-contain filter drop-shadow-[0_2px_10px_rgba(15,150,156,0.6)]"
+              />
             </div>
           )}
         </div>
