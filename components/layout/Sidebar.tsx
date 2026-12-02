@@ -166,10 +166,10 @@ export const Sidebar: React.FC = () => {
     },
     {
       id: 'exams',
-      label: 'Examinations',
+      label: 'Exams & Routine',
       shortLabel: 'Term Tests',
       category: 'ACADEMICS',
-      icon: Award,
+      icon: CalendarDays,
       colorClass: 'from-amber-400 to-yellow-300 text-slate-950',
       glowClass: 'shadow-amber-500/30',
     },
@@ -193,7 +193,7 @@ export const Sidebar: React.FC = () => {
     },
     {
       id: 'subjects',
-      label: 'Subjects Map',
+      label: 'Subjects & Map',
       shortLabel: 'Curriculum',
       category: 'ACADEMICS',
       icon: BookOpen,
@@ -275,14 +275,12 @@ export const Sidebar: React.FC = () => {
     {
       group: 'ACADEMICS',
       items: [
-        { id: 'attendance', label: 'Attendance', icon: CalendarCheck },
+        { id: 'attendance', label: 'Daily Attendance', icon: CalendarCheck },
         { id: 'attendance-report', label: 'Attendance Report', icon: ClipboardList },
-        { id: 'exams', label: 'Exams', icon: Award },
-        { id: 'marks-entry', label: 'Marks Entry', icon: ClipboardList },
+        { id: 'exams', label: 'Exams & Routine', icon: CalendarDays },
+        { id: 'marks-entry', label: 'Marks Entry', icon: Award },
         { id: 'class-result', label: 'Class Result', icon: FileSpreadsheet },
-        { id: 'subjects', label: 'Subjects', icon: BookOpen },
-        { id: 'class-subject-map', label: 'Class-Subject Map', icon: BookOpen },
-        { id: 'exam-schedule', label: 'Exam Schedule', icon: CalendarDays },
+        { id: 'subjects', label: 'Subjects & Map', icon: BookOpen },
       ],
     },
     {
