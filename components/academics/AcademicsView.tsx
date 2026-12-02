@@ -207,6 +207,7 @@ export const AcademicsView: React.FC = () => {
           mode={activeTab === 'class-result' ? 'results' : 'marks'}
           exams={bundle.exams}
           subjects={bundle.subjects}
+          classSubjectMap={bundle.classSubjectMap}
           students={students}
           marksLedger={bundle.marks}
           schoolSettings={schoolSettings}

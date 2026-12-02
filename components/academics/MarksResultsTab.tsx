@@ -11,6 +11,7 @@ import {
 import { ExamRecord, SchoolSettings, Student } from '@/types';
 import { loadAdminConfig } from '@/components/settings/admin-store';
 import {
+  ClassSubjectMap,
   CurriculumSubject,
   MarksLedger,
   calculateBangladeshGrade,
@@ -18,11 +19,17 @@ import {
   getStudentMarksForExam,
 } from './academics-store';
 import { GlassSelect } from '@/components/ui/GlassSelect';
+import {
+  ReportCardPrintModal,
+  TranscriptOverall,
+  TranscriptSubjectRow,
+} from './ReportCardPrintModal';
 
 interface MarksResultsTabProps {
   mode: 'marks' | 'results';
   exams: ExamRecord[];
   subjects: CurriculumSubject[];
+  classSubjectMap: ClassSubjectMap;
   students: Student[];
   marksLedger: MarksLedger;
   schoolSettings: SchoolSettings;
@@ -34,18 +41,61 @@ export const MarksResultsTab: React.FC<MarksResultsTabProps> = ({
   mode,
   exams,
   subjects,
+  classSubjectMap,
   students,
   marksLedger,
   schoolSettings,
   currentSession,
   onUpdateMarks,
 }) => {
+  const adminClasses = useMemo(() => loadAdminConfig().classes, []);
+  const classOptions = useMemo(() => {
+    const names = Array.from(
+      new Set([
+        ...adminClasses.map((c) => c.name),
+        ...Object.keys(classSubjectMap),
+      ])
+    );
+    return ['All Classes', ...names];
+  }, [adminClasses, classSubjectMap]);
+
   const [selectedExamId, setSelectedExamId] = useState<string>(exams[0]?.id || 'ex-1');
+  const [selectedClass, setSelectedClass] = useState<string>('All Classes');
   const [savedToast, setSavedToast] = useState(false);
 
+  // Report Card Modal state
+  const [reportModalData, setReportModalData] = useState<{
+    student: Student;
+    subjectScores: TranscriptSubjectRow[];
+    overall: TranscriptOverall;
+    rank: number;
+  } | null>(null);
+
   const selectedExam = exams.find((e) => e.id === selectedExamId) || exams[0];
-  const displaySubjects = useMemo(() => subjects.slice(0, 6), [subjects]);
+
+  // Auto-sync displayed subjects from Class-Subject Map when a specific class is picked!
+  const displaySubjects = useMemo(() => {
+    if (selectedClass !== 'All Classes') {
+      const mappedIds = classSubjectMap[selectedClass];
+      if (Array.isArray(mappedIds) && mappedIds.length > 0) {
+        const matched = subjects.filter((s) => mappedIds.includes(s.id));
+        if (matched.length > 0) return matched;
+      }
+    }
+    return subjects.slice(0, 6);
+  }, [selectedClass, classSubjectMap, subjects]);
+
   const subjectIds = useMemo(() => displaySubjects.map((s) => s.id), [displaySubjects]);
+
+  const filteredStudents = useMemo(() => {
+    if (selectedClass === 'All Classes') return students;
+    const matched = students.filter(
+      (s) =>
+        selectedClass.toLowerCase().includes(`class ${s.class}`.toLowerCase()) ||
+        selectedClass === s.class
+    );
+    return matched.length > 0 ? matched : students;
+  }, [students, selectedClass]);
 
   const handleMarkChange = (student: Student, subjectId: string, fullMarks: number, rawVal: string) => {
     const num = Math.max(0, Math.min(fullMarks, parseInt(rawVal, 10) || 0));
@@ -58,9 +108,9 @@ export const MarksResultsTab: React.FC<MarksResultsTabProps> = ({
   };
 
   const computedRows = useMemo(() => {
-    const rows = students.map((student) => {
+    const rows = filteredStudents.map((student) => {
       const scoreMap = getStudentMarksForExam(marksLedger, selectedExamId, student, subjectIds);
-      const subjectScores = displaySubjects.map((sub) => {
+      const subjectScores: TranscriptSubjectRow[] = displaySubjects.map((sub) => {
         const obtained = scoreMap[sub.id] ?? 0;
         const g = calculateBangladeshGrade(obtained, sub.fullMarks);
         return { subject: sub, obtained, ...g };
@@ -71,20 +121,14 @@ export const MarksResultsTab: React.FC<MarksResultsTabProps> = ({
       return { student, scoreMap, subjectScores, overall };
     });
 
-    // Rank by passed first, then GPA desc, then total obtained desc
     const sorted = [...rows].sort((a, b) => {
       if (a.overall.passed !== b.overall.passed) return a.overall.passed ? -1 : 1;
       if (b.overall.gpa !== a.overall.gpa) return b.overall.gpa - a.overall.gpa;
       return b.overall.totalObtained - a.overall.totalObtained;
     });
 
-    const rankMap: Record<string, number> = {};
-    sorted.forEach((r, idx) => {
-      rankMap[r.student.id] = idx + 1;
-    });
-
-    return { rows, sorted, rankMap };
-  }, [students, marksLedger, selectedExamId, subjectIds, displaySubjects]);
+    return { rows, sorted };
+  }, [filteredStudents, marksLedger, selectedExamId, subjectIds, displaySubjects]);
 
   const handleExportTabulationCSV = () => {
     const headers = [
@@ -121,91 +165,6 @@ export const MarksResultsTab: React.FC<MarksResultsTabProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const handlePrintReportCard = (row: (typeof computedRows.rows)[number], rank: number) => {
-    const printBranding = loadAdminConfig().printBranding;
-    const win = window.open('', '_blank', 'width=860,height=960');
-    if (!win) {
-      window.print();
-      return;
-    }
-
-    const logo =
-      printBranding.showLogoOnDocs && schoolSettings.schoolLogoUrl
-        ? `<img src="${schoolSettings.schoolLogoUrl}" style="width:66px;height:66px;border-radius:50%;object-fit:cover;border:2px solid #087e83;" />`
-        : `<div style="width:62px;height:62px;border-radius:50%;background:#087e83;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;">${schoolSettings.schoolName.slice(0, 2).toUpperCase()}</div>`;
-
-    const sig =
-      printBranding.autoIncludeSignature && printBranding.signatureUrl
-        ? `<img src="${printBranding.signatureUrl}" style="max-height:48px;max-width:150px;object-fit:contain;margin:0 auto 4px;" />`
-        : `<div style="height:36px;"></div>`;
-
-    const subjectRows = row.subjectScores
-      .map(
-        (sc) => `
-      <tr>
-        <td style="font-family:monospace;">${sc.subject.code}</td>
-        <td><strong>${sc.subject.name}</strong></td>
-        <td style="text-align:center;font-family:monospace;">${sc.subject.fullMarks}</td>
-        <td style="text-align:center;font-family:monospace;font-weight:800;">${sc.obtained}</td>
-        <td style="text-align:center;font-weight:800;color:${sc.passed ? '#047857' : '#be123c'};">${sc.grade}</td>
-        <td style="text-align:center;font-family:monospace;font-weight:800;">${sc.gpa.toFixed(2)}</td>
-      </tr>`
-      )
-      .join('');
-
-    win.document.write(`<!DOCTYPE html>
-<html><head><meta charset="utf-8" /><title>Transcript — ${row.student.name}</title>
-<style>
-  body { font-family: system-ui, -apple-system, sans-serif; color:#0f172a; padding:28px; }
-  .sheet { max-width:740px; margin:0 auto; border:2px solid #087e83; border-radius:18px; padding:32px 36px; }
-  .head { display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #087e83; padding-bottom:14px; margin-bottom:20px; }
-  .stu { display:flex; justify-content:space-between; align-items:center; gap:16px; background:#f8fafc; padding:14px 18px; border-radius:12px; border:1px solid #e2e8f0; font-size:12px; margin-bottom:20px; }
-  table { width:100%; border-collapse:collapse; font-size:12px; margin-bottom:20px; }
-  th, td { border:1px solid #cbd5e1; padding:9px 10px; }
-  th { background:#f1f5f9; font-weight:800; }
-  .summary { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; text-align:center; margin-bottom:24px; }
-  .box { padding:10px; border-radius:12px; background:#ecfdf5; border:1px solid #a7f3d0; }
-  .foot { display:flex; justify-content:space-between; align-items:flex-end; margin-top:44px; font-size:11.5px; }
-  .sig { text-align:center; min-width:170px; }
-  .sig-line { border-top:1px solid #334155; padding-top:5px; font-weight:800; }
-  @media print { body { padding:0; } }
-</style></head><body>
-  <div class="sheet">
-    <div class="head">
-      <div style="display:flex;align-items:center;gap:14px;">${logo}<div><h1 style="margin:0;font-size:20px;">${schoolSettings.schoolName}</h1><p style="margin:3px 0 0;font-size:11px;color:#475569;">${schoolSettings.address} • EIIN: ${schoolSettings.eiin || '134521'}</p></div></div>
-      <div style="text-align:right;"><span style="background:#e6f7f7;color:#087e83;padding:4px 12px;border-radius:999px;font-weight:800;font-size:10.5px;">ACADEMIC TRANSCRIPT</span><div style="font-weight:900;font-size:12.5px;margin-top:6px;">${selectedExam?.name || 'Examination'}</div><div style="font-size:10.5px;color:#64748b;">Session ${currentSession}</div></div>
-    </div>
-    <div class="stu">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;flex:1;">
-        <div><strong>Student Name:</strong> ${row.student.name}</div>
-        <div><strong>Admission ID:</strong> ${row.student.admissionNo}</div>
-        <div><strong>Class & Section:</strong> Class ${row.student.class} (${row.student.section})</div>
-        <div><strong>Roll No:</strong> ${row.student.roll}</div>
-        <div><strong>Father's Name:</strong> ${row.student.fatherName}</div>
-        <div><strong>Merit Position:</strong> #${rank} in Class</div>
-      </div>
-      <img src="${row.student.photoUrl}" style="width:70px;height:70px;border-radius:14px;object-fit:cover;border:2px solid #087e83;" />
-    </div>
-    <table>
-      <thead><tr><th>Code</th><th style="text-align:left;">Subject</th><th>Full Marks</th><th>Obtained</th><th>Grade</th><th>GP (5.00)</th></tr></thead>
-      <tbody>${subjectRows}</tbody>
-    </table>
-    <div class="summary">
-      <div class="box"><div style="font-size:10px;color:#475569;">TOTAL MARKS</div><div style="font-size:17px;font-weight:900;font-family:monospace;">${row.overall.totalObtained}/${row.overall.totalFull}</div></div>
-      <div class="box"><div style="font-size:10px;color:#475569;">PERCENTAGE</div><div style="font-size:17px;font-weight:900;font-family:monospace;">${row.overall.percentage}%</div></div>
-      <div class="box"><div style="font-size:10px;color:#475569;">FINAL GPA</div><div style="font-size:17px;font-weight:900;font-family:monospace;color:#047857;">${row.overall.gpa.toFixed(2)}</div></div>
-      <div class="box"><div style="font-size:10px;color:#475569;">GRADE / MERIT</div><div style="font-size:17px;font-weight:900;color:#047857;">${row.overall.grade} (#${rank})</div></div>
-    </div>
-    <div class="foot">
-      <div class="sig"><div style="height:36px;"></div><div class="sig-line">Class Teacher</div></div>
-      <div class="sig">${sig}<div class="sig-line">${printBranding.principalName}</div><div style="font-size:10px;color:#64748b;">${printBranding.principalTitle}</div></div>
-    </div>
-  </div>
-  <script>window.onload = () => { window.print(); };</script>
-</body></html>`);
-    win.document.close();
-  };
-
   if (mode === 'results') {
     const passCount = computedRows.sorted.filter((r) => r.overall.passed).length;
     const passRate =
@@ -233,17 +192,25 @@ export const MarksResultsTab: React.FC<MarksResultsTabProps> = ({
                   Class Merit List & Tabulation Sheet
                 </h3>
                 <p className="text-xs text-[var(--text-muted)]">
-                  Auto-ranked on Bangladesh NCTB 5.00 GPA scale • Print official student transcripts
+                  {displaySubjects.length} mapped subjects • NCTB 5.00 GPA • Multi-color Transcript PDF & WhatsApp
                 </p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
               <GlassSelect
+                value={selectedClass}
+                onChange={setSelectedClass}
+                options={classOptions}
+                className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-bold min-w-[140px]"
+                ariaLabel="Filter by class"
+              />
+
+              <GlassSelect
                 value={selectedExamId}
                 onChange={setSelectedExamId}
                 options={exams.map((ex) => ({ value: ex.id, label: ex.name }))}
-                className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-bold min-w-[200px]"
+                className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-bold min-w-[195px]"
                 ariaLabel="Select examination"
               />
 
@@ -350,7 +317,14 @@ export const MarksResultsTab: React.FC<MarksResultsTabProps> = ({
                       <td className="py-3.5 px-3 text-right">
                         <button
                           type="button"
-                          onClick={() => handlePrintReportCard(row, rank)}
+                          onClick={() =>
+                            setReportModalData({
+                              student: row.student,
+                              subjectScores: row.subjectScores,
+                              overall: row.overall,
+                              rank,
+                            })
+                          }
                           className="px-3.5 py-1.5 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white font-bold text-[11px] inline-flex items-center gap-1.5 transition-all"
                         >
                           <Printer className="w-3.5 h-3.5" />
@@ -364,6 +338,19 @@ export const MarksResultsTab: React.FC<MarksResultsTabProps> = ({
             </table>
           </div>
         </div>
+
+        {/* FUTURISTIC MULTI-COLOR REPORT CARD MODAL */}
+        <ReportCardPrintModal
+          isOpen={Boolean(reportModalData)}
+          exam={selectedExam || null}
+          student={reportModalData?.student || null}
+          subjectScores={reportModalData?.subjectScores || []}
+          overall={reportModalData?.overall || null}
+          meritRank={reportModalData?.rank || 1}
+          schoolSettings={schoolSettings}
+          currentSession={currentSession}
+          onClose={() => setReportModalData(null)}
+        />
       </div>
     );
   }
@@ -381,17 +368,25 @@ export const MarksResultsTab: React.FC<MarksResultsTabProps> = ({
               Live Marks Entry & NCTB 5.00 GPA Calculator
             </h3>
             <p className="text-xs text-[var(--text-muted)]">
-              Type marks out of 100 — Total, Grade (A+ to F) & GPA recalculate instantaneously
+              Synced with Subjects & Map ({displaySubjects.length} subjects for {selectedClass})
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <GlassSelect
+            value={selectedClass}
+            onChange={setSelectedClass}
+            options={classOptions}
+            className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-bold min-w-[140px]"
+            ariaLabel="Filter by class"
+          />
+
+          <GlassSelect
             value={selectedExamId}
             onChange={setSelectedExamId}
             options={exams.map((ex) => ({ value: ex.id, label: ex.name }))}
-            className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-bold min-w-[200px]"
+            className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-bold min-w-[195px]"
             ariaLabel="Select examination"
           />
 
@@ -440,7 +435,9 @@ export const MarksResultsTab: React.FC<MarksResultsTabProps> = ({
                       <img src={row.student.photoUrl} alt={row.student.name} className="w-8 h-8 rounded-full object-cover" />
                       <div>
                         <p className="font-bold text-[var(--text-main)]">{row.student.name}</p>
-                        <p className="text-[10px] font-mono text-[var(--text-muted)]">Roll {row.student.roll}</p>
+                        <p className="text-[10px] font-mono text-[var(--text-muted)]">
+                          Class {row.student.class} • Roll {row.student.roll}
+                        </p>
                       </div>
                     </div>
                   </td>
