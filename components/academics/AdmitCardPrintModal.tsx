@@ -56,7 +56,9 @@ export const AdmitCardPrintModal: React.FC<AdmitCardPrintModalProps> = ({
 
   const serialNo = `ADM-${exam.id.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}-${student.roll}`;
   const issuedDate = new Date().toISOString().slice(0, 10);
-  const primaryRoom = slots[0]?.room || 'Main Hall 101';
+  const primaryBuilding = slots[0]?.building || 'Main Academic Building';
+  const primaryRoom = slots[0]?.room || 'Hall 101';
+  const primarySeatRange = slots[0]?.seatRange || 'All Rolls';
   const totalExamMarks = slots.reduce((sum, s) => sum + s.fullMarks, 0);
 
   const handlePrintPdf = () => {
@@ -94,11 +96,17 @@ export const AdmitCardPrintModal: React.FC<AdmitCardPrintModalProps> = ({
               s.subjectName
             )}</strong> <span style="display:inline-block;margin-left:5px;padding:1px 7px;border-radius:999px;background:#e0f2fe;color:#0284c7;font-family:monospace;font-size:9.5px;font-weight:800;">${esc(
                 s.subjectCode
-              )}</span></td>
+              )}</span>${
+                s.paperType
+                  ? `<div style="font-size:9px;color:#047857;font-weight:700;margin-top:2px;">${esc(s.paperType)}</div>`
+                  : ''
+              }</td>
             <td style="color:#b45309;font-weight:700;font-size:11px;">${esc(s.timeSlot)}</td>
-            <td><span style="display:inline-block;padding:2px 8px;border-radius:999px;background:#f3e8ff;color:#7c3aed;font-weight:700;font-size:10.5px;">${esc(
+            <td><span style="display:inline-block;padding:2px 8px;border-radius:999px;background:#f3e8ff;color:#7c3aed;font-weight:700;font-size:10px;">${esc(
               s.room
-            )}</span></td>
+            )}</span><div style="font-size:9px;color:#475569;font-weight:600;margin-top:2px;">${esc(
+              s.building || 'Main Building'
+            )}</div></td>
             <td style="text-align:center;font-family:monospace;font-weight:800;color:#047857;">${
               s.fullMarks
             }</td>
@@ -186,8 +194,8 @@ export const AdmitCardPrintModal: React.FC<AdmitCardPrintModalProps> = ({
           <div><span class="lbl">Mother's Name:</span> <strong style="color:#1e293b;">${esc(student.motherName)}</strong></div>
           <div><span class="lbl">Date of Birth:</span> <strong style="font-family:monospace;color:#334155;">${esc(student.dateOfBirth)}</strong></div>
           <div><span class="lbl">Blood Group:</span> <span class="v-rose">${esc(student.bloodGroup || 'B+')}</span> &nbsp;|&nbsp; <span class="lbl">Phone:</span> <span class="v-sky">${esc(student.contact)}</span></div>
-          <div><span class="lbl">Exam Center:</span> <strong style="color:#0f766e;">Main Campus (${esc(primaryRoom)})</strong></div>
-          <div><span class="lbl">Fee Clearance:</span> <span class="v-emerald">✓ Verified Eligible</span></div>
+          <div><span class="lbl">Exam Center:</span> <strong style="color:#0f766e;">${esc(primaryBuilding)} (${esc(primaryRoom)})</strong></div>
+          <div><span class="lbl">Seat Plan:</span> <span class="v-teal">${esc(primarySeatRange)}</span> &nbsp;|&nbsp; <span class="v-emerald">✓ Eligible</span></div>
         </div>
         <div class="photo-box">
           <img class="photo" src="${student.photoUrl}" alt="${esc(student.name)}" />
@@ -357,11 +365,12 @@ export const AdmitCardPrintModal: React.FC<AdmitCardPrintModalProps> = ({
                   <span className="mx-1.5 text-slate-300">|</span>
                   <strong className="text-sky-700 font-mono">{student.contact}</strong>
                 </div>
-                <div><span className="text-slate-500 font-semibold">Exam Center:</span> <strong className="text-teal-700 ml-1">Main Campus ({primaryRoom})</strong></div>
-                <div className="flex items-center gap-1">
-                  <span className="text-slate-500 font-semibold">Clearance:</span>
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-bold ml-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Verified Eligible
+                <div><span className="text-slate-500 font-semibold">Exam Center:</span> <strong className="text-teal-700 ml-1">{primaryBuilding} ({primaryRoom})</strong></div>
+                <div className="flex items-center gap-1 flex-wrap">
+                  <span className="text-slate-500 font-semibold">Seat Plan:</span>
+                  <strong className="text-teal-700 font-mono">{primarySeatRange}</strong>
+                  <span className="inline-flex items-center gap-0.5 text-emerald-700 font-bold ml-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Eligible
                   </span>
                 </div>
               </div>
@@ -417,11 +426,19 @@ export const AdmitCardPrintModal: React.FC<AdmitCardPrintModalProps> = ({
                         <span className="ml-1.5 px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 font-mono text-[9.5px] font-bold">
                           {s.subjectCode}
                         </span>
+                        {s.paperType && (
+                          <span className="block text-[9.5px] font-semibold text-emerald-700 mt-0.5">
+                            {s.paperType}
+                          </span>
+                        )}
                       </td>
                       <td className="py-2.5 px-3 font-bold text-amber-700">{s.timeSlot}</td>
                       <td className="py-2.5 px-3">
                         <span className="px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 font-bold text-[10.5px]">
                           {s.room}
+                        </span>
+                        <span className="block text-[9.5px] text-slate-500 font-medium mt-0.5">
+                          {s.building || 'Main Building'}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-center font-mono font-black text-emerald-700">

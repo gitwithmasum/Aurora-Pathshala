@@ -164,6 +164,7 @@ export interface ExamRecord {
   name: string;
   academicSession: string;
   className: string;
+  medium?: string;
   startDate: string;
   endDate: string;
   status: 'Upcoming' | 'Ongoing' | 'Completed';

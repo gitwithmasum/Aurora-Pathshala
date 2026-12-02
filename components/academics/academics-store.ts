@@ -8,6 +8,8 @@ export type AttendanceStatus = 'Present' | 'Absent' | 'Late' | 'Excused';
 // Keyed by `${date}::${scope}::${entityId}` (scope = 'student' | 'staff')
 export type AttendanceLedger = Record<string, AttendanceStatus>;
 
+export type ExamPaperType = 'Written + MCQ' | 'Written' | 'MCQ' | 'Practical';
+
 export interface ExamRoutineSlot {
   id: string;
   examId: string;
@@ -15,7 +17,12 @@ export interface ExamRoutineSlot {
   subjectCode: string;
   date: string;
   timeSlot: string;
+  building?: string;
   room: string;
+  shift?: 'Morning' | 'Day';
+  seatRange?: string;
+  invigilator?: string;
+  paperType?: ExamPaperType;
   fullMarks: number;
 }
 
@@ -115,13 +122,111 @@ export const DEFAULT_SUBJECTS: CurriculumSubject[] = [
 ];
 
 export const DEFAULT_EXAM_ROUTINES: ExamRoutineSlot[] = [
-  { id: 'rt-1', examId: 'ex-1', subjectName: 'Bengali', subjectCode: 'BNG-101', date: '2026-06-10', timeSlot: '10:00 AM – 01:00 PM', room: 'Hall 101', fullMarks: 100 },
-  { id: 'rt-2', examId: 'ex-1', subjectName: 'English', subjectCode: 'ENG-102', date: '2026-06-12', timeSlot: '10:00 AM – 01:00 PM', room: 'Hall 101', fullMarks: 100 },
-  { id: 'rt-3', examId: 'ex-1', subjectName: 'Mathematics', subjectCode: 'MTH-103', date: '2026-06-15', timeSlot: '10:00 AM – 01:00 PM', room: 'Hall 102', fullMarks: 100 },
-  { id: 'rt-4', examId: 'ex-1', subjectName: 'Physics', subjectCode: 'PHY-104', date: '2026-06-18', timeSlot: '10:00 AM – 01:00 PM', room: 'Lab Block A', fullMarks: 100 },
-  { id: 'rt-5', examId: 'ex-1', subjectName: 'Chemistry', subjectCode: 'CHM-105', date: '2026-06-21', timeSlot: '10:00 AM – 01:00 PM', room: 'Lab Block B', fullMarks: 100 },
-  { id: 'rt-6', examId: 'ex-2', subjectName: 'Mathematics', subjectCode: 'MTH-103', date: '2026-09-05', timeSlot: '09:30 AM – 12:30 PM', room: 'Room 204', fullMarks: 100 },
-  { id: 'rt-7', examId: 'ex-2', subjectName: 'English', subjectCode: 'ENG-102', date: '2026-09-08', timeSlot: '09:30 AM – 12:30 PM', room: 'Room 204', fullMarks: 100 },
+  {
+    id: 'rt-1',
+    examId: 'ex-1',
+    subjectName: 'Bengali',
+    subjectCode: 'BNG-101',
+    date: '2026-06-10',
+    timeSlot: '10:00 AM – 01:00 PM',
+    building: 'Main Academic Building',
+    room: 'Hall 101',
+    shift: 'Morning',
+    seatRange: 'Roll 001–045',
+    invigilator: 'Md. Karim',
+    paperType: 'Written + MCQ',
+    fullMarks: 100,
+  },
+  {
+    id: 'rt-2',
+    examId: 'ex-1',
+    subjectName: 'English',
+    subjectCode: 'ENG-102',
+    date: '2026-06-12',
+    timeSlot: '10:00 AM – 01:00 PM',
+    building: 'Main Academic Building',
+    room: 'Hall 101',
+    shift: 'Morning',
+    seatRange: 'Roll 001–045',
+    invigilator: 'Mrs. Farhana Akter',
+    paperType: 'Written',
+    fullMarks: 100,
+  },
+  {
+    id: 'rt-3',
+    examId: 'ex-1',
+    subjectName: 'Mathematics',
+    subjectCode: 'MTH-103',
+    date: '2026-06-15',
+    timeSlot: '10:00 AM – 01:00 PM',
+    building: 'Academic Block B',
+    room: 'Room 204',
+    shift: 'Morning',
+    seatRange: 'Roll 001–045',
+    invigilator: 'Mr. Hasan Mahmud',
+    paperType: 'Written + MCQ',
+    fullMarks: 100,
+  },
+  {
+    id: 'rt-4',
+    examId: 'ex-1',
+    subjectName: 'Physics',
+    subjectCode: 'PHY-104',
+    date: '2026-06-18',
+    timeSlot: '10:00 AM – 01:00 PM',
+    building: 'Science Wing',
+    room: 'Lab Block A',
+    shift: 'Day',
+    seatRange: 'Roll 001–030',
+    invigilator: 'Ms. Nusrat Jahan',
+    paperType: 'Practical',
+    fullMarks: 100,
+  },
+  {
+    id: 'rt-5',
+    examId: 'ex-1',
+    subjectName: 'Chemistry',
+    subjectCode: 'CHM-105',
+    date: '2026-06-21',
+    timeSlot: '10:00 AM – 01:00 PM',
+    building: 'Science Wing',
+    room: 'Lab Block B',
+    shift: 'Day',
+    seatRange: 'Roll 001–030',
+    invigilator: 'Ms. Nusrat Jahan',
+    paperType: 'Written + MCQ',
+    fullMarks: 100,
+  },
+  {
+    id: 'rt-6',
+    examId: 'ex-2',
+    subjectName: 'Mathematics',
+    subjectCode: 'MTH-103',
+    date: '2026-09-05',
+    timeSlot: '09:30 AM – 12:30 PM',
+    building: 'Academic Block B',
+    room: 'Room 204',
+    shift: 'Morning',
+    seatRange: 'Roll 001–045',
+    invigilator: 'Mr. Hasan Mahmud',
+    paperType: 'Written + MCQ',
+    fullMarks: 100,
+  },
+  {
+    id: 'rt-7',
+    examId: 'ex-2',
+    subjectName: 'English',
+    subjectCode: 'ENG-102',
+    date: '2026-09-08',
+    timeSlot: '09:30 AM – 12:30 PM',
+    building: 'Main Academic Building',
+    room: 'Room 204',
+    shift: 'Morning',
+    seatRange: 'Roll 001–045',
+    invigilator: 'Mrs. Farhana Akter',
+    paperType: 'Written',
+    fullMarks: 100,
+  },
 ];
 
 export const DEFAULT_CLASS_SUBJECT_MAP: ClassSubjectMap = {
