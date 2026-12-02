@@ -16,6 +16,7 @@ import {
   computeNetPayable,
   getPayrollRecordForStaff,
 } from './staff-store';
+import { GlassSelect } from '@/components/ui/GlassSelect';
 
 interface SalaryReportTabProps {
   staffMembers: StaffMember[];
@@ -214,17 +215,13 @@ export const SalaryReportTab: React.FC<SalaryReportTabProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <select
+          <GlassSelect
             value={monthPart}
-            onChange={(e) => onChangeMonth(`${e.target.value} ${yearPart}`)}
-            className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-bold focus:outline-none"
-          >
-            {PAYROLL_MONTHS.map((m) => (
-              <option key={m} value={m}>
-                {m} {yearPart}
-              </option>
-            ))}
-          </select>
+            onChange={(val) => onChangeMonth(`${val} ${yearPart}`)}
+            options={PAYROLL_MONTHS.map((m) => ({ value: m, label: `${m} ${yearPart}` }))}
+            className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-bold min-w-[140px]"
+            ariaLabel="Select report month"
+          />
 
           <button
             type="button"

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { X, CheckCircle2, Zap } from 'lucide-react';
 import { Student, FeeTransaction } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
+import { GlassSelect } from '@/components/ui/GlassSelect';
 
 interface Props {
   student: Student;
@@ -107,18 +108,20 @@ export const QuickFeeCollectModal: React.FC<Props> = ({ student, isOpen, onClose
 
             <div>
               <label className="block font-semibold mb-1 text-[var(--text-main)]">Fee Head</label>
-              <select
+              <GlassSelect
                 value={feeType}
-                onChange={(e) => setFeeType(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] focus:ring-2 focus:ring-[var(--primary)]"
-              >
-                <option value="Tuition Fee">Tuition Fee</option>
-                <option value="Admission Fee">Admission Fee</option>
-                <option value="Exam Fee">Exam Fee</option>
-                <option value="Transport Fee">Transport Fee</option>
-                <option value="Laboratory Fee">Laboratory Fee</option>
-                <option value="Others">Others</option>
-              </select>
+                onChange={setFeeType}
+                options={[
+                  'Tuition Fee',
+                  'Admission Fee',
+                  'Exam Fee',
+                  'Transport Fee',
+                  'Laboratory Fee',
+                  'Others',
+                ]}
+                className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                ariaLabel="Select fee head"
+              />
             </div>
 
             <div>

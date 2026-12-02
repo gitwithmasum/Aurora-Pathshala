@@ -14,6 +14,8 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { ClassShiftConfig, HolidayRecord, SectionConfig } from './admin-store';
+import { GlassSelect } from '@/components/ui/GlassSelect';
+import { GlassDatePicker } from '@/components/ui/GlassDatePicker';
 
 interface ClassesCalendarTabProps {
   mediums: string[];
@@ -395,30 +397,28 @@ export const ClassesCalendarTab: React.FC<ClassesCalendarTabProps> = ({
               placeholder="Class name (e.g. Play, Class 5, O-Level)"
               className="sm:col-span-5 px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[var(--text-main)] font-semibold focus:outline-none focus:ring-1 focus:ring-sky-400"
             />
-            <select
+            <GlassSelect
               value={selectedMediumFilter !== 'All' ? selectedMediumFilter : classMedium}
-              onChange={(e) => {
-                setClassMedium(e.target.value);
+              onChange={(val) => {
+                setClassMedium(val);
                 if (selectedMediumFilter !== 'All') {
-                  setSelectedMediumFilter(e.target.value);
+                  setSelectedMediumFilter(val);
                 }
               }}
-              className="sm:col-span-4 px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold focus:outline-none focus:ring-1 focus:ring-sky-400"
-            >
-              {mediums.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-            <select
+              options={mediums}
+              className="sm:col-span-4 px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+              ariaLabel="Select curriculum medium"
+            />
+            <GlassSelect
               value={classShift}
-              onChange={(e) => setClassShift(e.target.value as 'Morning' | 'Day')}
-              className="sm:col-span-3 px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold focus:outline-none focus:ring-1 focus:ring-sky-400"
-            >
-              <option value="Morning">Morning Shift</option>
-              <option value="Day">Day Shift</option>
-            </select>
+              onChange={(val) => setClassShift(val as 'Morning' | 'Day')}
+              options={[
+                { value: 'Morning', label: 'Morning Shift' },
+                { value: 'Day', label: 'Day Shift' },
+              ]}
+              className="sm:col-span-3 px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+              ariaLabel="Select shift"
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
@@ -691,21 +691,20 @@ export const ClassesCalendarTab: React.FC<ClassesCalendarTabProps> = ({
             className="w-full px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[var(--text-main)] font-semibold focus:outline-none focus:ring-1 focus:ring-amber-400"
           />
           <div className="grid grid-cols-12 gap-2">
-            <input
-              type="date"
+            <GlassDatePicker
               value={holidayDate}
-              onChange={(e) => setHolidayDate(e.target.value)}
-              className="col-span-5 px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[var(--text-main)] font-mono text-[11px] focus:outline-none"
+              onChange={setHolidayDate}
+              placeholder="Pick date"
+              className="col-span-5 px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[11px] font-semibold"
+              ariaLabel="Holiday date"
             />
-            <select
+            <GlassSelect
               value={holidayType}
-              onChange={(e) => setHolidayType(e.target.value as 'Govt' | 'Religious' | 'School')}
-              className="col-span-4 px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold text-[11px] focus:outline-none"
-            >
-              <option value="Govt">Govt</option>
-              <option value="Religious">Religious</option>
-              <option value="School">School</option>
-            </select>
+              onChange={(val) => setHolidayType(val as 'Govt' | 'Religious' | 'School')}
+              options={['Govt', 'Religious', 'School']}
+              className="col-span-4 px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold text-[11px]"
+              ariaLabel="Holiday type"
+            />
             <button
               type="submit"
               className="col-span-3 py-1.5 px-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] flex items-center justify-center gap-0.5 transition-all"

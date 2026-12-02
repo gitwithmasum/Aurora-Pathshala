@@ -15,6 +15,8 @@ import { SchoolSettings, StaffMember, Student } from '@/types';
 import { loadAdminConfig } from '@/components/settings/admin-store';
 import { loadStaffList } from '@/components/staff/staff-store';
 import { AttendanceLedger, AttendanceStatus } from './academics-store';
+import { GlassSelect } from '@/components/ui/GlassSelect';
+import { GlassDatePicker } from '@/components/ui/GlassDatePicker';
 
 interface AttendanceTabProps {
   mode: 'daily' | 'report';
@@ -348,40 +350,35 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
               </button>
             </div>
 
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)]">
-              <Calendar className="w-3.5 h-3.5 text-cyan-400" />
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="bg-transparent text-[var(--text-main)] font-mono font-bold focus:outline-none"
-              />
-            </div>
+            <GlassDatePicker
+              value={selectedDate}
+              onChange={setSelectedDate}
+              className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-bold min-w-[155px]"
+              ariaLabel="Select attendance date"
+            />
 
             {scope === 'student' && (
               <>
-                <select
+                <GlassSelect
                   value={selectedClass}
-                  onChange={(e) => setSelectedClass(e.target.value)}
-                  className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold focus:outline-none"
-                >
-                  {classOptions.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedClass}
+                  options={classOptions}
+                  className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold min-w-[135px]"
+                  ariaLabel="Filter by class"
+                />
 
-                <select
+                <GlassSelect
                   value={selectedSection}
-                  onChange={(e) => setSelectedSection(e.target.value)}
-                  className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold focus:outline-none"
-                >
-                  <option value="All">All Sections</option>
-                  <option value="A">Section A</option>
-                  <option value="B">Section B</option>
-                  <option value="C">Section C</option>
-                </select>
+                  onChange={setSelectedSection}
+                  options={[
+                    { value: 'All', label: 'All Sections' },
+                    { value: 'A', label: 'Section A' },
+                    { value: 'B', label: 'Section B' },
+                    { value: 'C', label: 'Section C' },
+                  ]}
+                  className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold min-w-[130px]"
+                  ariaLabel="Filter by section"
+                />
               </>
             )}
           </div>

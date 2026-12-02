@@ -7,6 +7,7 @@ import { Student } from '@/types';
 import { StudentAdmissionModal } from './StudentAdmissionModal';
 import { QuickFeeCollectModal } from '@/components/fees/QuickFeeCollectModal';
 import { StudentIdCardModal } from './StudentIdCardModal';
+import { GlassSelect } from '@/components/ui/GlassSelect';
 
 export const AllStudentsView: React.FC = () => {
   const { students, setSelectedStudent, setActiveView, currentSession } = useAcademic();
@@ -42,16 +43,19 @@ export const AllStudentsView: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
           {/* Class Filter */}
-          <select
+          <GlassSelect
             value={selectedClass}
-            onChange={(e) => setSelectedClass(e.target.value)}
-            className="px-3.5 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-main)] font-bold focus:outline-none focus:ring-2 focus:ring-[var(--primary)] shadow-sm"
-          >
-            <option value="All">All Classes</option>
-            {['6', '7', '8', '9', '10', '11', '12'].map((c) => (
-              <option key={c} value={c}>Class {c}</option>
-            ))}
-          </select>
+            onChange={setSelectedClass}
+            options={[
+              { value: 'All', label: 'All Classes' },
+              ...['6', '7', '8', '9', '10', '11', '12'].map((c) => ({
+                value: c,
+                label: `Class ${c}`,
+              })),
+            ]}
+            className="px-3.5 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-main)] font-bold shadow-sm min-w-[130px]"
+            ariaLabel="Filter students by class"
+          />
 
           {/* Search Input */}
           <div className="relative flex-1 sm:w-64">

@@ -27,6 +27,7 @@ import { useAcademic } from '@/lib/academic-context';
 import { NoticeItem } from '@/types';
 import { NoticeComposerModal } from './NoticeComposerModal';
 import { OfficialNoticePrintModal } from './OfficialNoticePrintModal';
+import { GlassSelect } from '@/components/ui/GlassSelect';
 
 type FilterTab = 'All' | 'Pinned' | 'Urgent' | 'Exam' | 'Fee' | 'Holiday' | 'Archived';
 
@@ -249,18 +250,19 @@ export const NoticeBoardView: React.FC = () => {
               />
             </div>
 
-            <select
+            <GlassSelect
               value={audienceFilter}
-              onChange={(e) => setAudienceFilter(e.target.value)}
-              className="px-3.5 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-semibold focus:outline-none"
-              aria-label="Filter by target audience"
-            >
-              <option value="All">All Audiences</option>
-              <option value="Students">Students</option>
-              <option value="Parents">Parents</option>
-              <option value="Teachers">Teachers</option>
-              <option value="Staff">Staff</option>
-            </select>
+              onChange={setAudienceFilter}
+              options={[
+                { value: 'All', label: 'All Audiences' },
+                { value: 'Students', label: 'Students' },
+                { value: 'Parents', label: 'Parents' },
+                { value: 'Teachers', label: 'Teachers' },
+                { value: 'Staff', label: 'Staff' },
+              ]}
+              className="px-3.5 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-semibold min-w-[135px]"
+              ariaLabel="Filter by target audience"
+            />
           </div>
         </div>
       </div>

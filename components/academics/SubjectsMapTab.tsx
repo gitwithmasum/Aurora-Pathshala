@@ -5,6 +5,7 @@ import { BookOpen, Layers, Plus, Trash2, Check } from 'lucide-react';
 import { loadAdminConfig } from '@/components/settings/admin-store';
 import { loadStaffList } from '@/components/staff/staff-store';
 import { ClassSubjectMap, CurriculumSubject } from './academics-store';
+import { GlassSelect } from '@/components/ui/GlassSelect';
 
 interface SubjectsMapTabProps {
   subjects: CurriculumSubject[];
@@ -142,26 +143,20 @@ export const SubjectsMapTab: React.FC<SubjectsMapTabProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-            <select
+            <GlassSelect
               value={subType}
-              onChange={(e) => setSubType(e.target.value as CurriculumSubject['type'])}
+              onChange={(val) => setSubType(val as CurriculumSubject['type'])}
+              options={['Compulsory', 'Optional', 'Practical']}
               className="sm:col-span-4 px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
-            >
-              <option value="Compulsory">Compulsory</option>
-              <option value="Optional">Optional</option>
-              <option value="Practical">Practical</option>
-            </select>
-            <select
+              ariaLabel="Subject type"
+            />
+            <GlassSelect
               value={subTeacher}
-              onChange={(e) => setSubTeacher(e.target.value)}
+              onChange={setSubTeacher}
+              options={teachers}
               className="sm:col-span-5 px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
-            >
-              {teachers.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
+              ariaLabel="Assigned teacher"
+            />
             <button
               type="submit"
               className="sm:col-span-3 py-1.5 px-3 rounded-xl bg-violet-500 hover:bg-violet-400 text-white font-bold flex items-center justify-center gap-1 transition-all"

@@ -14,6 +14,8 @@ import {
 import { ExamRecord, SchoolSettings, Student } from '@/types';
 import { loadAdminConfig } from '@/components/settings/admin-store';
 import { CurriculumSubject, ExamRoutineSlot } from './academics-store';
+import { GlassSelect } from '@/components/ui/GlassSelect';
+import { GlassDatePicker } from '@/components/ui/GlassDatePicker';
 
 interface ExamsScheduleTabProps {
   exams: ExamRecord[];
@@ -260,17 +262,17 @@ export const ExamsScheduleTab: React.FC<ExamsScheduleTabProps> = ({
             className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[var(--text-main)] font-semibold focus:outline-none focus:ring-1 focus:ring-amber-400"
           />
           <div className="grid grid-cols-2 gap-2">
-            <input
-              type="date"
+            <GlassDatePicker
               value={examStart}
-              onChange={(e) => setExamStart(e.target.value)}
-              className="px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[var(--text-main)] font-mono text-[11px]"
+              onChange={setExamStart}
+              className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[11px] font-semibold"
+              ariaLabel="Exam start date"
             />
-            <input
-              type="date"
+            <GlassDatePicker
               value={examEnd}
-              onChange={(e) => setExamEnd(e.target.value)}
-              className="px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[var(--text-main)] font-mono text-[11px]"
+              onChange={setExamEnd}
+              className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[11px] font-semibold"
+              ariaLabel="Exam end date"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -395,22 +397,21 @@ export const ExamsScheduleTab: React.FC<ExamsScheduleTabProps> = ({
           onSubmit={handleAddSlot}
           className="p-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs"
         >
-          <select
+          <GlassSelect
             value={slotSubjectId}
-            onChange={(e) => setSlotSubjectId(e.target.value)}
-            className="sm:col-span-4 px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold focus:outline-none"
-          >
-            {subjects.map((sub) => (
-              <option key={sub.id} value={sub.id}>
-                {sub.name} ({sub.code})
-              </option>
-            ))}
-          </select>
-          <input
-            type="date"
+            onChange={setSlotSubjectId}
+            options={subjects.map((sub) => ({
+              value: sub.id,
+              label: `${sub.name} (${sub.code})`,
+            }))}
+            className="sm:col-span-4 px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+            ariaLabel="Select subject"
+          />
+          <GlassDatePicker
             value={slotDate}
-            onChange={(e) => setSlotDate(e.target.value)}
-            className="sm:col-span-3 px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[var(--text-main)] font-mono text-[11px]"
+            onChange={setSlotDate}
+            className="sm:col-span-3 px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[11px] font-semibold"
+            ariaLabel="Exam paper date"
           />
           <input
             type="text"

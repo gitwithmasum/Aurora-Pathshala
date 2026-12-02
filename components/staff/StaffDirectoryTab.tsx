@@ -21,6 +21,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { StaffMember, StaffLeaveBalance } from '@/types';
+import { GlassSelect } from '@/components/ui/GlassSelect';
 
 interface StaffDirectoryTabProps {
   staffMembers: StaffMember[];
@@ -153,16 +154,18 @@ export const StaffDirectoryTab: React.FC<StaffDirectoryTabProps> = ({
             />
           </div>
 
-          <select
+          <GlassSelect
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as 'All' | StaffMember['status'])}
-            className="px-3.5 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-semibold focus:outline-none"
-          >
-            <option value="All">All Status</option>
-            <option value="Active">Active</option>
-            <option value="On Leave">On Leave</option>
-            <option value="Resigned">Resigned</option>
-          </select>
+            onChange={(val) => setStatusFilter(val as 'All' | StaffMember['status'])}
+            options={[
+              { value: 'All', label: 'All Status' },
+              { value: 'Active', label: 'Active' },
+              { value: 'On Leave', label: 'On Leave' },
+              { value: 'Resigned', label: 'Resigned' },
+            ]}
+            className="px-3.5 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-semibold min-w-[125px]"
+            ariaLabel="Filter by staff status"
+          />
         </div>
       </div>
 

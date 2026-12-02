@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X, Upload, FileText, Pin, Sparkles, Image as ImageIcon } from 'lucide-react';
 import { NoticeAudience, NoticeCategory, NoticeItem } from '@/types';
 import { compressImageFile, loadAdminConfig } from '@/components/settings/admin-store';
+import { GlassSelect } from '@/components/ui/GlassSelect';
+import { GlassDatePicker } from '@/components/ui/GlassDatePicker';
 
 interface NoticeComposerModalProps {
   isOpen: boolean;
@@ -244,47 +246,35 @@ export const NoticeComposerModal: React.FC<NoticeComposerModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
               <label className="block font-bold text-[var(--text-main)]">Target Audience</label>
-              <select
+              <GlassSelect
                 value={targetRole}
-                onChange={(e) => setTargetRole(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold focus:outline-none"
-              >
-                {AUDIENCES.map((aud) => (
-                  <option key={aud} value={aud}>
-                    {aud}
-                  </option>
-                ))}
-              </select>
+                onChange={setTargetRole}
+                options={AUDIENCES}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                ariaLabel="Target audience"
+              />
             </div>
 
             <div className="space-y-1.5">
               <label className="block font-bold text-[var(--text-main)]">Curriculum Medium</label>
-              <select
+              <GlassSelect
                 value={targetMedium}
-                onChange={(e) => setTargetMedium(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold focus:outline-none"
-              >
-                {mediumOptions.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
+                onChange={setTargetMedium}
+                options={mediumOptions}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                ariaLabel="Curriculum medium"
+              />
             </div>
 
             <div className="space-y-1.5">
               <label className="block font-bold text-[var(--text-main)]">Target Class</label>
-              <select
+              <GlassSelect
                 value={targetClass}
-                onChange={(e) => setTargetClass(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold focus:outline-none"
-              >
-                {classOptions.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+                onChange={setTargetClass}
+                options={classOptions}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                ariaLabel="Target class"
+              />
             </div>
           </div>
 
@@ -292,21 +282,23 @@ export const NoticeComposerModal: React.FC<NoticeComposerModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
             <div className="space-y-1.5">
               <label className="block font-bold text-[var(--text-main)]">Publish Date</label>
-              <input
-                type="date"
+              <GlassDatePicker
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-mono focus:outline-none"
+                onChange={setDate}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-semibold"
+                ariaLabel="Publish date"
               />
             </div>
 
             <div className="space-y-1.5">
               <label className="block font-bold text-[var(--text-main)]">Valid Until (Optional)</label>
-              <input
-                type="date"
+              <GlassDatePicker
                 value={validUntil}
-                onChange={(e) => setValidUntil(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-mono focus:outline-none"
+                onChange={setValidUntil}
+                allowClear
+                placeholder="No expiry"
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-semibold"
+                ariaLabel="Valid until date"
               />
             </div>
 

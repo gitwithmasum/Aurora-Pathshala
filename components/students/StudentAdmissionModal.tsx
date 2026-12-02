@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import { X, CheckCircle2, UserPlus, GraduationCap, Phone, DollarSign, FileText } from 'lucide-react';
 import { Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
+import { GlassSelect } from '@/components/ui/GlassSelect';
+import { GlassDatePicker } from '@/components/ui/GlassDatePicker';
 
 interface Props {
   isOpen: boolean;
@@ -211,25 +213,23 @@ export const StudentAdmissionModal: React.FC<Props> = ({ isOpen, onClose, studen
               </div>
               <div>
                 <label className="block font-semibold mb-1 text-[var(--text-main)]">Date of Birth</label>
-                <input
-                  type="date"
+                <GlassDatePicker
                   value={formData.dateOfBirth}
-                  onChange={(e) => handleFieldChange('dateOfBirth', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
+                  onChange={(val) => handleFieldChange('dateOfBirth', val)}
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-semibold"
+                  ariaLabel="Date of birth"
                 />
               </div>
               <div>
                 <label className="block font-semibold mb-1 text-[var(--text-main)]">Gender & Blood Group</label>
                 <div className="grid grid-cols-2 gap-2">
-                  <select
+                  <GlassSelect
                     value={formData.gender}
-                    onChange={(e) => handleFieldChange('gender', e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
-                  >
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Other">Other</option>
-                  </select>
+                    onChange={(val) => handleFieldChange('gender', val)}
+                    options={['Male', 'Female', 'Other']}
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                    ariaLabel="Gender"
+                  />
                   <input
                     type="text"
                     value={formData.bloodGroup}
@@ -247,27 +247,29 @@ export const StudentAdmissionModal: React.FC<Props> = ({ isOpen, onClose, studen
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block font-semibold mb-1 text-[var(--text-main)]">Class</label>
-                <select
+                <GlassSelect
                   value={formData.class}
-                  onChange={(e) => handleFieldChange('class', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
-                >
-                  {['6', '7', '8', '9', '10', '11', '12'].map((c) => (
-                    <option key={c} value={c}>Class {c}</option>
-                  ))}
-                </select>
+                  onChange={(val) => handleFieldChange('class', val)}
+                  options={['6', '7', '8', '9', '10', '11', '12'].map((c) => ({
+                    value: c,
+                    label: `Class ${c}`,
+                  }))}
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                  ariaLabel="Class"
+                />
               </div>
               <div>
                 <label className="block font-semibold mb-1 text-[var(--text-main)]">Section</label>
-                <select
+                <GlassSelect
                   value={formData.section}
-                  onChange={(e) => handleFieldChange('section', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
-                >
-                  {['A', 'B', 'C', 'D'].map((s) => (
-                    <option key={s} value={s}>Section {s}</option>
-                  ))}
-                </select>
+                  onChange={(val) => handleFieldChange('section', val)}
+                  options={['A', 'B', 'C', 'D'].map((s) => ({
+                    value: s,
+                    label: `Section ${s}`,
+                  }))}
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                  ariaLabel="Section"
+                />
               </div>
               <div>
                 <label className="block font-semibold mb-1 text-[var(--text-main)]">Roll Number</label>
@@ -280,11 +282,11 @@ export const StudentAdmissionModal: React.FC<Props> = ({ isOpen, onClose, studen
               </div>
               <div>
                 <label className="block font-semibold mb-1 text-[var(--text-main)]">Admission Date</label>
-                <input
-                  type="date"
+                <GlassDatePicker
                   value={formData.admissionDate}
-                  onChange={(e) => handleFieldChange('admissionDate', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
+                  onChange={(val) => handleFieldChange('admissionDate', val)}
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-semibold"
+                  ariaLabel="Admission date"
                 />
               </div>
             </div>

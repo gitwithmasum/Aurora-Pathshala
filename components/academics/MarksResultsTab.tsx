@@ -17,6 +17,7 @@ import {
   calculateOverallResult,
   getStudentMarksForExam,
 } from './academics-store';
+import { GlassSelect } from '@/components/ui/GlassSelect';
 
 interface MarksResultsTabProps {
   mode: 'marks' | 'results';
@@ -238,17 +239,13 @@ export const MarksResultsTab: React.FC<MarksResultsTabProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <select
+              <GlassSelect
                 value={selectedExamId}
-                onChange={(e) => setSelectedExamId(e.target.value)}
-                className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-bold focus:outline-none"
-              >
-                {exams.map((ex) => (
-                  <option key={ex.id} value={ex.id}>
-                    {ex.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedExamId}
+                options={exams.map((ex) => ({ value: ex.id, label: ex.name }))}
+                className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-bold min-w-[200px]"
+                ariaLabel="Select examination"
+              />
 
               <button
                 type="button"
@@ -390,17 +387,13 @@ export const MarksResultsTab: React.FC<MarksResultsTabProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <select
+          <GlassSelect
             value={selectedExamId}
-            onChange={(e) => setSelectedExamId(e.target.value)}
-            className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-bold focus:outline-none"
-          >
-            {exams.map((ex) => (
-              <option key={ex.id} value={ex.id}>
-                {ex.name}
-              </option>
-            ))}
-          </select>
+            onChange={setSelectedExamId}
+            options={exams.map((ex) => ({ value: ex.id, label: ex.name }))}
+            className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-bold min-w-[200px]"
+            ariaLabel="Select examination"
+          />
 
           <button
             type="button"

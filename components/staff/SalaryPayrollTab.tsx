@@ -19,6 +19,7 @@ import {
   computeNetPayable,
   getPayrollRecordForStaff,
 } from './staff-store';
+import { GlassSelect } from '@/components/ui/GlassSelect';
 
 interface SalaryPayrollTabProps {
   staffMembers: StaffMember[];
@@ -110,17 +111,13 @@ export const SalaryPayrollTab: React.FC<SalaryPayrollTabProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <select
+            <GlassSelect
               value={monthPart}
-              onChange={(e) => onChangeMonth(`${e.target.value} ${yearPart}`)}
-              className="px-4 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-bold focus:outline-none"
-            >
-              {PAYROLL_MONTHS.map((m) => (
-                <option key={m} value={m}>
-                  {m} {yearPart}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => onChangeMonth(`${val} ${yearPart}`)}
+              options={PAYROLL_MONTHS.map((m) => ({ value: m, label: `${m} ${yearPart}` }))}
+              className="px-4 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-bold min-w-[145px]"
+              ariaLabel="Select payroll month"
+            />
 
             <button
               type="button"
@@ -309,18 +306,15 @@ export const SalaryPayrollTab: React.FC<SalaryPayrollTabProps> = ({
                   </td>
 
                   <td className="py-3.5 px-3">
-                    <select
+                    <GlassSelect
                       value={record.paymentMode}
-                      onChange={(e) =>
-                        onUpdateRecord(staff.id, { paymentMode: e.target.value as PayrollMode })
+                      onChange={(val) =>
+                        onUpdateRecord(staff.id, { paymentMode: val as PayrollMode })
                       }
-                      className="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-[11px] font-bold focus:outline-none"
-                    >
-                      <option value="Bank">Bank</option>
-                      <option value="bKash">bKash</option>
-                      <option value="Nagad">Nagad</option>
-                      <option value="Cash">Cash</option>
-                    </select>
+                      options={['Bank', 'bKash', 'Nagad', 'Cash']}
+                      className="px-2.5 py-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-[11px] font-bold min-w-[92px]"
+                      ariaLabel="Select payment mode"
+                    />
                   </td>
 
                   <td className="py-3.5 px-3">

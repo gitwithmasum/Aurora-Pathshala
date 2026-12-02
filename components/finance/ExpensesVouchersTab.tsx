@@ -14,6 +14,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { FinanceTransaction } from './finance-store';
+import { GlassSelect } from '@/components/ui/GlassSelect';
 
 interface ExpensesVouchersTabProps {
   transactions: FinanceTransaction[];
@@ -122,17 +123,19 @@ export const ExpensesVouchersTab: React.FC<ExpensesVouchersTabProps> = ({
               />
             </div>
 
-            <select
+            <GlassSelect
               value={channelFilter}
-              onChange={(e) => setChannelFilter(e.target.value)}
-              className="px-3.5 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-semibold focus:outline-none"
-            >
-              <option value="All">All Channels</option>
-              <option value="Bank">Bank</option>
-              <option value="bKash">bKash</option>
-              <option value="Nagad">Nagad</option>
-              <option value="Cash">Cash</option>
-            </select>
+              onChange={setChannelFilter}
+              options={[
+                { value: 'All', label: 'All Channels' },
+                { value: 'Bank', label: 'Bank' },
+                { value: 'bKash', label: 'bKash' },
+                { value: 'Nagad', label: 'Nagad' },
+                { value: 'Cash', label: 'Cash' },
+              ]}
+              className="px-3.5 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-semibold min-w-[130px]"
+              ariaLabel="Filter by payment channel"
+            />
 
             <button
               type="button"

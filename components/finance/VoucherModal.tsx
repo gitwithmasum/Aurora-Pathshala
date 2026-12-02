@@ -18,6 +18,8 @@ import {
   PaymentChannel,
   TxType,
 } from './finance-store';
+import { GlassSelect } from '@/components/ui/GlassSelect';
+import { GlassDatePicker } from '@/components/ui/GlassDatePicker';
 
 interface VoucherModalProps {
   isOpen: boolean;
@@ -245,53 +247,53 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
 
             <div className="space-y-1.5">
               <label className="block font-bold text-[var(--text-main)]">Category</label>
-              <select
+              <GlassSelect
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold focus:outline-none"
-              >
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
+                onChange={setCategory}
+                options={categories}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                ariaLabel="Voucher category"
+              />
             </div>
 
             <div className="space-y-1.5">
               <label className="block font-bold text-[var(--text-main)]">Date</label>
-              <input
-                type="date"
+              <GlassDatePicker
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-mono focus:outline-none"
+                onChange={setDate}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-semibold"
+                ariaLabel="Voucher date"
               />
             </div>
 
             <div className="space-y-1.5">
               <label className="block font-bold text-[var(--text-main)]">Payment Channel</label>
-              <select
+              <GlassSelect
                 value={paymentMode}
-                onChange={(e) => setPaymentMode(e.target.value as PaymentChannel)}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold focus:outline-none"
-              >
-                <option value="Bank">Bank Transfer</option>
-                <option value="Cash">Cash Counter</option>
-                <option value="bKash">bKash</option>
-                <option value="Nagad">Nagad</option>
-              </select>
+                onChange={(val) => setPaymentMode(val as PaymentChannel)}
+                options={[
+                  { value: 'Bank', label: 'Bank Transfer' },
+                  { value: 'Cash', label: 'Cash Counter' },
+                  { value: 'bKash', label: 'bKash' },
+                  { value: 'Nagad', label: 'Nagad' },
+                ]}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                ariaLabel="Payment channel"
+              />
             </div>
 
             <div className="space-y-1.5">
               <label className="block font-bold text-[var(--text-main)]">Approval Status</label>
-              <select
+              <GlassSelect
                 value={status}
-                onChange={(e) => setStatus(e.target.value as ApprovalStatus)}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold focus:outline-none"
-              >
-                <option value="Approved">Approved</option>
-                <option value="Pending">Pending Approval</option>
-              </select>
+                onChange={(val) => setStatus(val as ApprovalStatus)}
+                options={[
+                  { value: 'Approved', label: 'Approved' },
+                  { value: 'Pending', label: 'Pending Approval' },
+                ]}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                ariaLabel="Approval status"
+              />
             </div>
 
             <div className="space-y-1.5">

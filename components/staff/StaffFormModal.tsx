@@ -5,6 +5,8 @@ import { X, Upload, UserPlus, Sparkles } from 'lucide-react';
 import { StaffMember } from '@/types';
 import { compressImageFile, loadAdminConfig } from '@/components/settings/admin-store';
 import { STAFF_DEPARTMENTS, PayrollMode } from './staff-store';
+import { GlassSelect } from '@/components/ui/GlassSelect';
+import { GlassDatePicker } from '@/components/ui/GlassDatePicker';
 
 interface StaffFormModalProps {
   isOpen: boolean;
@@ -280,57 +282,49 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
 
             <div className="space-y-1.5">
               <label className="block font-bold text-[var(--text-main)]">Department</label>
-              <select
+              <GlassSelect
                 value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold focus:outline-none"
-              >
-                {STAFF_DEPARTMENTS.map((dept) => (
-                  <option key={dept} value={dept}>
-                    {dept}
-                  </option>
-                ))}
-              </select>
+                onChange={setDepartment}
+                options={STAFF_DEPARTMENTS}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                ariaLabel="Department"
+              />
             </div>
 
             <div className="space-y-1.5">
               <label className="block font-bold text-[var(--text-main)]">Curriculum Medium</label>
-              <select
+              <GlassSelect
                 value={medium}
-                onChange={(e) => setMedium(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold focus:outline-none"
-              >
-                {mediumOptions.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
+                onChange={setMedium}
+                options={mediumOptions}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                ariaLabel="Curriculum medium"
+              />
             </div>
 
             <div className="space-y-1.5">
               <label className="block font-bold text-[var(--text-main)]">Shift</label>
-              <select
+              <GlassSelect
                 value={shift}
-                onChange={(e) => setShift(e.target.value as 'Morning' | 'Day')}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold focus:outline-none"
-              >
-                <option value="Morning">Morning Shift</option>
-                <option value="Day">Day Shift</option>
-              </select>
+                onChange={(val) => setShift(val as 'Morning' | 'Day')}
+                options={[
+                  { value: 'Morning', label: 'Morning Shift' },
+                  { value: 'Day', label: 'Day Shift' },
+                ]}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                ariaLabel="Shift"
+              />
             </div>
 
             <div className="space-y-1.5">
               <label className="block font-bold text-[var(--text-main)]">Status</label>
-              <select
+              <GlassSelect
                 value={status}
-                onChange={(e) => setStatus(e.target.value as 'Active' | 'On Leave' | 'Resigned')}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold focus:outline-none"
-              >
-                <option value="Active">Active</option>
-                <option value="On Leave">On Leave</option>
-                <option value="Resigned">Resigned</option>
-              </select>
+                onChange={(val) => setStatus(val as 'Active' | 'On Leave' | 'Resigned')}
+                options={['Active', 'On Leave', 'Resigned']}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                ariaLabel="Staff status"
+              />
             </div>
           </div>
 
@@ -360,11 +354,11 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
 
             <div className="space-y-1.5">
               <label className="block font-bold text-[var(--text-main)]">Joining Date</label>
-              <input
-                type="date"
+              <GlassDatePicker
                 value={joiningDate}
-                onChange={(e) => setJoiningDate(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-mono focus:outline-none"
+                onChange={setJoiningDate}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-semibold"
+                ariaLabel="Joining date"
               />
             </div>
 
@@ -381,17 +375,13 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
 
             <div className="space-y-1.5">
               <label className="block font-bold text-[var(--text-main)]">Blood Group</label>
-              <select
+              <GlassSelect
                 value={bloodGroup}
-                onChange={(e) => setBloodGroup(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-rose-400 font-bold focus:outline-none"
-              >
-                {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((bg) => (
-                  <option key={bg} value={bg}>
-                    {bg}
-                  </option>
-                ))}
-              </select>
+                onChange={setBloodGroup}
+                options={['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-rose-400 font-bold"
+                ariaLabel="Blood group"
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -421,16 +411,18 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[var(--border-subtle)]">
             <div className="space-y-1.5">
               <label className="block font-bold text-[var(--text-main)]">Payout Method</label>
-              <select
+              <GlassSelect
                 value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value as PayrollMode)}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold focus:outline-none"
-              >
-                <option value="Bank">Bank Transfer</option>
-                <option value="bKash">bKash</option>
-                <option value="Nagad">Nagad</option>
-                <option value="Cash">Cash Counter</option>
-              </select>
+                onChange={(val) => setPaymentMethod(val as PayrollMode)}
+                options={[
+                  { value: 'Bank', label: 'Bank Transfer' },
+                  { value: 'bKash', label: 'bKash' },
+                  { value: 'Nagad', label: 'Nagad' },
+                  { value: 'Cash', label: 'Cash Counter' },
+                ]}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                ariaLabel="Payout method"
+              />
             </div>
 
             <div className="sm:col-span-2 space-y-1.5">
