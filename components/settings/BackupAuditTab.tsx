@@ -329,7 +329,7 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
         </div>
 
         {/* Timeline Feed */}
-        <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
+        <div className="space-y-2 max-h-[420px] overflow-y-auto ios-scroll pr-1.5">
           {filteredLogs.length === 0 ? (
             <div className="py-10 text-center text-[var(--text-muted)]">
               No audit events match your filter.

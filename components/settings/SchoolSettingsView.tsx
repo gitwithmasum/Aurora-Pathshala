@@ -347,7 +347,7 @@ export const SchoolSettingsView: React.FC = () => {
         </div>
 
         {/* iOS-Inspired Horizontal Segmented Capsule Tabs */}
-        <div className="flex items-center gap-1.5 p-1.5 rounded-full bg-black/10 dark:bg-white/[0.04] border border-[var(--border-subtle)] overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1.5 p-1.5 rounded-full bg-black/10 dark:bg-white/[0.04] border border-[var(--border-subtle)] overflow-x-auto ios-scroll">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -914,7 +914,7 @@ export const SchoolSettingsView: React.FC = () => {
                   <span className="text-amber-400/90">★ Pinned stays on top</span>
                 </div>
 
-                <div className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
+                <div className="space-y-1.5 max-h-60 overflow-y-auto ios-scroll pr-1.5">
                   {activeSessionItems.map((item) => {
                     const isSelected = item.id === currentSession;
                     return (
@@ -1023,7 +1023,7 @@ export const SchoolSettingsView: React.FC = () => {
                   </button>
 
                   {showArchived && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
+                    <div className="mt-2 flex flex-wrap gap-1.5 max-h-28 overflow-y-auto ios-scroll pr-1">
                       {archivedSessionItems.map((item) => (
                         <div
                           key={item.id}
@@ -1070,9 +1070,17 @@ export const SchoolSettingsView: React.FC = () => {
       {/* ================================================================== */}
       {activeTab === 'classes' && (
         <ClassesCalendarTab
+          mediums={adminConfig.mediums}
           classes={adminConfig.classes}
           weekendDays={adminConfig.weekendDays}
           holidays={adminConfig.holidays}
+          onUpdateMediums={(nextMediums, detail) =>
+            setAdminConfig((prev) => ({
+              ...prev,
+              mediums: nextMediums,
+              auditLogs: appendAudit('Academic', 'success', 'Curriculum Mediums Updated', detail, prev.auditLogs),
+            }))
+          }
           onUpdateClasses={(nextClasses, detail) =>
             setAdminConfig((prev) => ({
               ...prev,

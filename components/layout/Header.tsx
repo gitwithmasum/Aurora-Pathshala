@@ -179,7 +179,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             {showSessionMenu && (
               <div className="absolute right-0 mt-2 w-40 rounded-2xl glass-floating py-1.5 z-50 shadow-2xl border border-[var(--border-subtle)] animate-fade-in">
-                <div className="max-h-52 overflow-y-auto">
+                <div className="max-h-52 overflow-y-auto ios-scroll pr-0.5">
                   {sessions.map((s) => {
                     const isPinned = pinnedSessions.includes(s);
                     return (
@@ -277,7 +277,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <span className="font-extrabold text-xs text-[var(--text-main)]">Notifications & Notices</span>
                   <span className="text-[10px] text-[var(--primary)] font-bold cursor-pointer hover:underline">Mark all read</span>
                 </div>
-                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                <div className="space-y-2 max-h-64 overflow-y-auto ios-scroll pr-1">
                   {sampleNotices.map((n) => (
                     <div
                       key={n.id}

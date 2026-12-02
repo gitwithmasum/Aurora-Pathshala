@@ -276,7 +276,7 @@ export const PrintGatewaysTab: React.FC<PrintGatewaysTabProps> = ({
             </div>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2.5 max-h-[360px] overflow-y-auto ios-scroll pr-1.5">
             {/* bKash */}
             <div className="p-3.5 rounded-2xl border border-pink-500/25 bg-[var(--bg-card)] space-y-2">
               <div className="flex items-center justify-between">

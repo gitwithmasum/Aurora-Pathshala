@@ -69,7 +69,7 @@ export const RolesPermissionsTab: React.FC<RolesPermissionsTabProps> = ({
           </button>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-2 max-h-[420px] overflow-y-auto ios-scroll pr-1.5">
           {roles.map((role) => {
             const count = Object.values(role.permissions).filter(Boolean).length;
             const isSelected = role.key === activeRole.key;
@@ -132,7 +132,7 @@ export const RolesPermissionsTab: React.FC<RolesPermissionsTabProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[460px] overflow-y-auto ios-scroll pr-1.5">
           {PERMISSION_DEFINITIONS.map((perm) => {
             const isEnabled = activeRole.permissions[perm.key];
             const isDanger = perm.tone === 'danger';

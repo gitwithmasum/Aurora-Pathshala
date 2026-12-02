@@ -21,11 +21,17 @@ export interface RoleConfig {
   permissions: Record<PermissionKey, boolean>;
 }
 
+export interface SectionConfig {
+  name: string;
+  capacity: number;
+}
+
 export interface ClassShiftConfig {
   id: string;
   name: string;
+  medium: string;
   shift: 'Morning' | 'Day';
-  sections: string[];
+  sections: SectionConfig[];
   capacityPerSection: number;
 }
 
@@ -77,6 +83,7 @@ export interface AuditLogEntry {
 
 export interface AdminConfigBundle {
   roles: RoleConfig[];
+  mediums: string[];
   classes: ClassShiftConfig[];
   weekendDays: string[];
   holidays: HolidayRecord[];
@@ -220,12 +227,82 @@ export const DEFAULT_ROLES: RoleConfig[] = [
   },
 ];
 
+export const DEFAULT_MEDIUMS: string[] = [
+  'Bangla Medium',
+  'English Version',
+  'English Medium',
+];
+
 export const DEFAULT_CLASSES: ClassShiftConfig[] = [
-  { id: 'cls-6', name: 'Class 6', shift: 'Morning', sections: ['A', 'B'], capacityPerSection: 45 },
-  { id: 'cls-7', name: 'Class 7', shift: 'Morning', sections: ['A', 'B'], capacityPerSection: 45 },
-  { id: 'cls-8', name: 'Class 8 (JSC)', shift: 'Morning', sections: ['A', 'B', 'C'], capacityPerSection: 45 },
-  { id: 'cls-9', name: 'Class 9', shift: 'Day', sections: ['Science', 'Commerce', 'Arts'], capacityPerSection: 40 },
-  { id: 'cls-10', name: 'Class 10 (SSC)', shift: 'Day', sections: ['Science', 'Commerce', 'Arts'], capacityPerSection: 40 },
+  {
+    id: 'cls-6',
+    name: 'Class 6',
+    medium: 'Bangla Medium',
+    shift: 'Morning',
+    sections: [
+      { name: 'A', capacity: 45 },
+      { name: 'B', capacity: 45 },
+    ],
+    capacityPerSection: 45,
+  },
+  {
+    id: 'cls-7',
+    name: 'Class 7',
+    medium: 'Bangla Medium',
+    shift: 'Morning',
+    sections: [
+      { name: 'A', capacity: 45 },
+      { name: 'B', capacity: 40 },
+    ],
+    capacityPerSection: 45,
+  },
+  {
+    id: 'cls-8',
+    name: 'Class 8 (JSC)',
+    medium: 'English Version',
+    shift: 'Morning',
+    sections: [
+      { name: 'A', capacity: 40 },
+      { name: 'B', capacity: 40 },
+      { name: 'C', capacity: 35 },
+    ],
+    capacityPerSection: 40,
+  },
+  {
+    id: 'cls-9',
+    name: 'Class 9',
+    medium: 'Bangla Medium',
+    shift: 'Day',
+    sections: [
+      { name: 'Science', capacity: 45 },
+      { name: 'Commerce', capacity: 40 },
+      { name: 'Arts', capacity: 35 },
+    ],
+    capacityPerSection: 40,
+  },
+  {
+    id: 'cls-10',
+    name: 'Class 10 (SSC)',
+    medium: 'English Version',
+    shift: 'Day',
+    sections: [
+      { name: 'Science', capacity: 45 },
+      { name: 'Commerce', capacity: 40 },
+      { name: 'Arts', capacity: 35 },
+    ],
+    capacityPerSection: 40,
+  },
+  {
+    id: 'cls-olevel',
+    name: 'O-Level (Grade 9)',
+    medium: 'English Medium',
+    shift: 'Day',
+    sections: [
+      { name: 'Alpha', capacity: 30 },
+      { name: 'Beta', capacity: 30 },
+    ],
+    capacityPerSection: 30,
+  },
 ];
 
 export const DEFAULT_WEEKEND_DAYS: string[] = ['Fri', 'Sat'];
@@ -313,6 +390,7 @@ export const DEFAULT_AUDIT_LOGS: AuditLogEntry[] = [
 export function getDefaultAdminConfig(): AdminConfigBundle {
   return {
     roles: DEFAULT_ROLES,
+    mediums: DEFAULT_MEDIUMS,
     classes: DEFAULT_CLASSES,
     weekendDays: DEFAULT_WEEKEND_DAYS,
     holidays: DEFAULT_HOLIDAYS,
@@ -320,6 +398,40 @@ export function getDefaultAdminConfig(): AdminConfigBundle {
     gateways: DEFAULT_GATEWAYS,
     auditLogs: DEFAULT_AUDIT_LOGS,
   };
+}
+
+function normalizeStoredClasses(rawClasses: unknown): ClassShiftConfig[] {
+  if (!Array.isArray(rawClasses) || rawClasses.length === 0) {
+    return DEFAULT_CLASSES;
+  }
+  return rawClasses.map((item, idx) => {
+    const rec = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+    const fallbackCap =
+      typeof rec.capacityPerSection === 'number' && rec.capacityPerSection > 0
+        ? rec.capacityPerSection
+        : 40;
+    const rawSections = Array.isArray(rec.sections) ? rec.sections : ['A'];
+    const normalizedSections: SectionConfig[] = rawSections.map((sec) => {
+      if (typeof sec === 'string') {
+        return { name: sec, capacity: fallbackCap };
+      }
+      const sObj = (sec && typeof sec === 'object' ? sec : {}) as Record<string, unknown>;
+      return {
+        name: typeof sObj.name === 'string' && sObj.name.trim() ? sObj.name : 'A',
+        capacity:
+          typeof sObj.capacity === 'number' && sObj.capacity > 0 ? sObj.capacity : fallbackCap,
+      };
+    });
+
+    return {
+      id: typeof rec.id === 'string' ? rec.id : `cls-${idx}`,
+      name: typeof rec.name === 'string' ? rec.name : `Class ${idx + 1}`,
+      medium: typeof rec.medium === 'string' && rec.medium.trim() ? rec.medium : 'Bangla Medium',
+      shift: rec.shift === 'Day' ? 'Day' : 'Morning',
+      sections: normalizedSections.length > 0 ? normalizedSections : [{ name: 'A', capacity: fallbackCap }],
+      capacityPerSection: fallbackCap,
+    };
+  });
 }
 
 export function loadAdminConfig(): AdminConfigBundle {
@@ -331,7 +443,8 @@ export function loadAdminConfig(): AdminConfigBundle {
     const parsed = JSON.parse(raw);
     return {
       roles: Array.isArray(parsed.roles) && parsed.roles.length > 0 ? parsed.roles : defaults.roles,
-      classes: Array.isArray(parsed.classes) && parsed.classes.length > 0 ? parsed.classes : defaults.classes,
+      mediums: Array.isArray(parsed.mediums) && parsed.mediums.length > 0 ? parsed.mediums : defaults.mediums,
+      classes: normalizeStoredClasses(parsed.classes),
       weekendDays: Array.isArray(parsed.weekendDays) ? parsed.weekendDays : defaults.weekendDays,
       holidays: Array.isArray(parsed.holidays) ? parsed.holidays : defaults.holidays,
       printBranding: { ...defaults.printBranding, ...(parsed.printBranding || {}) },
