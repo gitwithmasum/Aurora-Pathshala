@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import { useTheme } from '@/lib/theme-context';
 import { useAcademic } from '@/lib/academic-context';
-import { sampleNotices } from '@/lib/data/initial-data';
 
 interface HeaderProps {
   pageTitle?: string;
@@ -40,6 +39,10 @@ export const Header: React.FC<HeaderProps> = ({
     setCurrentSession,
     sessions,
     pinnedSessions,
+    notices,
+    unreadNoticeCount,
+    markNoticeRead,
+    markAllNoticesRead,
     globalSearch,
     setGlobalSearch,
     currentUser,
@@ -102,6 +105,8 @@ export const Header: React.FC<HeaderProps> = ({
       case 'financial-reports':
       case 'income-vs-expense':
         return TrendingUp;
+      case 'notices':
+        return Bell;
       case 'admin-settings':
       case 'system-settings':
       case 'my-profile':
@@ -266,36 +271,78 @@ export const Header: React.FC<HeaderProps> = ({
               aria-label="View notifications"
             >
               <Bell className="w-4 h-4" />
-              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-gradient-to-tr from-rose-500 to-red-400 text-white text-[9px] font-black rounded-full flex items-center justify-center shadow-lg shadow-rose-500/50 animate-pulse">
-                3
-              </span>
+              {unreadNoticeCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-gradient-to-tr from-rose-500 to-red-400 text-white text-[9px] font-black rounded-full flex items-center justify-center shadow-lg shadow-rose-500/50 animate-pulse">
+                  {unreadNoticeCount}
+                </span>
+              )}
             </button>
 
             {showNotificationMenu && (
               <div className="absolute right-0 mt-2 w-80 rounded-3xl glass-floating p-4 z-50 shadow-2xl border border-[var(--border-subtle)] animate-fade-in">
-                <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-subtle)]">
-                  <span className="font-extrabold text-xs text-[var(--text-main)]">Notifications & Notices</span>
-                  <span className="text-[10px] text-[var(--primary)] font-bold cursor-pointer hover:underline">Mark all read</span>
+                <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[var(--border-subtle)]">
+                  <span className="font-extrabold text-xs text-[var(--text-main)]">
+                    Notifications & Notices
+                  </span>
+                  {unreadNoticeCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAllNoticesRead}
+                      className="text-[10px] text-[var(--primary)] font-bold hover:underline"
+                    >
+                      Mark all read
+                    </button>
+                  )}
                 </div>
                 <div className="space-y-2 max-h-64 overflow-y-auto ios-scroll pr-1">
-                  {sampleNotices.map((n) => (
-                    <div
-                      key={n.id}
-                      className="p-2.5 rounded-2xl bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 transition-colors cursor-pointer border border-[var(--border-subtle)]"
-                    >
-                      <div className="flex items-center justify-between text-[11px] font-bold text-[var(--text-main)]">
-                        <span className="truncate pr-2">{n.title}</span>
-                        <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 font-black">
-                          {n.targetRole}
+                  {notices
+                    .filter((n) => !n.isArchived)
+                    .slice(0, 6)
+                    .map((n) => (
+                      <button
+                        type="button"
+                        key={n.id}
+                        onClick={() => {
+                          markNoticeRead(n.id);
+                          setActiveView('notices');
+                          setShowNotificationMenu(false);
+                        }}
+                        className={`w-full text-left p-2.5 rounded-2xl transition-colors border ${
+                          !n.isRead
+                            ? 'bg-[var(--primary)]/10 border-[var(--primary)]/30 hover:bg-[var(--primary)]/15'
+                            : 'bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 border-[var(--border-subtle)]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-[11px] font-bold text-[var(--text-main)] gap-2">
+                          <span className="truncate flex items-center gap-1.5">
+                            {!n.isRead && (
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" />
+                            )}
+                            <span className="truncate">{n.title}</span>
+                          </span>
+                          <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 font-black flex-shrink-0">
+                            {n.targetRole}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-[var(--text-muted)] mt-1 line-clamp-2">
+                          {n.content}
+                        </p>
+                        <span className="text-[9px] text-[var(--text-muted)] block mt-1 font-mono">
+                          {n.date}
                         </span>
-                      </div>
-                      <p className="text-[10px] text-[var(--text-muted)] mt-1 line-clamp-2">
-                        {n.content}
-                      </p>
-                      <span className="text-[9px] text-[var(--text-muted)] block mt-1 font-mono">{n.date}</span>
-                    </div>
-                  ))}
+                      </button>
+                    ))}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveView('notices');
+                    setShowNotificationMenu(false);
+                  }}
+                  className="w-full mt-2.5 pt-2 border-t border-[var(--border-subtle)] text-center text-[11px] font-bold text-[var(--primary)] hover:underline"
+                >
+                  Open Full Notice Board →
+                </button>
               </div>
             )}
           </div>

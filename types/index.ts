@@ -151,13 +151,28 @@ export interface ExamRecord {
   status: 'Upcoming' | 'Ongoing' | 'Completed';
 }
 
+export type NoticeCategory = 'Academic' | 'Exam' | 'Holiday' | 'Fee' | 'Urgent' | 'General';
+export type NoticeAudience = 'All' | 'Students' | 'Parents' | 'Teachers' | 'Staff';
+
 export interface NoticeItem {
   id: string;
   title: string;
   date: string;
-  targetRole: string;
+  validUntil?: string;
+  targetRole: NoticeAudience | string;
+  targetMedium?: string;
+  targetClass?: string;
+  category?: NoticeCategory;
   content: string;
   priority: 'High' | 'Normal' | 'Low';
+  isPinned?: boolean;
+  isArchived?: boolean;
+  isRead?: boolean;
+  views?: number;
+  author?: string;
+  attachmentUrl?: string;
+  attachmentName?: string;
+  attachmentType?: 'image' | 'pdf';
 }
 
 export interface SchoolSettings {

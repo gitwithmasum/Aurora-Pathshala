@@ -13,6 +13,7 @@ import { AcademicsView } from '@/components/academics/AcademicsView';
 import { StaffManagementView } from '@/components/staff/StaffManagementView';
 import { FinanceView } from '@/components/finance/FinanceView';
 import { SchoolSettingsView } from '@/components/settings/SchoolSettingsView';
+import { NoticeBoardView } from '@/components/notices/NoticeBoardView';
 
 export default function Home() {
   const { activeView, sidebarCollapsed, selectedStudent } = useAcademic();
@@ -69,6 +70,11 @@ export default function Home() {
           title: 'Finance & Ledger',
           subtitle: 'Vouchers & transactions',
         };
+      case 'notices':
+        return {
+          title: 'Notice Board',
+          subtitle: 'Official circulars & announcements',
+        };
       case 'admin-settings':
       case 'system-settings':
       case 'my-profile':
@@ -121,11 +127,12 @@ export default function Home() {
       case 'financial-reports':
       case 'income-vs-expense':
         return <FinanceView />;
+      case 'notices':
+        return <NoticeBoardView />;
       case 'admin-settings':
       case 'system-settings':
       case 'my-profile':
       case 'password-change':
-      case 'notices':
         return <SchoolSettingsView />;
       default:
         return <StudentProfileView />;

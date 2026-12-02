@@ -1,12 +1,13 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
-import { Student, SchoolSettings, UserProfile } from '@/types';
+import { Student, SchoolSettings, UserProfile, NoticeItem } from '@/types';
 import {
   initialSchoolSettings,
   initialCurrentUser,
   initialStudentRajKumar,
   sampleStudentsList,
+  sampleNotices,
 } from '@/lib/data/initial-data';
 
 export type SessionStartMonth = 'jul' | 'jan';
@@ -22,6 +23,7 @@ export interface SessionItem {
 
 const SESSION_STORAGE_KEY = 'aurora-pathshala-session-config-v1';
 const SCHOOL_SETTINGS_STORAGE_KEY = 'aurora-pathshala-school-settings-v1';
+const NOTICES_STORAGE_KEY = 'aurora-pathshala-notices-v1';
 
 interface StoredSessionConfig {
   currentSession?: string;
@@ -80,6 +82,15 @@ interface AcademicContextType {
   togglePinSession: (session: string) => void;
   toggleArchiveSession: (session: string) => void;
   resetSessionsToAuto: () => void;
+  notices: NoticeItem[];
+  unreadNoticeCount: number;
+  addNotice: (notice: NoticeItem) => void;
+  updateNotice: (notice: NoticeItem) => void;
+  deleteNotice: (id: string) => void;
+  togglePinNotice: (id: string) => void;
+  toggleArchiveNotice: (id: string) => void;
+  markNoticeRead: (id: string) => void;
+  markAllNoticesRead: () => void;
   students: Student[];
   selectedStudent: Student;
   setSelectedStudent: (student: Student) => void;
@@ -117,6 +128,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
     formatSessionLabel(getCurrentAcademicStartYear('jul'), 'jul')
   );
 
+  const [notices, setNotices] = useState<NoticeItem[]>(sampleNotices);
   const [students, setStudents] = useState<Student[]>(sampleStudentsList);
   const [selectedStudent, setSelectedStudent] = useState<Student>(initialStudentRajKumar);
   const [activeView, setActiveView] = useState<string>('student-profile'); // Default to Student Profile matching screenshots
@@ -132,6 +144,18 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         const parsedSettings = JSON.parse(rawSettings);
         if (parsedSettings && typeof parsedSettings === 'object') {
           setSchoolSettings((prev) => ({ ...prev, ...parsedSettings }));
+        }
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+
+    try {
+      const rawNotices = localStorage.getItem(NOTICES_STORAGE_KEY);
+      if (rawNotices) {
+        const parsedNotices = JSON.parse(rawNotices);
+        if (Array.isArray(parsedNotices)) {
+          setNotices(parsedNotices);
         }
       }
     } catch {
@@ -341,6 +365,84 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const persistNotices = (next: NoticeItem[]) => {
+    try {
+      localStorage.setItem(NOTICES_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
+  const unreadNoticeCount = useMemo(
+    () => notices.filter((n) => !n.isArchived && !n.isRead).length,
+    [notices]
+  );
+
+  const addNotice = (notice: NoticeItem) => {
+    setNotices((prev) => {
+      const next = [notice, ...prev];
+      persistNotices(next);
+      return next;
+    });
+  };
+
+  const updateNotice = (updated: NoticeItem) => {
+    setNotices((prev) => {
+      const next = prev.map((n) => (n.id === updated.id ? updated : n));
+      persistNotices(next);
+      return next;
+    });
+  };
+
+  const deleteNotice = (id: string) => {
+    setNotices((prev) => {
+      const next = prev.filter((n) => n.id !== id);
+      persistNotices(next);
+      return next;
+    });
+  };
+
+  const togglePinNotice = (id: string) => {
+    setNotices((prev) => {
+      const next = prev.map((n) => (n.id === id ? { ...n, isPinned: !n.isPinned } : n));
+      persistNotices(next);
+      return next;
+    });
+  };
+
+  const toggleArchiveNotice = (id: string) => {
+    setNotices((prev) => {
+      const next = prev.map((n) =>
+        n.id === id ? { ...n, isArchived: !n.isArchived, isPinned: n.isArchived ? n.isPinned : false } : n
+      );
+      persistNotices(next);
+      return next;
+    });
+  };
+
+  const markNoticeRead = (id: string) => {
+    setNotices((prev) => {
+      let changed = false;
+      const next = prev.map((n) => {
+        if (n.id === id && !n.isRead) {
+          changed = true;
+          return { ...n, isRead: true, views: (n.views || 0) + 1 };
+        }
+        return n;
+      });
+      if (changed) persistNotices(next);
+      return next;
+    });
+  };
+
+  const markAllNoticesRead = () => {
+    setNotices((prev) => {
+      const next = prev.map((n) => ({ ...n, isRead: true }));
+      persistNotices(next);
+      return next;
+    });
+  };
+
   const addNewStudent = (newStd: Student) => {
     setStudents((prev) => [newStd, ...prev]);
     setSelectedStudent(newStd);
@@ -374,6 +476,15 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         togglePinSession,
         toggleArchiveSession,
         resetSessionsToAuto,
+        notices,
+        unreadNoticeCount,
+        addNotice,
+        updateNotice,
+        deleteNotice,
+        togglePinNotice,
+        toggleArchiveNotice,
+        markNoticeRead,
+        markAllNoticesRead,
         students,
         selectedStudent,
         setSelectedStudent,

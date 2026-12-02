@@ -57,6 +57,7 @@ export const Sidebar: React.FC = () => {
     sidebarCollapsed,
     setSidebarCollapsed,
     schoolSettings,
+    unreadNoticeCount,
   } = useAcademic();
 
   const [sidebarMode, setSidebarMode] = useState<'pods' | 'grid'>('pods');
@@ -234,7 +235,7 @@ export const Sidebar: React.FC = () => {
       icon: Bell,
       colorClass: 'from-blue-400 to-indigo-400 text-white',
       glowClass: 'shadow-blue-500/30',
-      badge: '3 New',
+      badge: unreadNoticeCount > 0 ? `${unreadNoticeCount} New` : undefined,
     },
     {
       id: 'admin-settings',
