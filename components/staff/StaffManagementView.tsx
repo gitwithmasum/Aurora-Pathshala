@@ -1,192 +1,295 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Briefcase, CreditCard, Plus, Printer, CheckCircle2, Phone, Mail } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Briefcase, CreditCard, FileSpreadsheet, UserPlus } from 'lucide-react';
 import { sampleStaffList } from '@/lib/data/initial-data';
-import { StaffMember } from '@/types';
+import { StaffLeaveBalance, StaffMember } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
+import {
+  MonthlyPayrollRecord,
+  PAYROLL_MONTHS,
+  PayrollLedgerMap,
+  generateNextEmployeeId,
+  getPayrollKey,
+  getPayrollRecordForStaff,
+  loadPayrollLedger,
+  loadStaffList,
+  savePayrollLedger,
+  saveStaffList,
+} from './staff-store';
+import { StaffDirectoryTab } from './StaffDirectoryTab';
+import { SalaryPayrollTab } from './SalaryPayrollTab';
+import { SalaryReportTab } from './SalaryReportTab';
+import { StaffFormModal } from './StaffFormModal';
+import { StaffIdCardModal, StaffPayslipModal } from './StaffPrintModals';
+
+type StaffTabKey = 'directory' | 'payroll' | 'report';
+
+function viewToTab(view: string): StaffTabKey {
+  if (view === 'salary-management') return 'payroll';
+  if (view === 'salary-report') return 'report';
+  return 'directory';
+}
+
+function tabToView(tab: StaffTabKey): string {
+  if (tab === 'payroll') return 'salary-management';
+  if (tab === 'report') return 'salary-report';
+  return 'staff-management';
+}
 
 export const StaffManagementView: React.FC = () => {
-  const { schoolSettings } = useAcademic();
-  const [staffMembers, setStaffMembers] = useState<StaffMember[]>(sampleStaffList);
-  const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
-  const [activeTab, setActiveTab] = useState<'directory' | 'payroll'>('directory');
+  const { schoolSettings, currentSession, activeView, setActiveView } = useAcademic();
 
-  const handleGeneratePayroll = () => {
-    alert('Monthly payroll generated for 86 active staff members. Bank direct credit file exported.');
+  const [staffMembers, setStaffMembers] = useState<StaffMember[]>(sampleStaffList);
+  const [payrollLedger, setPayrollLedger] = useState<PayrollLedgerMap>({});
+  const [hydrated, setHydrated] = useState(false);
+
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => {
+    const now = new Date();
+    const monthName = PAYROLL_MONTHS[now.getMonth()] || 'April';
+    return `${monthName} ${now.getFullYear()}`;
+  });
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
+  const [idCardStaff, setIdCardStaff] = useState<StaffMember | null>(null);
+  const [payslipStaff, setPayslipStaff] = useState<StaffMember | null>(null);
+
+  const activeTab: StaffTabKey = viewToTab(activeView);
+
+  // Hydrate persisted staff & payroll on client mount
+  useEffect(() => {
+    setStaffMembers(loadStaffList());
+    setPayrollLedger(loadPayrollLedger());
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveStaffList(staffMembers);
+  }, [staffMembers, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    savePayrollLedger(payrollLedger);
+  }, [payrollLedger, hydrated]);
+
+  const activeCount = useMemo(
+    () => staffMembers.filter((s) => s.status === 'Active').length,
+    [staffMembers]
+  );
+
+  const onLeaveCount = useMemo(
+    () => staffMembers.filter((s) => s.status === 'On Leave').length,
+    [staffMembers]
+  );
+
+  const handleSaveStaff = (staff: StaffMember) => {
+    setStaffMembers((prev) => {
+      const exists = prev.some((s) => s.id === staff.id);
+      return exists ? prev.map((s) => (s.id === staff.id ? staff : s)) : [staff, ...prev];
+    });
   };
 
+  const handleDeleteStaff = (id: string) => {
+    setStaffMembers((prev) => (prev.length <= 1 ? prev : prev.filter((s) => s.id !== id)));
+  };
+
+  const handleUpdateLeave = (staffId: string, nextLeaves: StaffLeaveBalance) => {
+    setStaffMembers((prev) =>
+      prev.map((s) => (s.id === staffId ? { ...s, leaves: nextLeaves } : s))
+    );
+  };
+
+  const handleUpdatePayrollRecord = (staffId: string, patch: Partial<MonthlyPayrollRecord>) => {
+    const staff = staffMembers.find((s) => s.id === staffId);
+    if (!staff) return;
+    setPayrollLedger((prev) => {
+      const key = getPayrollKey(selectedMonth, staffId);
+      const current = getPayrollRecordForStaff(prev, selectedMonth, staff);
+      return { ...prev, [key]: { ...current, ...patch } };
+    });
+  };
+
+  const handleDisburseAllPending = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    setPayrollLedger((prev) => {
+      const next = { ...prev };
+      staffMembers.forEach((st) => {
+        const key = getPayrollKey(selectedMonth, st.id);
+        const current = getPayrollRecordForStaff(prev, selectedMonth, st);
+        if (current.status !== 'Paid') {
+          next[key] = { ...current, status: 'Paid', paidDate: today };
+        }
+      });
+      return next;
+    });
+  };
+
+  const payslipRecord = useMemo(
+    () => (payslipStaff ? getPayrollRecordForStaff(payrollLedger, selectedMonth, payslipStaff) : null),
+    [payslipStaff, payrollLedger, selectedMonth]
+  );
+
+  const tabs: {
+    id: StaffTabKey;
+    label: string;
+    icon: React.ElementType;
+    activeClass: string;
+    iconClass: string;
+  }[] = [
+    {
+      id: 'directory',
+      label: 'Staff Management',
+      icon: Briefcase,
+      activeClass: 'bg-violet-500/15 text-violet-400 border-violet-400/40',
+      iconClass: 'text-violet-400',
+    },
+    {
+      id: 'payroll',
+      label: 'Salary Management',
+      icon: CreditCard,
+      activeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-400/40',
+      iconClass: 'text-emerald-400',
+    },
+    {
+      id: 'report',
+      label: 'Salary Report',
+      icon: FileSpreadsheet,
+      activeClass: 'bg-sky-500/15 text-sky-400 border-sky-400/40',
+      iconClass: 'text-sky-400',
+    },
+  ];
+
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg sm:text-xl font-black text-[var(--text-main)] flex items-center gap-2">
-            <Briefcase className="w-5 h-5 text-[var(--primary)]" />
-            <span>Staff & Payroll Management</span>
-          </h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            Employee Directory, Configurable Salary Structures & Monthly Payroll Disbursement
-          </p>
+    <div className="w-full space-y-6 animate-fade-in">
+      {/* TOP HEADER + iOS SEGMENTED TAB BAR (SYNCED WITH SIDEBAR) */}
+      <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-violet-500/20 via-emerald-500/20 to-sky-500/20 border border-violet-400/30 flex items-center justify-center text-violet-400 flex-shrink-0 shadow-sm">
+              <Briefcase className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-base sm:text-lg font-black text-[var(--text-main)] tracking-tight">
+                  Staff & Payroll Hub
+                </h2>
+                <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">
+                  {activeCount} Active
+                </span>
+                {onLeaveCount > 0 && (
+                  <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400">
+                    {onLeaveCount} On Leave
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                Faculty profiles, leave balances, monthly BDT payroll & official payslips — Session {currentSession}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setEditingStaff(null);
+              setFormOpen(true);
+            }}
+            className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center gap-1.5 shadow-lg transition-all self-start md:self-center"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>Add Staff</span>
+          </button>
         </div>
 
-        <div className="flex items-center space-x-2">
-          <button
-            onClick={() => setActiveTab('directory')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              activeTab === 'directory'
-                ? 'bg-[var(--primary)] text-white shadow'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-            }`}
-          >
-            Staff Directory
-          </button>
-          <button
-            onClick={() => setActiveTab('payroll')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              activeTab === 'payroll'
-                ? 'bg-[var(--primary)] text-white shadow'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-            }`}
-          >
-            Monthly Payroll
-          </button>
+        {/* iOS Segmented Capsule Tabs */}
+        <div className="flex items-center gap-1.5 p-1.5 rounded-full bg-black/10 dark:bg-white/[0.04] border border-[var(--border-subtle)] overflow-x-auto ios-scroll">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveView(tabToView(tab.id))}
+                className={`flex-1 min-w-max px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-2 border ${
+                  isActive
+                    ? `${tab.activeClass} shadow-sm`
+                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-black/5 dark:hover:bg-white/5'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${isActive ? tab.iconClass : 'opacity-75'}`} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Directory Tab */}
+      {/* ACTIVE TAB VIEW */}
       {activeTab === 'directory' && (
-        <div className="glass-panel rounded-3xl p-5 sm:p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {staffMembers.map((st) => (
-              <div
-                key={st.id}
-                className="p-4 rounded-2xl bg-black/5 dark:bg-white/5 border border-[var(--border-subtle)] space-y-3 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center space-x-3 mb-2">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={st.avatarUrl} alt={st.name} className="w-12 h-12 rounded-xl object-cover ring-2 ring-emerald-500/20" />
-                    <div>
-                      <h4 className="font-bold text-sm text-[var(--text-main)]">{st.name}</h4>
-                      <p className="text-[10px] text-[var(--primary)] font-mono font-bold">{st.employeeId}</p>
-                      <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600">
-                        {st.status}
-                      </span>
-                    </div>
-                  </div>
-                  <p className="text-xs text-[var(--text-muted)] font-medium">{st.designation}</p>
-                  <p className="text-[10px] text-[var(--text-muted)]">{st.department} • Joined: {st.joiningDate}</p>
-                </div>
-
-                <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs">
-                  <div className="font-mono text-[11px]">
-                    <span className="text-[var(--text-muted)] block text-[9px]">Net Salary</span>
-                    <strong className="text-emerald-600 dark:text-emerald-400">৳{st.netSalary.toLocaleString()}</strong>
-                  </div>
-                  <button
-                    onClick={() => setSelectedStaff(st)}
-                    className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-black/5 dark:bg-white/5 hover:bg-black/10 text-[var(--text-main)]"
-                  >
-                    View Payslip
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <StaffDirectoryTab
+          staffMembers={staffMembers}
+          onEditStaff={(st) => {
+            setEditingStaff(st);
+            setFormOpen(true);
+          }}
+          onDeleteStaff={handleDeleteStaff}
+          onUpdateLeave={handleUpdateLeave}
+          onOpenIdCard={(st) => setIdCardStaff(st)}
+          onOpenPayslip={(st) => setPayslipStaff(st)}
+        />
       )}
 
-      {/* Payroll Tab */}
       {activeTab === 'payroll' && (
-        <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4 text-xs">
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
-            <div>
-              <h3 className="font-bold text-sm text-[var(--text-main)]">Monthly Institutional Payroll Processing</h3>
-              <p className="text-[10px] text-[var(--text-muted)]">Configurable Base Salary + House Rent + Medical Allowance - Provident Fund</p>
-            </div>
-            <button
-              onClick={handleGeneratePayroll}
-              className="px-4 py-2 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md"
-            >
-              Run Monthly Payroll Disbursement
-            </button>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead>
-                <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-bold uppercase text-[10px]">
-                  <th className="py-2.5 px-3">Emp ID</th>
-                  <th className="py-2.5 px-3">Staff Name</th>
-                  <th className="py-2.5 px-3">Basic (৳)</th>
-                  <th className="py-2.5 px-3">Allowances (৳)</th>
-                  <th className="py-2.5 px-3">Deductions (৳)</th>
-                  <th className="py-2.5 px-3 font-bold text-emerald-600">Net Salary (৳)</th>
-                  <th className="py-2.5 px-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {staffMembers.map((st) => (
-                  <tr key={st.id} className="hover:bg-black/5 dark:hover:bg-white/5">
-                    <td className="py-2.5 px-3 font-mono font-bold text-[var(--primary)]">{st.employeeId}</td>
-                    <td className="py-2.5 px-3 font-bold text-[var(--text-main)]">{st.name}</td>
-                    <td className="py-2.5 px-3">৳{st.basicSalary.toLocaleString()}</td>
-                    <td className="py-2.5 px-3 text-emerald-600">+৳{st.allowances.toLocaleString()}</td>
-                    <td className="py-2.5 px-3 text-rose-500">-৳{st.deductions.toLocaleString()}</td>
-                    <td className="py-2.5 px-3 font-black text-emerald-600 dark:text-emerald-400">৳{st.netSalary.toLocaleString()}</td>
-                    <td className="py-2.5 px-3 text-right">
-                      <button
-                        onClick={() => setSelectedStaff(st)}
-                        className="text-[var(--primary)] font-bold hover:underline"
-                      >
-                        Payslip
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <SalaryPayrollTab
+          staffMembers={staffMembers}
+          payrollLedger={payrollLedger}
+          selectedMonth={selectedMonth}
+          onChangeMonth={setSelectedMonth}
+          onUpdateRecord={handleUpdatePayrollRecord}
+          onDisburseAllPending={handleDisburseAllPending}
+          onOpenPayslip={(st) => setPayslipStaff(st)}
+        />
       )}
 
-      {/* Payslip Modal */}
-      {selectedStaff && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="glass-panel w-full max-w-md rounded-3xl p-6 shadow-2xl border border-[var(--border-subtle)] text-xs">
-            <div className="text-center pb-3 border-b border-[var(--border-subtle)] mb-4">
-              <h3 className="font-extrabold text-sm uppercase text-teal-800">{schoolSettings.schoolName}</h3>
-              <p className="text-[10px] text-slate-500">STAFF SALARY PAYSLIP • MAY 2027</p>
-            </div>
-
-            <div className="space-y-2 mb-4 bg-black/5 dark:bg-white/5 p-3 rounded-2xl">
-              <div className="flex justify-between"><span className="text-[var(--text-muted)]">Employee:</span> <strong className="text-[var(--text-main)]">{selectedStaff.name}</strong></div>
-              <div className="flex justify-between"><span className="text-[var(--text-muted)]">ID:</span> <strong className="font-mono text-[var(--primary)]">{selectedStaff.employeeId}</strong></div>
-              <div className="flex justify-between"><span className="text-[var(--text-muted)]">Designation:</span> <span>{selectedStaff.designation}</span></div>
-            </div>
-
-            <table className="w-full text-left mb-4 border">
-              <thead className="bg-black/5 dark:bg-white/5 font-bold">
-                <tr><th className="p-2 border">Earnings & Deductions</th><th className="p-2 border text-right">Amount (৳)</th></tr>
-              </thead>
-              <tbody>
-                <tr><td className="p-2 border">Basic Salary</td><td className="p-2 border text-right">৳{selectedStaff.basicSalary.toLocaleString()}</td></tr>
-                <tr><td className="p-2 border text-emerald-600">House Rent & Medical Allowances</td><td className="p-2 border text-right text-emerald-600">+৳{selectedStaff.allowances.toLocaleString()}</td></tr>
-                <tr><td className="p-2 border text-rose-500">Provident Fund & Tax Deductions</td><td className="p-2 border text-right text-rose-500">-৳{selectedStaff.deductions.toLocaleString()}</td></tr>
-                <tr className="bg-emerald-500/10 font-black"><td className="p-2 border text-emerald-600">Net Payable</td><td className="p-2 border text-right text-emerald-600">৳{selectedStaff.netSalary.toLocaleString()}</td></tr>
-              </tbody>
-            </table>
-
-            <div className="flex justify-end space-x-2 pt-2">
-              <button onClick={() => setSelectedStaff(null)} className="px-3 py-1.5 rounded-xl border border-[var(--border-subtle)]">Close</button>
-              <button onClick={() => window.print()} className="px-4 py-1.5 rounded-xl bg-[var(--primary)] text-white font-bold flex items-center space-x-1">
-                <Printer className="w-3.5 h-3.5" /><span>Print Payslip</span>
-              </button>
-            </div>
-          </div>
-        </div>
+      {activeTab === 'report' && (
+        <SalaryReportTab
+          staffMembers={staffMembers}
+          payrollLedger={payrollLedger}
+          selectedMonth={selectedMonth}
+          onChangeMonth={setSelectedMonth}
+          schoolSettings={schoolSettings}
+        />
       )}
+
+      {/* MODALS */}
+      <StaffFormModal
+        isOpen={formOpen}
+        editingStaff={editingStaff}
+        suggestedEmpId={generateNextEmployeeId(staffMembers)}
+        onClose={() => {
+          setFormOpen(false);
+          setEditingStaff(null);
+        }}
+        onSave={handleSaveStaff}
+      />
+
+      <StaffIdCardModal
+        staff={idCardStaff}
+        schoolSettings={schoolSettings}
+        currentSession={currentSession}
+        onClose={() => setIdCardStaff(null)}
+      />
+
+      <StaffPayslipModal
+        staff={payslipStaff}
+        record={payslipRecord}
+        monthLabel={selectedMonth}
+        schoolSettings={schoolSettings}
+        onClose={() => setPayslipStaff(null)}
+      />
     </div>
   );
 };

@@ -124,21 +124,39 @@ export interface AttendanceRecord {
   remarks?: string;
 }
 
+export interface StaffLeaveBalance {
+  casualTotal: number;
+  casualUsed: number;
+  sickTotal: number;
+  sickUsed: number;
+  annualTotal: number;
+  annualUsed: number;
+}
+
 export interface StaffMember {
   id: string;
   employeeId: string;
   name: string;
   designation: string;
   department: string;
+  medium?: string;
+  shift?: 'Morning' | 'Day';
   joiningDate: string;
   phone: string;
   email: string;
+  qualification?: string;
+  nidNo?: string;
+  bloodGroup?: string;
+  address?: string;
+  paymentMethod?: 'Bank' | 'bKash' | 'Nagad' | 'Cash';
+  accountNumber?: string;
   basicSalary: number;
   allowances: number;
   deductions: number;
   netSalary: number;
   status: 'Active' | 'On Leave' | 'Resigned';
   avatarUrl: string;
+  leaves?: StaffLeaveBalance;
 }
 
 export interface ExamRecord {
