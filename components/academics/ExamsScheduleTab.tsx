@@ -16,6 +16,7 @@ import { loadAdminConfig } from '@/components/settings/admin-store';
 import { CurriculumSubject, ExamRoutineSlot } from './academics-store';
 import { GlassSelect } from '@/components/ui/GlassSelect';
 import { GlassDatePicker } from '@/components/ui/GlassDatePicker';
+import { AdmitCardPrintModal } from './AdmitCardPrintModal';
 
 interface ExamsScheduleTabProps {
   exams: ExamRecord[];
@@ -39,6 +40,7 @@ export const ExamsScheduleTab: React.FC<ExamsScheduleTabProps> = ({
   onUpdateRoutines,
 }) => {
   const [selectedExamId, setSelectedExamId] = useState<string>(exams[0]?.id || '');
+  const [admitModalOpen, setAdmitModalOpen] = useState<boolean>(false);
 
   // Add Exam form
   const [examName, setExamName] = useState('');
@@ -125,49 +127,70 @@ export const ExamsScheduleTab: React.FC<ExamsScheduleTabProps> = ({
   const handlePrintRoutine = () => {
     if (!selectedExam) return;
     const printBranding = loadAdminConfig().printBranding;
-    const win = window.open('', '_blank', 'width=860,height=920');
+    const win = window.open('', '_blank', 'width=880,height=960');
     if (!win) {
       window.print();
       return;
     }
 
+    const logoHtml =
+      printBranding.showLogoOnDocs && schoolSettings.schoolLogoUrl
+        ? `<img src="${schoolSettings.schoolLogoUrl}" style="width:60px;height:60px;border-radius:50%;object-fit:cover;background:#fff;padding:2px;border:2px solid rgba(56,189,248,0.7);" />`
+        : `<div style="width:58px;height:58px;border-radius:50%;background:linear-gradient(135deg,#10b981,#06b6d4);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;">${schoolSettings.schoolName.slice(0, 2).toUpperCase()}</div>`;
+
+    const sigHtml =
+      printBranding.autoIncludeSignature && printBranding.signatureUrl
+        ? `<img src="${printBranding.signatureUrl}" style="max-height:46px;max-width:145px;object-fit:contain;margin:0 auto 4px;display:block;" />`
+        : `<div style="height:36px;"></div>`;
+
     const rowsHtml = activeSlots
       .map(
         (s, idx) => `
-      <tr>
-        <td>${idx + 1}</td>
-        <td style="font-family:monospace;">${s.date}</td>
-        <td><strong>${s.subjectName}</strong> (${s.subjectCode})</td>
-        <td>${s.timeSlot}</td>
-        <td>${s.room}</td>
-        <td style="text-align:right;font-family:monospace;">${s.fullMarks}</td>
+      <tr style="background:${idx % 2 === 0 ? '#ffffff' : '#f0fdfa'};">
+        <td style="text-align:center;"><span style="display:inline-block;width:22px;height:22px;line-height:22px;border-radius:50%;background:#e0f2fe;color:#0369a1;font-weight:800;font-size:10.5px;">${idx + 1}</span></td>
+        <td style="font-family:monospace;font-weight:800;color:#0f766e;">${s.date}</td>
+        <td><strong style="color:#0f172a;">${s.subjectName}</strong> <span style="padding:1px 7px;border-radius:999px;background:#e0f2fe;color:#0284c7;font-family:monospace;font-size:10px;font-weight:800;">${s.subjectCode}</span></td>
+        <td style="color:#b45309;font-weight:700;">${s.timeSlot}</td>
+        <td><span style="padding:2px 8px;border-radius:999px;background:#f3e8ff;color:#7c3aed;font-weight:700;font-size:10.5px;">${s.room}</span></td>
+        <td style="text-align:right;font-family:monospace;font-weight:800;color:#047857;">${s.fullMarks}</td>
       </tr>`
       )
       .join('');
 
     win.document.write(`<!DOCTYPE html>
-<html><head><meta charset="utf-8" /><title>${selectedExam.name} — Routine</title>
+<html><head><meta charset="utf-8" /><title>${selectedExam.name} — Official Routine</title>
 <style>
-  body { font-family: system-ui, -apple-system, sans-serif; color:#0f172a; padding:32px; }
-  .head { text-align:center; border-bottom:2px solid #087e83; padding-bottom:14px; margin-bottom:20px; }
-  table { width:100%; border-collapse:collapse; font-size:12px; margin-top:16px; }
-  th, td { border:1px solid #cbd5e1; padding:10px; text-align:left; }
-  th { background:#f1f5f9; font-weight:800; }
-  .foot { display:flex; justify-content:flex-end; margin-top:46px; }
-  .sig { text-align:center; min-width:190px; border-top:1px solid #334155; padding-top:6px; font-size:12px; }
+  @page { size: A4; margin: 10mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { font-family: system-ui, -apple-system, sans-serif; color:#0f172a; margin:0; padding:16px; background:#f8fafc; }
+  .sheet { max-width:760px; margin:0 auto; border-radius:22px; overflow:hidden; background:#fff; border:1.5px solid #0ea5a4; }
+  .hero { background:linear-gradient(135deg,#042428,#0a4d54,#0c4a6e); color:#fff; padding:20px 26px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .line { height:4px; background:linear-gradient(90deg,#10b981,#06b6d4,#6366f1,#f59e0b); }
+  .body { padding:22px 26px; }
+  table { width:100%; border-collapse:collapse; font-size:12px; border-radius:14px; overflow:hidden; border:1px solid #cbd5e1; }
+  thead th { background:linear-gradient(90deg,#063d3a,#0c4a6e); color:#fff; padding:9px 10px; text-align:left; font-size:10px; text-transform:uppercase; }
+  tbody td { padding:9px 10px; border-bottom:1px solid #e2e8f0; }
+  .foot { display:flex; justify-content:space-between; align-items:flex-end; margin-top:44px; padding-top:14px; border-top:1.5px dashed #cbd5e1; }
+  .sig { text-align:center; min-width:185px; }
+  .sig-line { border-top:1.5px solid #0f172a; padding-top:5px; font-weight:800; font-size:12px; }
+  @media print { body { padding:0; background:#fff; } }
 </style></head><body>
-  <div class="head">
-    <h1 style="margin:0;font-size:22px;">${schoolSettings.schoolName}</h1>
-    <p style="margin:4px 0 0;font-size:11.5px;color:#475569;">${schoolSettings.address} • EIIN: ${schoolSettings.eiin || '134521'} • Session ${currentSession}</p>
-    <h2 style="margin:12px 0 2px;font-size:16px;color:#087e83;">${selectedExam.name} — Official Examination Routine</h2>
-    <p style="margin:0;font-size:11.5px;color:#475569;">Target: ${selectedExam.className} • ${selectedExam.startDate} to ${selectedExam.endDate}</p>
-  </div>
-  <table>
-    <thead><tr><th>#</th><th>Date</th><th>Subject</th><th>Time Slot</th><th>Room / Hall</th><th style="text-align:right;">Full Marks</th></tr></thead>
-    <tbody>${rowsHtml || '<tr><td colspan="6" style="text-align:center;">No routine slots added yet.</td></tr>'}</tbody>
-  </table>
-  <div class="foot">
-    <div class="sig"><strong>${printBranding.principalName}</strong><br/><span style="font-size:10px;color:#64748b;">${printBranding.principalTitle}</span></div>
+  <div class="sheet">
+    <div class="hero">
+      <div style="display:flex;align-items:center;gap:14px;">${logoHtml}<div><h1 style="margin:0;font-size:20px;font-weight:900;">${schoolSettings.schoolName}</h1><p style="margin:3px 0 0;font-size:10.5px;color:#a7f3d0;">${schoolSettings.address} • EIIN: ${schoolSettings.eiin || '134521'}</p></div></div>
+      <div style="text-align:right;"><span style="display:inline-block;padding:4px 12px;border-radius:999px;background:linear-gradient(90deg,#10b981,#06b6d4);color:#042428;font-size:10px;font-weight:900;text-transform:uppercase;">Official Exam Routine</span><div style="font-size:13.5px;font-weight:900;margin-top:6px;">${selectedExam.name}</div><div style="font-size:10px;color:#7dd3fc;font-family:monospace;">${selectedExam.className} • Session ${currentSession}</div></div>
+    </div>
+    <div class="line"></div>
+    <div class="body">
+      <table>
+        <thead><tr><th style="text-align:center;">#</th><th>Date</th><th>Subject & Code</th><th>Time Slot</th><th>Room / Hall</th><th style="text-align:right;">Marks</th></tr></thead>
+        <tbody>${rowsHtml || '<tr><td colspan="6" style="text-align:center;padding:18px;">No routine slots added yet.</td></tr>'}</tbody>
+      </table>
+      <div class="foot">
+        <div style="font-size:10.5px;color:#64748b;max-width:320px;">${printBranding.receiptFooter}</div>
+        <div class="sig">${sigHtml}<div class="sig-line">${printBranding.principalName}</div><div style="font-size:10px;color:#64748b;">${printBranding.principalTitle}</div></div>
+      </div>
+    </div>
   </div>
   <script>window.onload = () => { window.print(); };</script>
 </body></html>`);
@@ -176,63 +199,7 @@ export const ExamsScheduleTab: React.FC<ExamsScheduleTabProps> = ({
 
   const handlePrintAdmitCard = () => {
     if (!selectedExam) return;
-    const sampleStudent = students[0];
-    if (!sampleStudent) return;
-    const printBranding = loadAdminConfig().printBranding;
-    const win = window.open('', '_blank', 'width=840,height=920');
-    if (!win) {
-      window.print();
-      return;
-    }
-
-    const routineHtml = activeSlots
-      .map(
-        (s) =>
-          `<tr><td>${s.date}</td><td><strong>${s.subjectName}</strong> (${s.subjectCode})</td><td>${s.timeSlot}</td><td>${s.room}</td></tr>`
-      )
-      .join('');
-
-    win.document.write(`<!DOCTYPE html>
-<html><head><meta charset="utf-8" /><title>Admit Card — ${sampleStudent.name}</title>
-<style>
-  body { font-family: system-ui, -apple-system, sans-serif; color:#0f172a; padding:32px; }
-  .card { max-width:740px; margin:0 auto; border:2px solid #087e83; border-radius:18px; padding:28px 32px; }
-  .head { display:flex; align-items:center; justify-content:space-between; border-bottom:1.5px solid #cbd5e1; padding-bottom:14px; margin-bottom:18px; }
-  .stu { display:flex; align-items:center; justify-content:space-between; gap:20px; background:#f8fafc; padding:14px 18px; border-radius:12px; border:1px solid #e2e8f0; margin-bottom:18px; font-size:12px; }
-  table { width:100%; border-collapse:collapse; font-size:11.5px; }
-  th, td { border:1px solid #cbd5e1; padding:8px 10px; text-align:left; }
-  th { background:#f1f5f9; }
-  .foot { display:flex; justify-content:space-between; margin-top:42px; font-size:11px; }
-  .sig { text-align:center; min-width:170px; border-top:1px solid #334155; padding-top:5px; }
-</style></head><body>
-  <div class="card">
-    <div class="head">
-      <div><h1 style="margin:0;font-size:20px;">${schoolSettings.schoolName}</h1><p style="margin:3px 0 0;font-size:11px;color:#475569;">EIIN: ${schoolSettings.eiin || '134521'} • Session ${currentSession}</p></div>
-      <div style="text-align:right;"><span style="background:#e6f7f7;color:#087e83;padding:4px 12px;border-radius:999px;font-weight:800;font-size:11px;">EXAM ADMIT CARD</span><div style="font-weight:800;font-size:13px;margin-top:6px;">${selectedExam.name}</div></div>
-    </div>
-    <div class="stu">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;flex:1;">
-        <div><strong>Student:</strong> ${sampleStudent.name}</div>
-        <div><strong>Admission No:</strong> ${sampleStudent.admissionNo}</div>
-        <div><strong>Class & Section:</strong> Class ${sampleStudent.class} (${sampleStudent.section})</div>
-        <div><strong>Roll Number:</strong> ${sampleStudent.roll}</div>
-        <div><strong>Father's Name:</strong> ${sampleStudent.fatherName}</div>
-        <div><strong>Status:</strong> Verified Eligible</div>
-      </div>
-      <img src="${sampleStudent.photoUrl}" style="width:74px;height:74px;border-radius:14px;object-fit:cover;border:2px solid #087e83;" />
-    </div>
-    <table>
-      <thead><tr><th>Date</th><th>Subject</th><th>Time</th><th>Hall / Room</th></tr></thead>
-      <tbody>${routineHtml || '<tr><td colspan="4" style="text-align:center;">Exam timetable slots will appear here.</td></tr>'}</tbody>
-    </table>
-    <div class="foot">
-      <div class="sig"><strong>Class Teacher</strong></div>
-      <div class="sig"><strong>${printBranding.principalName}</strong><br/><span style="font-size:10px;color:#64748b;">${printBranding.principalTitle}</span></div>
-    </div>
-  </div>
-  <script>window.onload = () => { window.print(); };</script>
-</body></html>`);
-    win.document.close();
+    setAdmitModalOpen(true);
   };
 
   return (
@@ -478,6 +445,17 @@ export const ExamsScheduleTab: React.FC<ExamsScheduleTabProps> = ({
           )}
         </div>
       </div>
+
+      {/* FUTURISTIC MULTI-COLOR ADMIT CARD MODAL */}
+      <AdmitCardPrintModal
+        isOpen={admitModalOpen}
+        exam={selectedExam}
+        slots={activeSlots}
+        students={students}
+        schoolSettings={schoolSettings}
+        currentSession={currentSession}
+        onClose={() => setAdmitModalOpen(false)}
+      />
     </div>
   );
 };
