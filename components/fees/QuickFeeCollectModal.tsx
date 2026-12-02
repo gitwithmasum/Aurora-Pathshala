@@ -43,6 +43,9 @@ const PAYMENT_MODES: FeePaymentMode[] = [
   'SSLCommerz',
 ];
 
+const PILL_TRIGGER_CLASS =
+  'w-full px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-semibold';
+
 export const QuickFeeCollectModal: React.FC<Props> = ({
   student,
   isOpen,
@@ -89,7 +92,6 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
     tx: FeeTransaction;
   } | null>(null);
 
-  // Sync student & default cart when modal opens or student changes
   useEffect(() => {
     if (!isOpen) {
       setCompletedTx(null);
@@ -171,7 +173,6 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
         : `${cartItems[0].head} +${cartItems.length - 1} more`;
 
     const newPaidTotal = activeStudent.fees.paidAmount + netPayable;
-    // If netPayable covers more than balance (e.g. extra/late fine), expand totalFee gracefully so balance stays >= 0
     const updatedTotalFee = Math.max(activeStudent.fees.totalFee, newPaidTotal);
     const newBalance = Math.max(0, updatedTotalFee - newPaidTotal);
 
@@ -231,12 +232,14 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-md animate-fade-in">
-      <div className="glass-panel w-full max-w-2xl max-h-[92vh] rounded-3xl border border-[var(--border-subtle)] shadow-2xl flex flex-col overflow-hidden">
+      <div className="glass-panel w-full max-w-2xl max-h-[92vh] rounded-3xl border border-[var(--border-subtle)] shadow-2xl flex flex-col overflow-hidden relative">
+        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
+
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between bg-black/5 dark:bg-white/[0.02]">
+        <div className="px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/25">
-              <Zap className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center">
+              <Zap className="w-4 h-4" />
             </div>
             <div>
               <h2 className="text-base font-black text-[var(--text-main)]">
@@ -250,18 +253,18 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full hover:bg-black/10 dark:hover:bg-white/10 text-[var(--text-muted)]"
+            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 text-[var(--text-muted)]"
             aria-label="Close fee collection modal"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Success View */}
         {completedTx ? (
           <div className="p-8 text-center space-y-5">
-            <div className="w-16 h-16 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-9 h-9" />
+            <div className="w-16 h-16 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-400 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-8 h-8" />
             </div>
             <div>
               <h3 className="text-lg font-black text-[var(--text-main)]">
@@ -270,30 +273,30 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
               <p className="text-xs text-[var(--text-muted)] mt-1">
                 Receipt <strong className="font-mono text-[var(--primary)]">{completedTx.tx.receiptNo}</strong> issued for{' '}
                 <strong className="text-[var(--text-main)]">{completedTx.student.name}</strong> —{' '}
-                <strong className="text-emerald-500">৳{completedTx.tx.paid.toLocaleString()}</strong> ({completedTx.tx.mode})
+                <strong className="text-emerald-400 font-mono">৳{completedTx.tx.paid.toLocaleString()}</strong> ({completedTx.tx.mode})
               </p>
             </div>
 
             <div className="max-w-sm mx-auto grid grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-2xl bg-black/5 dark:bg-white/5 border border-[var(--border-subtle)]">
-                <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
+              <div className="p-3.5 rounded-2xl bg-emerald-500/[0.06] border border-emerald-500/25">
+                <span className="text-[10px] uppercase font-bold text-emerald-400 block">
                   Total Paid Now
                 </span>
-                <span className="font-mono font-black text-emerald-500 text-sm">
+                <span className="font-mono font-black text-emerald-400 text-base">
                   ৳{completedTx.student.fees.paidAmount.toLocaleString()}
                 </span>
               </div>
-              <div className="p-3 rounded-2xl bg-black/5 dark:bg-white/5 border border-[var(--border-subtle)]">
-                <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
+              <div className="p-3.5 rounded-2xl bg-rose-500/[0.06] border border-rose-500/25">
+                <span className="text-[10px] uppercase font-bold text-rose-400 block">
                   Remaining Due
                 </span>
-                <span className="font-mono font-black text-rose-500 text-sm">
+                <span className="font-mono font-black text-rose-400 text-base">
                   ৳{completedTx.student.fees.balance.toLocaleString()}
                 </span>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
               {onReceiptReady && (
                 <button
                   type="button"
@@ -302,24 +305,24 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                     onClose();
                     onReceiptReady(pair.student, pair.tx);
                   }}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-extrabold bg-gradient-to-r from-[var(--primary)] to-teal-500 text-white shadow-lg shadow-teal-500/25"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-lg transition-all"
                 >
-                  <Printer className="w-4 h-4" />
+                  <Printer className="w-3.5 h-3.5" />
                   <span>Preview &amp; Print Receipt PDF</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={handleWhatsAppCompleted}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-400/35 hover:bg-emerald-500 hover:text-white transition-all"
               >
-                <MessageSquare className="w-4 h-4" />
-                <span>Send WhatsApp Receipt</span>
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>WhatsApp Receipt</span>
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-full text-xs font-bold border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                className="px-4 py-2.5 rounded-full text-xs font-bold border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
               >
                 Done
               </button>
@@ -328,7 +331,7 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
             <div className="p-6 overflow-y-auto ios-scroll flex-1 space-y-5 text-xs">
-              {/* Student Picker (if enabled) + Student Summary Pod */}
+              {/* Student Picker + Summary Pod */}
               <div className="space-y-3">
                 {allowStudentSwitch && (
                   <div>
@@ -342,19 +345,19 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                         value: s.id,
                         label: `${s.name} (${s.admissionNo}) — Class ${s.class} (${s.section}) • Due ৳${s.fees.balance.toLocaleString()}`,
                       }))}
+                      className={PILL_TRIGGER_CLASS}
                       ariaLabel="Select student for fee collection"
-                      className="w-full"
                     />
                   </div>
                 )}
 
-                <div className="p-4 rounded-2xl bg-[var(--badge-bg)] border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
+                <div className="p-4 rounded-2xl bg-[var(--bg-card)]/70 border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="font-extrabold text-sm text-[var(--text-main)]">
                       {activeStudent.name}
                     </p>
                     <p className="text-[11px] text-[var(--text-muted)]">
-                      ID: <span className="font-mono font-bold">{activeStudent.admissionNo}</span> • Class{' '}
+                      ID: <span className="font-mono font-bold text-[var(--primary)]">{activeStudent.admissionNo}</span> • Class{' '}
                       {activeStudent.class} ({activeStudent.section}) • Roll {activeStudent.roll}
                     </p>
                   </div>
@@ -363,7 +366,7 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                       <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
                         Paid
                       </span>
-                      <span className="font-mono font-bold text-emerald-500">
+                      <span className="font-mono font-bold text-emerald-400">
                         ৳{activeStudent.fees.paidAmount.toLocaleString()}
                       </span>
                     </div>
@@ -371,7 +374,7 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                       <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
                         Current Due
                       </span>
-                      <span className="font-mono font-black text-base text-rose-500">
+                      <span className="font-mono font-black text-base text-rose-400">
                         ৳{activeStudent.fees.balance.toLocaleString()}
                       </span>
                     </div>
@@ -389,8 +392,8 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                     value={month}
                     onChange={setMonth}
                     options={FEE_MONTH_OPTIONS}
+                    className={PILL_TRIGGER_CLASS}
                     ariaLabel="Select billing month"
-                    className="w-full"
                   />
                 </div>
                 <div>
@@ -400,21 +403,21 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                   <GlassDatePicker
                     value={collectionDate}
                     onChange={setCollectionDate}
+                    className={PILL_TRIGGER_CLASS}
                     ariaLabel="Select collection date"
-                    className="w-full"
                   />
                 </div>
               </div>
 
               {/* Multi-Head Fee Cart */}
-              <div className="space-y-3 p-4 rounded-2xl bg-black/5 dark:bg-white/[0.03] border border-[var(--border-subtle)]">
+              <div className="space-y-3 p-4 rounded-2xl bg-[var(--bg-card)]/50 border border-[var(--border-subtle)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-main)]">
                     Multi-Head Fee Cart ({cartItems.length})
                   </span>
                   {matchedStructure && (
-                    <span className="text-[10px] font-bold text-[var(--primary)]">
-                      Auto-synced: {matchedStructure.className} ({matchedStructure.medium})
+                    <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-400">
+                      {matchedStructure.className} • {matchedStructure.medium}
                     </span>
                   )}
                 </div>
@@ -429,10 +432,10 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                         type="button"
                         disabled={added}
                         onClick={() => handleAddPreset(preset.head, preset.amount)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all ${
+                        className={`px-3 py-1 rounded-full text-[11px] font-bold border transition-all ${
                           added
-                            ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30 opacity-65 cursor-default'
-                            : 'bg-white/50 dark:bg-white/5 border-[var(--border-subtle)] text-[var(--text-main)] hover:border-[var(--primary)] hover:text-[var(--primary)]'
+                            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-400/30 cursor-default'
+                            : 'bg-[var(--bg-card)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--primary)] hover:text-[var(--text-main)]'
                         }`}
                       >
                         {added ? '✓ ' : '+ '}
@@ -447,7 +450,7 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                   {cartItems.map((item, idx) => (
                     <div
                       key={`${item.head}-${idx}`}
-                      className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white/70 dark:bg-white/[0.04] border border-[var(--border-subtle)]"
+                      className="flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-[var(--bg-card)] border border-[var(--border-subtle)]"
                     >
                       <span className="flex-1 font-bold text-[var(--text-main)]">{item.head}</span>
                       <div className="flex items-center gap-1.5">
@@ -457,14 +460,14 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                           min={0}
                           value={item.amount}
                           onChange={(e) => handleUpdateItemAmount(idx, Number(e.target.value))}
-                          className="w-28 px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-right font-mono font-extrabold text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                          className="w-24 px-3 py-1 rounded-full border border-[var(--border-subtle)] bg-black/5 dark:bg-white/5 text-right font-mono font-extrabold text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
                         />
                       </div>
                       {cartItems.length > 1 && (
                         <button
                           type="button"
                           onClick={() => handleRemoveItem(idx)}
-                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10"
+                          className="w-7 h-7 rounded-full inline-flex items-center justify-center text-rose-400 hover:bg-rose-500/15 transition-colors"
                           aria-label={`Remove ${item.head}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -481,12 +484,12 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                     value={customHead}
                     onChange={(e) => setCustomHead(e.target.value)}
                     placeholder="Add custom fee head (e.g. Sports, Library, ID Card)..."
-                    className="flex-1 px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                    className="flex-1 px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
                   />
                   <button
                     type="button"
                     onClick={handleAddCustomHead}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30 hover:bg-[var(--primary)]/25"
+                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-bold bg-sky-500/15 text-sky-400 border border-sky-400/35 hover:bg-sky-500 hover:text-white transition-all"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add</span>
@@ -494,20 +497,22 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* Waiver / Scholarship Discount & Late Fine */}
+              {/* Waiver & Late Fine */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-3.5 rounded-2xl bg-emerald-500/[0.06] border border-emerald-500/20 space-y-2">
+                <div className="p-4 rounded-2xl bg-emerald-500/[0.05] border border-emerald-500/25 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                    <label className="text-[11px] font-bold text-emerald-400 flex items-center gap-1">
                       <Percent className="w-3.5 h-3.5" />
-                      <span>Scholarship / Sibling Waiver</span>
+                      <span>Scholarship / Waiver</span>
                     </label>
-                    <div className="flex items-center rounded-full bg-black/10 dark:bg-white/10 p-0.5 text-[10px] font-bold">
+                    <div className="flex items-center rounded-full bg-black/15 dark:bg-white/10 p-0.5 text-[10px] font-bold">
                       <button
                         type="button"
                         onClick={() => setDiscountType('fixed')}
-                        className={`px-2 py-0.5 rounded-full ${
-                          discountType === 'fixed' ? 'bg-emerald-500 text-white' : 'text-[var(--text-muted)]'
+                        className={`px-2.5 py-0.5 rounded-full transition-all ${
+                          discountType === 'fixed'
+                            ? 'bg-emerald-500 text-white'
+                            : 'text-[var(--text-muted)]'
                         }`}
                       >
                         ৳
@@ -515,8 +520,10 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() => setDiscountType('percent')}
-                        className={`px-2 py-0.5 rounded-full ${
-                          discountType === 'percent' ? 'bg-emerald-500 text-white' : 'text-[var(--text-muted)]'
+                        className={`px-2.5 py-0.5 rounded-full transition-all ${
+                          discountType === 'percent'
+                            ? 'bg-emerald-500 text-white'
+                            : 'text-[var(--text-muted)]'
                         }`}
                       >
                         %
@@ -530,7 +537,7 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                       max={discountType === 'percent' ? 100 : grossTotal}
                       value={discountValue}
                       onChange={(e) => setDiscountValue(Number(e.target.value))}
-                      className="flex-1 px-3 py-1.5 rounded-xl border border-emerald-500/25 bg-transparent font-mono font-bold text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="flex-1 px-3.5 py-1.5 rounded-full border border-emerald-400/30 bg-[var(--bg-card)] font-mono font-bold text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-emerald-400"
                     />
                     {matchedStructure && matchedStructure.siblingDiscountPct > 0 && (
                       <button
@@ -539,16 +546,16 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                           setDiscountType('percent');
                           setDiscountValue(matchedStructure.siblingDiscountPct);
                         }}
-                        className="px-2.5 py-1.5 rounded-xl text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 whitespace-nowrap"
+                        className="px-3 py-1.5 rounded-full text-[10.5px] font-bold bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all whitespace-nowrap"
                       >
-                        Apply {matchedStructure.siblingDiscountPct}%
+                        {matchedStructure.siblingDiscountPct}%
                       </button>
                     )}
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-rose-500/[0.06] border border-rose-500/20 space-y-2">
-                  <label className="block text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                <div className="p-4 rounded-2xl bg-rose-500/[0.05] border border-rose-500/25 space-y-2.5">
+                  <label className="block text-[11px] font-bold text-rose-400">
                     Late Payment Fine (BDT ৳)
                   </label>
                   <div className="flex items-center gap-2">
@@ -557,13 +564,15 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                       min={0}
                       value={lateFine}
                       onChange={(e) => setLateFine(Number(e.target.value))}
-                      className="flex-1 px-3 py-1.5 rounded-xl border border-rose-500/25 bg-transparent font-mono font-bold text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                      className="flex-1 px-3.5 py-1.5 rounded-full border border-rose-400/30 bg-[var(--bg-card)] font-mono font-bold text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-rose-400"
                     />
                     {matchedStructure && matchedStructure.lateFinePerDay > 0 && (
                       <button
                         type="button"
-                        onClick={() => setLateFine((prev) => prev + matchedStructure.lateFinePerDay * 5)}
-                        className="px-2.5 py-1.5 rounded-xl text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 whitespace-nowrap"
+                        onClick={() =>
+                          setLateFine((prev) => prev + matchedStructure.lateFinePerDay * 5)
+                        }
+                        className="px-3 py-1.5 rounded-full text-[10.5px] font-bold bg-rose-500/15 border border-rose-400/30 text-rose-400 hover:bg-rose-500 hover:text-white transition-all whitespace-nowrap"
                       >
                         +5d (৳{matchedStructure.lateFinePerDay * 5})
                       </button>
@@ -583,10 +592,10 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                       key={mode}
                       type="button"
                       onClick={() => setPaymentMode(mode)}
-                      className={`py-2 px-2 rounded-2xl border text-xs font-bold transition-all ${
+                      className={`py-2 px-2 rounded-full border text-xs font-bold transition-all ${
                         paymentMode === mode
-                          ? 'bg-gradient-to-r from-[var(--primary)] to-teal-500 text-white border-transparent shadow-md'
-                          : 'border-[var(--border-subtle)] text-[var(--text-main)] hover:bg-black/5 dark:hover:bg-white/10'
+                          ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                       }`}
                     >
                       {mode}
@@ -596,20 +605,20 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1 flex items-center gap-1">
+                    <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1.5 flex items-center gap-1">
                       <Hash className="w-3 h-3" />
-                      <span>Trx ID / Bank Slip / Ref No (Optional)</span>
+                      <span>Trx ID / Bank Slip / Ref No</span>
                     </label>
                     <input
                       type="text"
                       value={referenceNo}
                       onChange={(e) => setReferenceNo(e.target.value)}
                       placeholder={paymentMode === 'Cash' ? 'e.g. COUNTER-01' : 'e.g. BK9X24K89L'}
-                      className="w-full px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-black/5 dark:bg-white/5 font-mono text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                      className="w-full px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] font-mono text-xs text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
+                    <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1.5">
                       Remarks (Optional)
                     </label>
                     <input
@@ -617,7 +626,7 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                       value={remarks}
                       onChange={(e) => setRemarks(e.target.value)}
                       placeholder="e.g. Paid by Father / Merit waiver"
-                      className="w-full px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-black/5 dark:bg-white/5 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                      className="w-full px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
                     />
                   </div>
                 </div>
@@ -625,7 +634,7 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
             </div>
 
             {/* Footer Total & Confirm */}
-            <div className="px-6 py-4 border-t border-[var(--border-subtle)] bg-black/5 dark:bg-white/[0.03] flex flex-wrap items-center justify-between gap-4">
+            <div className="px-6 py-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4 text-xs">
                 <div>
                   <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
@@ -637,20 +646,20 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                 </div>
                 {computedDiscount > 0 && (
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-emerald-500 block">
+                    <span className="text-[10px] uppercase font-bold text-emerald-400 block">
                       Waiver
                     </span>
-                    <span className="font-mono font-bold text-emerald-500">
+                    <span className="font-mono font-bold text-emerald-400">
                       −৳{computedDiscount.toLocaleString()}
                     </span>
                   </div>
                 )}
                 {lateFine > 0 && (
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-rose-500 block">
+                    <span className="text-[10px] uppercase font-bold text-rose-400 block">
                       Fine
                     </span>
-                    <span className="font-mono font-bold text-rose-500">
+                    <span className="font-mono font-bold text-rose-400">
                       +৳{lateFine.toLocaleString()}
                     </span>
                   </div>
@@ -669,15 +678,15 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2.5 rounded-full text-xs font-bold border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                  className="px-4 py-2 rounded-full text-xs font-bold border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-extrabold bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-600/25 hover:brightness-110 transition-all"
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-lg transition-all"
                 >
-                  <Zap className="w-4 h-4 fill-white" />
+                  <Zap className="w-3.5 h-3.5 fill-white" />
                   <span>Collect ৳{netPayable.toLocaleString()}</span>
                 </button>
               </div>

@@ -209,158 +209,183 @@ export const FeeManagementView: React.FC = () => {
     key: FeeTabKey;
     label: string;
     icon: React.ElementType;
+    activeClass: string;
+    iconClass: string;
     badge?: number;
   }[] = [
-    { key: 'collection', label: 'Fee Collection', icon: CreditCard },
+    {
+      key: 'collection',
+      label: 'Fee Collection',
+      icon: CreditCard,
+      activeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-400/40',
+      iconClass: 'text-emerald-400',
+    },
     {
       key: 'defaulters',
       label: 'Defaulters & Reminders',
       icon: MessageSquare,
+      activeClass: 'bg-rose-500/15 text-rose-400 border-rose-400/40',
+      iconClass: 'text-rose-400',
       badge: kpis.defaultersCount,
     },
-    { key: 'structures', label: 'Fee Structure', icon: Layers },
+    {
+      key: 'structures',
+      label: 'Fee Structure',
+      icon: Layers,
+      activeClass: 'bg-sky-500/15 text-sky-400 border-sky-400/40',
+      iconClass: 'text-sky-400',
+    },
     {
       key: 'reversals',
       label: 'Reversal Logs',
       icon: RotateCcw,
+      activeClass: 'bg-amber-500/15 text-amber-400 border-amber-400/40',
+      iconClass: 'text-amber-400',
       badge: feesState.reversals.length,
     },
   ];
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Header & Quick Collect CTA */}
-      <div className="glass-panel rounded-3xl p-5 sm:p-6 relative overflow-hidden flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div className="w-full space-y-6 animate-fade-in">
+      {/* TOP HEADER + iOS SEGMENTED CAPSULE BAR */}
+      <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-5 relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
-        <div>
-          <h2 className="text-lg sm:text-xl font-black text-[var(--text-main)] flex items-center gap-2.5 tracking-tight">
-            <Receipt className="w-5 h-5 text-[var(--primary)]" />
-            <span>Fee &amp; Billing Command Center</span>
-          </h2>
-          <p className="text-xs text-[var(--text-muted)] font-medium mt-0.5">
-            Academic Session {currentSession} • Multi-Head POS Counter, Digital Receipts &amp; Audited Reversals
+
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-emerald-500/20 via-teal-500/20 to-sky-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400 flex-shrink-0 shadow-sm">
+              <Receipt className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-base sm:text-lg font-black text-[var(--text-main)] tracking-tight">
+                  Fee &amp; Billing Command Center
+                </h2>
+                <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">
+                  Session {currentSession}
+                </span>
+                <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-400">
+                  BDT ৳ Ledger
+                </span>
+              </div>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                Multi-head POS counter, dual-copy receipts, WhatsApp reminders &amp; audited reversals
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setCollectTarget({ student: selectedStudent, allowSwitch: true })}
+            className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center gap-1.5 shadow-lg transition-all self-start md:self-center"
+          >
+            <Zap className="w-3.5 h-3.5 fill-white" />
+            <span>Quick Fee Collect</span>
+          </button>
+        </div>
+
+        {/* iOS Segmented Capsule Tabs */}
+        <div className="flex items-center gap-1.5 p-1.5 rounded-full bg-black/10 dark:bg-white/[0.04] border border-[var(--border-subtle)] overflow-x-auto ios-scroll">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => handleTabSwitch(tab.key)}
+                className={`flex-1 min-w-max px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-2 border ${
+                  isActive
+                    ? `${tab.activeClass} shadow-sm`
+                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-black/5 dark:hover:bg-white/5'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${isActive ? tab.iconClass : 'opacity-75'}`} />
+                <span>{tab.label}</span>
+                {typeof tab.badge === 'number' && tab.badge > 0 && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-black ${
+                      isActive
+                        ? 'bg-white/15 text-current'
+                        : 'bg-black/10 dark:bg-white/10 text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 4 SPACIOUS iOS TINTED KPI CARDS */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+        <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-emerald-500/25 bg-emerald-500/[0.04] space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-emerald-400">Total Collected</span>
+            <div className="w-8 h-8 rounded-full bg-emerald-500/15 flex items-center justify-center text-emerald-400">
+              <Wallet className="w-4 h-4" />
+            </div>
+          </div>
+          <h3 className="text-2xl sm:text-3xl font-black font-mono text-emerald-400">
+            ৳{kpis.totalPaid.toLocaleString()}
+          </h3>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            of ৳{kpis.totalFee.toLocaleString()} billed this session
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setCollectTarget({ student: selectedStudent, allowSwitch: true })}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-xs font-extrabold bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-600/25 hover:brightness-110 transition-all"
-        >
-          <Zap className="w-4 h-4 fill-white" />
-          <span>Quick Fee Collect</span>
-        </button>
-      </div>
-
-      {/* 4-Card Live KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="glass-panel rounded-3xl p-5 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Total Collected
-            </p>
-            <p className="text-2xl font-black font-mono text-emerald-500 mt-1">
-              ৳{kpis.totalPaid.toLocaleString()}
-            </p>
-            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-              of ৳{kpis.totalFee.toLocaleString()} billed
-            </p>
-          </div>
-          <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
-            <Wallet className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="glass-panel rounded-3xl p-5 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Pending Dues
-            </p>
-            <p className="text-2xl font-black font-mono text-rose-500 mt-1">
-              ৳{kpis.totalDue.toLocaleString()}
-            </p>
-            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-              {kpis.defaultersCount} active defaulters
-            </p>
-          </div>
-          <div className="w-11 h-11 rounded-2xl bg-rose-500/15 text-rose-500 flex items-center justify-center">
-            <AlertCircle className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="glass-panel rounded-3xl p-5 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Collection Rate
-            </p>
-            <p className="text-2xl font-black font-mono text-[var(--primary)] mt-1">
-              {kpis.collectionRate}%
-            </p>
-            <div className="w-28 h-1.5 rounded-full bg-black/10 dark:bg-white/10 mt-1.5 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[var(--primary)] to-emerald-400"
-                style={{ width: `${kpis.collectionRate}%` }}
-              />
+        <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-rose-500/25 bg-rose-500/[0.04] space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-rose-400">Pending Dues</span>
+            <div className="w-8 h-8 rounded-full bg-rose-500/15 flex items-center justify-center text-rose-400">
+              <AlertCircle className="w-4 h-4" />
             </div>
           </div>
-          <div className="w-11 h-11 rounded-2xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center">
-            <TrendingUp className="w-5 h-5" />
+          <h3 className="text-2xl sm:text-3xl font-black font-mono text-rose-400">
+            ৳{kpis.totalDue.toLocaleString()}
+          </h3>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            {kpis.defaultersCount} active students with dues
+          </p>
+        </div>
+
+        <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-cyan-500/25 bg-cyan-500/[0.04] space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-cyan-400">Collection Rate</span>
+            <div className="w-8 h-8 rounded-full bg-cyan-500/15 flex items-center justify-center text-cyan-400">
+              <TrendingUp className="w-4 h-4" />
+            </div>
+          </div>
+          <h3 className="text-2xl sm:text-3xl font-black font-mono text-cyan-400">
+            {kpis.collectionRate}%
+          </h3>
+          <div className="w-full h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-500"
+              style={{ width: `${kpis.collectionRate}%` }}
+            />
           </div>
         </div>
 
-        <div className="glass-panel rounded-3xl p-5 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Digital / MFS Share
-            </p>
-            <p className="text-2xl font-black font-mono text-sky-500 mt-1">
-              ৳{kpis.digitalCollected.toLocaleString()}
-            </p>
-            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-              {kpis.digitalPct}% via bKash, Nagad &amp; Bank
-            </p>
+        <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-sky-500/25 bg-sky-500/[0.04] space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-sky-400">Digital / MFS Share</span>
+            <div className="w-8 h-8 rounded-full bg-sky-500/15 flex items-center justify-center text-sky-400">
+              <Smartphone className="w-4 h-4" />
+            </div>
           </div>
-          <div className="w-11 h-11 rounded-2xl bg-sky-500/15 text-sky-500 flex items-center justify-center">
-            <Smartphone className="w-5 h-5" />
-          </div>
+          <h3 className="text-2xl sm:text-3xl font-black font-mono text-sky-400">
+            ৳{kpis.digitalCollected.toLocaleString()}
+          </h3>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            {kpis.digitalPct}% via bKash, Nagad &amp; Bank
+          </p>
         </div>
       </div>
 
-      {/* Minimalist Pill Navigation Bar (4 Clean Synced Tabs) */}
-      <div className="glass-panel rounded-full p-1.5 flex items-center gap-1 overflow-x-auto ios-scroll">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => handleTabSwitch(tab.key)}
-              className={`flex-1 min-w-fit inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold transition-all whitespace-nowrap ${
-                isActive
-                  ? 'bg-gradient-to-r from-[var(--primary)] to-teal-500 text-white shadow-md'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-black/5 dark:hover:bg-white/5'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{tab.label}</span>
-              {typeof tab.badge === 'number' && tab.badge > 0 && (
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                    isActive
-                      ? 'bg-white/20 text-white'
-                      : 'bg-[var(--badge-bg)] text-[var(--primary)]'
-                  }`}
-                >
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Active Tab Content */}
+      {/* ACTIVE TAB WORKSPACE */}
       {activeTab === 'collection' && (
         <FeeCollectionTab
           onOpenCollect={(student, allowSwitch) => setCollectTarget({ student, allowSwitch })}

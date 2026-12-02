@@ -26,6 +26,9 @@ interface Props {
   onDeleteStructure: (id: string) => void;
 }
 
+const PILL_TRIGGER_CLASS =
+  'w-full px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-semibold';
+
 export const FeeStructureTab: React.FC<Props> = ({
   structures,
   onSaveStructure,
@@ -135,27 +138,32 @@ export const FeeStructureTab: React.FC<Props> = ({
         : 'Laboratory Fee';
 
     setBulkBanner(
-      `Generated ${headLabel} (${bulkMonth}) for ${matchingStudents.length} active students — Total added: ৳${totalBilled.toLocaleString()}.`
+      `Generated ${headLabel} (${bulkMonth}) for ${matchingStudents.length} active students — Added ৳${totalBilled.toLocaleString()}.`
     );
     setTimeout(() => setBulkBanner(null), 6000);
   };
 
   return (
-    <div className="space-y-6">
-      {/* Bulk Monthly Fee Billing Card */}
+    <div className="space-y-6 animate-fade-in">
+      {/* iOS Bulk Monthly Fee Billing Card */}
       <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="font-black text-base text-[var(--text-main)] flex items-center gap-2">
-              <CalendarPlus className="w-4 h-4 text-sky-500" />
-              <span>Bulk Monthly Fee Billing Generator</span>
-            </h3>
-            <p className="text-xs text-[var(--text-muted)]">
-              Automatically charge each student using their class fee structure for a new billing cycle
-            </p>
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-400 flex items-center justify-center flex-shrink-0">
+              <CalendarPlus className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-black text-sm sm:text-base text-[var(--text-main)]">
+                Bulk Monthly Fee Billing Generator
+              </h3>
+              <p className="text-xs text-[var(--text-muted)]">
+                Auto-charge each active student from their class fee matrix for a new billing cycle
+              </p>
+            </div>
           </div>
+
           {bulkBanner && (
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-400/30">
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>{bulkBanner}</span>
             </span>
@@ -167,12 +175,14 @@ export const FeeStructureTab: React.FC<Props> = ({
             value={bulkClass}
             onChange={setBulkClass}
             options={['All Active Students', ...structures.map((s) => s.className)]}
+            className={PILL_TRIGGER_CLASS}
             ariaLabel="Target class for bulk billing"
           />
           <GlassSelect
             value={bulkMonth}
             onChange={setBulkMonth}
             options={FEE_MONTH_OPTIONS}
+            className={PILL_TRIGGER_CLASS}
             ariaLabel="Billing month"
           />
           <GlassSelect
@@ -183,12 +193,13 @@ export const FeeStructureTab: React.FC<Props> = ({
               { value: 'examFee', label: 'Examination Fee' },
               { value: 'labFee', label: 'Laboratory Fee' },
             ]}
+            className={PILL_TRIGGER_CLASS}
             ariaLabel="Fee head to bill"
           />
           <button
             type="button"
             onClick={handleGenerateBulkBilling}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-xs font-extrabold bg-gradient-to-r from-sky-600 to-teal-500 text-white shadow-lg shadow-sky-500/20 hover:brightness-110 transition-all"
+            className="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-full text-xs font-bold bg-sky-500/15 border border-sky-400/35 text-sky-400 hover:bg-sky-500 hover:text-white transition-all"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>Generate Billing</span>
@@ -198,57 +209,74 @@ export const FeeStructureTab: React.FC<Props> = ({
 
       {/* Institutional Fee Structure Matrix */}
       <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="font-black text-base text-[var(--text-main)] flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[var(--primary)]" />
-              <span>Class &amp; Medium Fee Structure Matrix</span>
-            </h3>
-            <p className="text-xs text-[var(--text-muted)]">
-              Session {currentSession} • Synced with Admin Settings classes &amp; POS Quick Fee Collect auto-fill
-            </p>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-full bg-violet-500/15 border border-violet-400/30 text-violet-400 flex items-center justify-center flex-shrink-0">
+              <Layers className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-black text-sm sm:text-base text-[var(--text-main)]">
+                Class &amp; Medium Fee Structure Matrix
+              </h3>
+              <p className="text-xs text-[var(--text-muted)]">
+                Session {currentSession} • Synced with Admin Settings &amp; POS Quick Fee Collect auto-fill
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="min-w-[175px]">
-              <GlassSelect
-                value={mediumFilter}
-                onChange={setMediumFilter}
-                options={mediumOptions}
-                ariaLabel="Filter fee structures by medium"
-              />
+            {/* Medium Quick Filter Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto ios-scroll">
+              {mediumOptions.map((med) => {
+                const active = mediumFilter === med;
+                return (
+                  <button
+                    key={med}
+                    type="button"
+                    onClick={() => setMediumFilter(med)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
+                      active
+                        ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                    }`}
+                  >
+                    {med}
+                  </button>
+                );
+              })}
             </div>
+
             <button
               type="button"
               onClick={handleOpenNew}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-extrabold bg-gradient-to-r from-[var(--primary)] to-teal-500 text-white shadow-md hover:brightness-110 transition-all"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-lg transition-all"
             >
-              <Plus className="w-4 h-4" />
-              <span>Add Class Structure</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Class</span>
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {filteredStructures.map((st) => {
             const monthlyStandard = st.tuitionFee + st.ictFee;
             return (
               <div
                 key={st.id}
-                className="p-5 rounded-3xl bg-black/[0.03] dark:bg-white/[0.03] border border-[var(--border-subtle)] hover:border-[var(--primary)]/40 transition-all space-y-3.5"
+                className="p-5 rounded-3xl bg-[var(--bg-card)]/60 border border-[var(--border-subtle)] hover:border-[var(--primary)]/40 transition-all space-y-4"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h4 className="font-black text-sm text-[var(--text-main)]">{st.className}</h4>
-                    <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--badge-bg)] text-[var(--primary)] border border-[var(--border-subtle)]">
+                    <h4 className="font-black text-base text-[var(--text-main)]">{st.className}</h4>
+                    <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-400 border border-sky-400/25">
                       {st.medium}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setEditingItem({ ...st })}
-                      className="p-1.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 text-[var(--text-muted)] hover:text-[var(--primary)]"
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-black/5 dark:bg-white/5 border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--primary)] hover:border-[var(--primary)]/40 transition-all"
                       title="Edit Fee Structure"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
@@ -257,7 +285,7 @@ export const FeeStructureTab: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() => onDeleteStructure(st.id)}
-                        className="p-1.5 rounded-full hover:bg-rose-500/10 text-[var(--text-muted)] hover:text-rose-500"
+                        className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-rose-500/10 border border-rose-400/25 text-rose-400 hover:bg-rose-500 hover:text-white transition-all"
                         title="Delete Fee Structure"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -266,7 +294,7 @@ export const FeeStructureTab: React.FC<Props> = ({
                   </div>
                 </div>
 
-                <div className="space-y-1.5 text-xs">
+                <div className="rounded-2xl bg-black/[0.03] dark:bg-white/[0.03] border border-[var(--border-subtle)]/70 p-3.5 space-y-2 text-xs">
                   {[
                     { label: 'Admission Fee (One-time)', val: st.admissionFee },
                     { label: 'Monthly Tuition Fee', val: st.tuitionFee, highlight: true },
@@ -277,14 +305,12 @@ export const FeeStructureTab: React.FC<Props> = ({
                   ].map((row) => (
                     <div
                       key={row.label}
-                      className="flex items-center justify-between py-1 border-b border-[var(--border-subtle)]/60 last:border-b-0"
+                      className="flex items-center justify-between py-1 border-b border-[var(--border-subtle)]/50 last:border-b-0"
                     >
                       <span className="text-[var(--text-muted)]">{row.label}</span>
                       <span
                         className={`font-mono font-bold ${
-                          row.highlight
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-[var(--text-main)]'
+                          row.highlight ? 'text-emerald-400' : 'text-[var(--text-main)]'
                         }`}
                       >
                         ৳{row.val.toLocaleString()}
@@ -293,18 +319,18 @@ export const FeeStructureTab: React.FC<Props> = ({
                   ))}
                 </div>
 
-                <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-[10px]">
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-400/25 font-bold">
                     Sibling Waiver: {st.siblingDiscountPct}%
                   </span>
-                  <span className="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-500 font-bold">
+                  <span className="px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-400 border border-rose-400/25 font-bold">
                     Late Fine: ৳{st.lateFinePerDay}/day (after {st.dueDayOfMonth}th)
                   </span>
                 </div>
 
-                <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs">
+                <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs">
                   <span className="text-[var(--text-muted)] font-semibold">Standard Monthly</span>
-                  <span className="font-mono font-black text-[var(--primary)]">
+                  <span className="font-mono font-black text-sm text-[var(--primary)]">
                     ৳{monthlyStandard.toLocaleString()}/mo
                   </span>
                 </div>
@@ -314,18 +340,30 @@ export const FeeStructureTab: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Add / Edit Fee Structure Modal */}
+      {/* iOS Frosted Add / Edit Fee Structure Sheet */}
       {editingItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-md animate-fade-in">
-          <div className="glass-panel w-full max-w-lg rounded-3xl p-6 border border-[var(--border-subtle)] shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto ios-scroll">
+          <div className="glass-panel w-full max-w-lg rounded-3xl p-6 border border-[var(--border-subtle)] shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto ios-scroll relative">
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
+
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-black text-[var(--text-main)]">
-                Configure Class Fee Structure
-              </h3>
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-400 flex items-center justify-center">
+                  <Layers className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-[var(--text-main)]">
+                    Configure Class Fee Structure
+                  </h3>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Auto-syncs with POS billing &amp; monthly generator
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setEditingItem(null)}
-                className="p-1.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 text-[var(--text-muted)]"
+                className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 text-[var(--text-muted)]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -334,20 +372,22 @@ export const FeeStructureTab: React.FC<Props> = ({
             <form onSubmit={handleSubmitStructure} className="space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-[var(--text-muted)] mb-1">Class</label>
+                  <label className="block font-bold text-[var(--text-muted)] mb-1.5">Class</label>
                   <GlassSelect
                     value={editingItem.className}
                     onChange={(val) => setEditingItem({ ...editingItem, className: val })}
                     options={classOptionsForModal}
+                    className={PILL_TRIGGER_CLASS}
                     ariaLabel="Select class name"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-[var(--text-muted)] mb-1">Medium</label>
+                  <label className="block font-bold text-[var(--text-muted)] mb-1.5">Medium</label>
                   <GlassSelect
                     value={editingItem.medium}
                     onChange={(val) => setEditingItem({ ...editingItem, medium: val })}
                     options={adminConfig.mediums}
+                    className={PILL_TRIGGER_CLASS}
                     ariaLabel="Select medium"
                   />
                 </div>
@@ -367,15 +407,18 @@ export const FeeStructureTab: React.FC<Props> = ({
                   ] as const
                 ).map(([field, label]) => (
                   <div key={field}>
-                    <label className="block font-bold text-[var(--text-muted)] mb-1">{label}</label>
+                    <label className="block font-bold text-[var(--text-muted)] mb-1.5">{label}</label>
                     <input
                       type="number"
                       min={0}
                       value={editingItem[field]}
                       onChange={(e) =>
-                        setEditingItem({ ...editingItem, [field]: Math.max(0, Number(e.target.value)) })
+                        setEditingItem({
+                          ...editingItem,
+                          [field]: Math.max(0, Number(e.target.value)),
+                        })
                       }
-                      className="w-full px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-black/5 dark:bg-white/5 font-mono font-bold text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                      className="w-full px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] font-mono font-bold text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
                     />
                   </div>
                 ))}
@@ -385,13 +428,13 @@ export const FeeStructureTab: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={() => setEditingItem(null)}
-                  className="px-4 py-2 rounded-full font-bold border border-[var(--border-subtle)] text-[var(--text-muted)]"
+                  className="px-4 py-2 rounded-full font-bold border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-full font-extrabold bg-gradient-to-r from-[var(--primary)] to-teal-500 text-white shadow-md"
+                  className="px-5 py-2 rounded-full font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-lg transition-all"
                 >
                   Save Fee Structure
                 </button>

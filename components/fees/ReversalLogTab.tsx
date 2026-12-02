@@ -203,36 +203,38 @@ export const ReversalLogTab: React.FC<Props> = ({ reversals }) => {
   };
 
   return (
-    <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="w-5 h-5 text-amber-500" />
-            <h3 className="font-black text-base text-[var(--text-main)]">
+    <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-5 animate-fade-in">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
+        <div className="flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-400 flex items-center justify-center flex-shrink-0">
+            <ShieldAlert className="w-4 h-4" />
+          </div>
+          <div>
+            <h3 className="font-black text-sm sm:text-base text-[var(--text-main)]">
               Audited Payment Reversal &amp; Void Trail
             </h3>
+            <p className="text-xs text-[var(--text-muted)]">
+              Zero silent deletions: reversed receipts restore balances and stay permanently logged with authority signature.
+            </p>
           </div>
-          <p className="text-xs text-[var(--text-muted)]">
-            Zero silent deletions: every reversed fee receipt restores the student&apos;s balance and stays permanently logged with authority signature.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-rose-500/15 text-rose-500 border border-rose-500/25">
-            Total Reversed: ৳{totalReversedAmount.toLocaleString()} ({filteredReversals.length})
+          <span className="px-3.5 py-2 rounded-full text-xs font-mono font-bold bg-rose-500/15 text-rose-400 border border-rose-400/30">
+            Reversed: ৳{totalReversedAmount.toLocaleString()} ({filteredReversals.length})
           </span>
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold border border-[var(--border-subtle)] bg-black/5 dark:bg-white/5 text-[var(--text-main)] hover:border-[var(--primary)]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-sky-500/15 border border-sky-400/35 text-sky-400 hover:bg-sky-500 hover:text-white transition-all"
           >
-            <Download className="w-3.5 h-3.5 text-[var(--primary)]" />
+            <Download className="w-3.5 h-3.5" />
             <span>CSV</span>
           </button>
           <button
             type="button"
             onClick={handlePrintAuditPdf}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-extrabold bg-gradient-to-r from-amber-600 to-rose-600 text-white shadow-md hover:brightness-110"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-amber-500/15 border border-amber-400/35 text-amber-400 hover:bg-amber-500 hover:text-white transition-all"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Audit Report PDF</span>
@@ -240,15 +242,15 @@ export const ReversalLogTab: React.FC<Props> = ({ reversals }) => {
         </div>
       </div>
 
-      {/* Search */}
+      {/* Pill Search */}
       <div className="relative max-w-md">
-        <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search receipt, student, reason, or authority..."
-          className="w-full pl-9 pr-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-black/5 dark:bg-white/5 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+          className="w-full pl-9 pr-4 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
         />
       </div>
 
