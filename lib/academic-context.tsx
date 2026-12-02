@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { Student, SchoolSettings, UserProfile } from '@/types';
 import {
   initialSchoolSettings,
@@ -9,6 +9,57 @@ import {
   sampleStudentsList,
 } from '@/lib/data/initial-data';
 
+export type SessionStartMonth = 'jul' | 'jan';
+
+export interface SessionItem {
+  id: string;
+  isAuto: boolean;
+  isCurrentAuto: boolean;
+  isUpcoming: boolean;
+  isPinned: boolean;
+  isArchived: boolean;
+}
+
+const SESSION_STORAGE_KEY = 'aurora-pathshala-session-config-v1';
+
+interface StoredSessionConfig {
+  currentSession?: string;
+  sessionStartMonth?: SessionStartMonth;
+  autoGenerateSessions?: boolean;
+  customSessions?: string[];
+  pinnedSessions?: string[];
+  archivedSessions?: string[];
+}
+
+function getCurrentAcademicStartYear(mode: SessionStartMonth, date: Date = new Date()): number {
+  const year = date.getFullYear();
+  const month = date.getMonth() + 1; // 1-12
+  if (mode === 'jan') return year;
+  // Bangladesh Jul-Jun academic year: July (7) starts the new academic year
+  return month >= 7 ? year : year - 1;
+}
+
+export function formatSessionLabel(startYear: number, mode: SessionStartMonth): string {
+  if (mode === 'jan') {
+    return String(startYear);
+  }
+  return `${startYear}-${String(startYear + 1).slice(-2)}`;
+}
+
+function parseSessionStartYear(label: string): number {
+  const match = label.match(/\d{4}/);
+  return match ? parseInt(match[0], 10) : 0;
+}
+
+function buildAutoSessions(mode: SessionStartMonth, futureYears = 2, pastYears = 5): string[] {
+  const currentStartYear = getCurrentAcademicStartYear(mode);
+  const list: string[] = [];
+  for (let offset = futureYears; offset >= -pastYears; offset--) {
+    list.push(formatSessionLabel(currentStartYear + offset, mode));
+  }
+  return list;
+}
+
 interface AcademicContextType {
   schoolSettings: SchoolSettings;
   updateSchoolSettings: (settings: Partial<SchoolSettings>) => void;
@@ -16,6 +67,18 @@ interface AcademicContextType {
   currentSession: string;
   setCurrentSession: (session: string) => void;
   sessions: string[];
+  allSessions: SessionItem[];
+  autoDetectedSession: string;
+  sessionStartMonth: SessionStartMonth;
+  setSessionStartMonth: (mode: SessionStartMonth) => void;
+  autoGenerateSessions: boolean;
+  setAutoGenerateSessions: (enabled: boolean) => void;
+  pinnedSessions: string[];
+  addCustomSession: (session: string) => { ok: boolean; error?: string };
+  removeCustomSession: (session: string) => void;
+  togglePinSession: (session: string) => void;
+  toggleArchiveSession: (session: string) => void;
+  resetSessionsToAuto: () => void;
   students: Student[];
   selectedStudent: Student;
   setSelectedStudent: (student: Student) => void;
@@ -36,14 +99,211 @@ const AcademicContext = createContext<AcademicContextType | undefined>(undefined
 export function AcademicProvider({ children }: { children: React.ReactNode }) {
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings>(initialSchoolSettings);
   const [currentUser] = useState<UserProfile>(initialCurrentUser);
-  const [currentSession, setCurrentSession] = useState<string>('2027-28');
-  const sessions = ['2027-28', '2026-27', '2025-26'];
+
+  const [sessionStartMonth, setSessionStartMonthState] = useState<SessionStartMonth>('jul');
+  const [autoGenerateSessions, setAutoGenerateSessions] = useState<boolean>(true);
+  const [customSessions, setCustomSessions] = useState<string[]>([]);
+  const [pinnedSessions, setPinnedSessions] = useState<string[]>([]);
+  const [archivedSessions, setArchivedSessions] = useState<string[]>([]);
+  const [hydrated, setHydrated] = useState<boolean>(false);
+
+  const autoDetectedSession = useMemo(
+    () => formatSessionLabel(getCurrentAcademicStartYear(sessionStartMonth), sessionStartMonth),
+    [sessionStartMonth]
+  );
+
+  const [currentSession, setCurrentSessionState] = useState<string>(() =>
+    formatSessionLabel(getCurrentAcademicStartYear('jul'), 'jul')
+  );
+
   const [students, setStudents] = useState<Student[]>(sampleStudentsList);
   const [selectedStudent, setSelectedStudent] = useState<Student>(initialStudentRajKumar);
   const [activeView, setActiveView] = useState<string>('student-profile'); // Default to Student Profile matching screenshots
   const [language, setLanguage] = useState<'en' | 'bn'>('en');
   const [globalSearch, setGlobalSearch] = useState<string>('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+
+  // Load persisted session settings on client mount
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+      if (raw) {
+        const parsed: StoredSessionConfig = JSON.parse(raw);
+        const mode: SessionStartMonth = parsed.sessionStartMonth === 'jan' ? 'jan' : 'jul';
+        setSessionStartMonthState(mode);
+        if (typeof parsed.autoGenerateSessions === 'boolean') {
+          setAutoGenerateSessions(parsed.autoGenerateSessions);
+        }
+        if (Array.isArray(parsed.customSessions)) {
+          setCustomSessions(parsed.customSessions.filter((s) => typeof s === 'string'));
+        }
+        if (Array.isArray(parsed.pinnedSessions)) {
+          setPinnedSessions(parsed.pinnedSessions.filter((s) => typeof s === 'string'));
+        }
+        if (Array.isArray(parsed.archivedSessions)) {
+          setArchivedSessions(parsed.archivedSessions.filter((s) => typeof s === 'string'));
+        }
+        if (typeof parsed.currentSession === 'string' && parsed.currentSession.trim()) {
+          setCurrentSessionState(parsed.currentSession);
+        } else {
+          setCurrentSessionState(formatSessionLabel(getCurrentAcademicStartYear(mode), mode));
+        }
+      }
+    } catch {
+      // Ignore storage read errors
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  // Persist session settings whenever they change after hydration
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      const payload: StoredSessionConfig = {
+        currentSession,
+        sessionStartMonth,
+        autoGenerateSessions,
+        customSessions,
+        pinnedSessions,
+        archivedSessions,
+      };
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [
+    hydrated,
+    currentSession,
+    sessionStartMonth,
+    autoGenerateSessions,
+    customSessions,
+    pinnedSessions,
+    archivedSessions,
+  ]);
+
+  const autoSessions = useMemo(
+    () => (autoGenerateSessions ? buildAutoSessions(sessionStartMonth, 2, 5) : []),
+    [autoGenerateSessions, sessionStartMonth]
+  );
+
+  const allSessions = useMemo<SessionItem[]>(() => {
+    const autoSet = new Set(autoSessions);
+    const pinnedSet = new Set(pinnedSessions);
+    const archivedSet = new Set(archivedSessions);
+    const currentStartYear = getCurrentAcademicStartYear(sessionStartMonth);
+
+    const merged = Array.from(new Set([...autoSessions, ...customSessions]));
+    // Always ensure at least the current auto session exists if everything was turned off
+    if (merged.length === 0) {
+      merged.push(autoDetectedSession);
+    }
+
+    const items: SessionItem[] = merged.map((id) => {
+      const startYear = parseSessionStartYear(id);
+      return {
+        id,
+        isAuto: autoSet.has(id),
+        isCurrentAuto: id === autoDetectedSession,
+        isUpcoming: startYear > currentStartYear,
+        isPinned: pinnedSet.has(id),
+        isArchived: archivedSet.has(id),
+      };
+    });
+
+    // Sort: Pinned first, then by start year descending, then lexicographically descending
+    return items.sort((a, b) => {
+      if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+      const yearDiff = parseSessionStartYear(b.id) - parseSessionStartYear(a.id);
+      if (yearDiff !== 0) return yearDiff;
+      return b.id.localeCompare(a.id);
+    });
+  }, [autoSessions, customSessions, pinnedSessions, archivedSessions, sessionStartMonth, autoDetectedSession]);
+
+  // Visible active sessions shown in the minimalist top header dropdown
+  const sessions = useMemo<string[]>(() => {
+    const visible = allSessions.filter((item) => !item.isArchived).map((item) => item.id);
+    if (visible.length === 0) {
+      return [autoDetectedSession];
+    }
+    return visible;
+  }, [allSessions, autoDetectedSession]);
+
+  const setCurrentSession = (session: string) => {
+    setCurrentSessionState(session);
+    // Unarchive if user explicitly selects an archived session
+    setArchivedSessions((prev) => prev.filter((s) => s !== session));
+  };
+
+  const setSessionStartMonth = (mode: SessionStartMonth) => {
+    setSessionStartMonthState(mode);
+    const nextAutoCurrent = formatSessionLabel(getCurrentAcademicStartYear(mode), mode);
+    setCurrentSessionState(nextAutoCurrent);
+  };
+
+  const addCustomSession = (rawInput: string): { ok: boolean; error?: string } => {
+    const cleaned = rawInput.trim();
+    if (!cleaned) {
+      return { ok: false, error: 'Please enter a session (e.g. 2029-30 or 2029).' };
+    }
+    const validPattern = /^(\d{4}-\d{2}|\d{4}|\d{4}-\d{4})$/;
+    if (!validPattern.test(cleaned)) {
+      return { ok: false, error: 'Use format YYYY-YY (e.g. 2029-30) or YYYY (e.g. 2029).' };
+    }
+    const exists = allSessions.some((s) => s.id.toLowerCase() === cleaned.toLowerCase());
+    if (exists) {
+      // If archived, restore it cleanly
+      if (archivedSessions.includes(cleaned)) {
+        setArchivedSessions((prev) => prev.filter((s) => s !== cleaned));
+        return { ok: true };
+      }
+      return { ok: false, error: `Session "${cleaned}" already exists.` };
+    }
+    setCustomSessions((prev) => [cleaned, ...prev]);
+    return { ok: true };
+  };
+
+  const removeCustomSession = (session: string) => {
+    setCustomSessions((prev) => prev.filter((s) => s !== session));
+    setPinnedSessions((prev) => prev.filter((s) => s !== session));
+    setArchivedSessions((prev) => prev.filter((s) => s !== session));
+    if (currentSession === session) {
+      setCurrentSessionState(autoDetectedSession);
+    }
+  };
+
+  const togglePinSession = (session: string) => {
+    setPinnedSessions((prev) =>
+      prev.includes(session) ? prev.filter((s) => s !== session) : [...prev, session]
+    );
+  };
+
+  const toggleArchiveSession = (session: string) => {
+    setArchivedSessions((prev) => {
+      const isCurrentlyArchived = prev.includes(session);
+      if (isCurrentlyArchived) {
+        return prev.filter((s) => s !== session);
+      }
+      // Don't allow archiving the only remaining visible session
+      if (sessions.length <= 1 && sessions.includes(session)) {
+        return prev;
+      }
+      const next = [...prev, session];
+      if (currentSession === session) {
+        const fallback = sessions.find((s) => s !== session) || autoDetectedSession;
+        setCurrentSessionState(fallback);
+      }
+      return next;
+    });
+  };
+
+  const resetSessionsToAuto = () => {
+    setAutoGenerateSessions(true);
+    setCustomSessions([]);
+    setPinnedSessions([]);
+    setArchivedSessions([]);
+    setCurrentSessionState(formatSessionLabel(getCurrentAcademicStartYear(sessionStartMonth), sessionStartMonth));
+  };
 
   useEffect(() => {
     const handleResize = () => {
@@ -81,6 +341,18 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         currentSession,
         setCurrentSession,
         sessions,
+        allSessions,
+        autoDetectedSession,
+        sessionStartMonth,
+        setSessionStartMonth,
+        autoGenerateSessions,
+        setAutoGenerateSessions,
+        pinnedSessions,
+        addCustomSession,
+        removeCustomSession,
+        togglePinSession,
+        toggleArchiveSession,
+        resetSessionsToAuto,
         students,
         selectedStudent,
         setSelectedStudent,

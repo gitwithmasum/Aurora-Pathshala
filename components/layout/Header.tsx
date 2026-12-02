@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Menu,
   Search,
@@ -18,6 +18,8 @@ import {
   Briefcase,
   TrendingUp,
   ShieldCheck,
+  Star,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useTheme } from '@/lib/theme-context';
 import { useAcademic } from '@/lib/academic-context';
@@ -37,6 +39,7 @@ export const Header: React.FC<HeaderProps> = ({
     currentSession,
     setCurrentSession,
     sessions,
+    pinnedSessions,
     globalSearch,
     setGlobalSearch,
     currentUser,
@@ -49,6 +52,19 @@ export const Header: React.FC<HeaderProps> = ({
   const [showSessionMenu, setShowSessionMenu] = useState(false);
   const [showNotificationMenu, setShowNotificationMenu] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const sessionMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (sessionMenuRef.current && !sessionMenuRef.current.contains(event.target as Node)) {
+        setShowSessionMenu(false);
+      }
+    };
+    if (showSessionMenu) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showSessionMenu]);
 
   // Dynamic module icon based on active view
   const getPageIcon = () => {
@@ -148,35 +164,56 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Right: Actions, Sessions, Themes, Notifications, User */}
         <div className="flex items-center space-x-2 sm:space-x-3">
-          {/* Session Selector Pill */}
-          <div className="relative">
+          {/* Minimalist Session Selector Pill */}
+          <div className="relative" ref={sessionMenuRef}>
             <button
               onClick={() => setShowSessionMenu(!showSessionMenu)}
-              className="glass-pill flex items-center space-x-1 sm:space-x-1.5 px-2 sm:px-3 py-1.5 rounded-2xl text-xs font-bold text-[var(--text-main)] hover:border-[var(--primary)]"
+              className="glass-pill flex items-center space-x-1 sm:space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold text-[var(--text-main)] hover:border-[var(--primary)] transition-all"
+              title="Switch Academic Session"
             >
               <Calendar className="w-3.5 h-3.5 text-[var(--primary)]" />
               <span className="hidden sm:inline">{currentSession}</span>
               <span className="sm:hidden">{currentSession.slice(-5)}</span>
-              <ChevronDown className="w-3 h-3 text-[var(--text-muted)]" />
+              <ChevronDown className={`w-3 h-3 text-[var(--text-muted)] transition-transform ${showSessionMenu ? 'rotate-180' : ''}`} />
             </button>
 
             {showSessionMenu && (
-              <div className="absolute right-0 mt-2 w-36 rounded-2xl glass-floating py-1.5 z-50 shadow-2xl border border-[var(--border-subtle)] animate-fade-in">
-                {sessions.map((s) => (
+              <div className="absolute right-0 mt-2 w-40 rounded-2xl glass-floating py-1.5 z-50 shadow-2xl border border-[var(--border-subtle)] animate-fade-in">
+                <div className="max-h-52 overflow-y-auto">
+                  {sessions.map((s) => {
+                    const isPinned = pinnedSessions.includes(s);
+                    return (
+                      <button
+                        key={s}
+                        onClick={() => {
+                          setCurrentSession(s);
+                          setShowSessionMenu(false);
+                        }}
+                        className={`w-full px-3 py-1.5 text-left text-xs font-medium flex items-center justify-between hover:bg-black/5 dark:hover:bg-white/10 transition-colors ${
+                          s === currentSession ? 'text-[var(--primary)] font-bold' : 'text-[var(--text-main)]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <span>{s}</span>
+                          {isPinned && <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />}
+                        </span>
+                        {s === currentSession && <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-1 pt-1 border-t border-[var(--border-subtle)] px-1.5">
                   <button
-                    key={s}
                     onClick={() => {
-                      setCurrentSession(s);
+                      setActiveView('admin-settings');
                       setShowSessionMenu(false);
                     }}
-                    className={`w-full px-3 py-1.5 text-left text-xs font-medium flex items-center justify-between hover:bg-black/5 dark:hover:bg-white/10 transition-colors ${
-                      s === currentSession ? 'text-[var(--primary)] font-bold' : 'text-[var(--text-main)]'
-                    }`}
+                    className="w-full px-2 py-1 rounded-xl text-[10px] font-bold text-[var(--text-muted)] hover:text-[var(--primary)] hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center gap-1 transition-colors"
                   >
-                    <span>{s}</span>
-                    {s === currentSession && <CheckCircle2 className="w-3.5 h-3.5" />}
+                    <SlidersHorizontal className="w-3 h-3" />
+                    <span>Manage in Settings</span>
                   </button>
-                ))}
+                </div>
               </div>
             )}
           </div>
