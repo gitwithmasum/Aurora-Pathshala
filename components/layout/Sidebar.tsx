@@ -237,9 +237,9 @@ export const Sidebar: React.FC = () => {
       badge: '3 New',
     },
     {
-      id: 'system-settings',
-      label: 'Aurora Pathshala',
-      shortLabel: 'Configuration',
+      id: 'admin-settings',
+      label: 'Admin Settings',
+      shortLabel: 'Control Center',
       category: 'ADMIN',
       icon: ShieldCheck,
       colorClass: 'from-slate-400 to-teal-500 text-white',
@@ -310,7 +310,6 @@ export const Sidebar: React.FC = () => {
       group: 'ADMIN',
       items: [
         { id: 'admin-settings', label: 'Admin Settings', icon: Sliders },
-        { id: 'system-settings', label: 'Settings', icon: ShieldCheck },
       ],
     },
     {
