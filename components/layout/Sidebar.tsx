@@ -687,20 +687,26 @@ export const Sidebar: React.FC = () => {
             {/* School Crest + Brand info */}
             <div className="flex items-center space-x-2.5">
               {/* Crest Pod */}
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-400/20 via-emerald-500/20 to-teal-400/20 border border-amber-400/40 flex-shrink-0 flex items-center justify-center text-sm shadow-md relative group-hover:scale-105 transition-transform duration-200">
-                <span>🎓</span>
-                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-400 flex items-center justify-center text-[7px] text-black font-black">
-                  ★
-                </span>
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-400/20 via-emerald-500/20 to-teal-400/20 border border-amber-400/40 flex-shrink-0 flex items-center justify-center text-sm shadow-md relative group-hover:scale-105 transition-transform duration-200 overflow-hidden">
+                {schoolSettings.schoolLogoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={schoolSettings.schoolLogoUrl}
+                    alt={schoolSettings.schoolName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span>🎓</span>
+                )}
               </div>
 
               {/* Title & EIIN */}
               <div className="flex-1 min-w-0">
                 <h4 className="text-[11px] font-black text-white truncate leading-tight group-hover:text-emerald-300 transition-colors">
-                  Dream Valley Public School
+                  {schoolSettings.schoolName}
                 </h4>
                 <p className="text-[9px] text-[var(--sidebar-muted)] font-mono truncate leading-none mt-0.5">
-                  EIIN: 134521 • Dhaka Board
+                  EIIN: {schoolSettings.eiin || '134521'} • {schoolSettings.board || 'Dhaka Board'}
                 </p>
               </div>
             </div>
@@ -737,11 +743,20 @@ export const Sidebar: React.FC = () => {
         /* Collapsed Mode School Crest */
         <div className="p-2 border-t border-[var(--sidebar-border)] flex justify-center bg-black/15">
           <div
-            className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-400/20 via-emerald-500/20 to-teal-400/20 border border-amber-400/40 flex items-center justify-center shadow-md relative cursor-pointer hover:scale-105 transition-transform"
-            title="Dream Valley Public School (EIIN: 134521)"
+            className="w-10 h-10 rounded-full bg-gradient-to-tr from-amber-400/20 via-emerald-500/20 to-teal-400/20 border border-amber-400/40 flex items-center justify-center shadow-md relative cursor-pointer hover:scale-105 transition-transform overflow-hidden"
+            title={`${schoolSettings.schoolName} (EIIN: ${schoolSettings.eiin || '134521'})`}
           >
-            <span className="text-base">🎓</span>
-            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            {schoolSettings.schoolLogoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={schoolSettings.schoolLogoUrl}
+                alt={schoolSettings.schoolName}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span className="text-base">🎓</span>
+            )}
+            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#05161A] animate-pulse" />
           </div>
         </div>
       )}

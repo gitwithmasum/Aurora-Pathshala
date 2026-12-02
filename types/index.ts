@@ -168,8 +168,13 @@ export interface SchoolSettings {
   email: string;
   website: string;
   establishedYear: string;
+  eiin?: string;
+  board?: string;
   currencySymbol: string;
   currencyName: string;
   currentSession: string;
   logoUrl?: string;
+  schoolLogoUrl?: string;
+  bannerUrl?: string;
+  showDashboardBanner?: boolean;
 }

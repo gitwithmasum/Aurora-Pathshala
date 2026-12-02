@@ -21,6 +21,7 @@ export interface SessionItem {
 }
 
 const SESSION_STORAGE_KEY = 'aurora-pathshala-session-config-v1';
+const SCHOOL_SETTINGS_STORAGE_KEY = 'aurora-pathshala-school-settings-v1';
 
 interface StoredSessionConfig {
   currentSession?: string;
@@ -123,8 +124,20 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
   const [globalSearch, setGlobalSearch] = useState<string>('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
 
-  // Load persisted session settings on client mount
+  // Load persisted session & school settings on client mount
   useEffect(() => {
+    try {
+      const rawSettings = localStorage.getItem(SCHOOL_SETTINGS_STORAGE_KEY);
+      if (rawSettings) {
+        const parsedSettings = JSON.parse(rawSettings);
+        if (parsedSettings && typeof parsedSettings === 'object') {
+          setSchoolSettings((prev) => ({ ...prev, ...parsedSettings }));
+        }
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+
     try {
       const raw = localStorage.getItem(SESSION_STORAGE_KEY);
       if (raw) {
@@ -317,7 +330,15 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updateSchoolSettings = (settings: Partial<SchoolSettings>) => {
-    setSchoolSettings((prev) => ({ ...prev, ...settings }));
+    setSchoolSettings((prev) => {
+      const next = { ...prev, ...settings };
+      try {
+        localStorage.setItem(SCHOOL_SETTINGS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
   };
 
   const addNewStudent = (newStd: Student) => {

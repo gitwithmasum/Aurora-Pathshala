@@ -11,13 +11,15 @@ import {
   TrendingUp,
   AlertCircle,
   FileText,
+  Sliders,
+  MapPin,
 } from 'lucide-react';
 import { StatCards } from './StatCards';
 import { useAcademic } from '@/lib/academic-context';
 import { sampleExamsList, sampleNotices } from '@/lib/data/initial-data';
 
 export const AdministrativeDashboard: React.FC = () => {
-  const { setActiveView, setSelectedStudent, students } = useAcademic();
+  const { setActiveView, setSelectedStudent, students, schoolSettings, currentSession } = useAcademic();
 
   const monthlyCollections = [
     { month: 'Jan', amount: 1250000 },
@@ -29,9 +31,115 @@ export const AdministrativeDashboard: React.FC = () => {
   ];
 
   const maxCollection = Math.max(...monthlyCollections.map((c) => c.amount));
+  const showBanner = schoolSettings.showDashboardBanner !== false;
 
   return (
     <div className="space-y-6 animate-fade-in">
+      {/* 0. SCHOOL HERO BANNER WITH iOS-INSPIRED CIRCULAR LOGO POD */}
+      {showBanner && (
+        <section className="relative w-full rounded-[32px] overflow-hidden border border-[var(--border-subtle)] shadow-2xl min-h-[170px] sm:min-h-[205px] flex items-center group">
+          {/* Background Image or Default Aurora Institutional Gradient */}
+          {schoolSettings.bannerUrl ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={schoolSettings.bannerUrl}
+                alt={`${schoolSettings.schoolName} Banner`}
+                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-slate-950/88 via-slate-950/60 to-slate-950/30 backdrop-blur-[1px]" />
+            </>
+          ) : (
+            <div className="absolute inset-0 bg-gradient-to-br from-[#042428] via-[#0B4D54] to-[#061822]">
+              <div className="absolute -top-16 -right-12 w-72 h-72 rounded-full bg-emerald-400/20 blur-3xl pointer-events-none" />
+              <div className="absolute -bottom-20 left-1/3 w-64 h-64 rounded-full bg-cyan-400/15 blur-3xl pointer-events-none" />
+              <div className="absolute top-1/2 left-10 w-40 h-40 rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
+            </div>
+          )}
+
+          {/* Subtle iOS top glass specular highlight */}
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/35 to-transparent pointer-events-none" />
+
+          {/* Customize Banner Shortcut Pill */}
+          <button
+            type="button"
+            onClick={() => setActiveView('admin-settings')}
+            className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 px-3 py-1.5 rounded-full bg-black/35 hover:bg-black/55 backdrop-blur-xl border border-white/20 text-[10.5px] font-bold text-white/90 hover:text-white flex items-center gap-1.5 transition-all shadow-lg"
+            title="Edit School Name, Logo & Hero Banner in Settings"
+          >
+            <Sliders className="w-3 h-3 text-emerald-300" />
+            <span className="hidden sm:inline">Edit Banner & Logo</span>
+          </button>
+
+          {/* Hero Content */}
+          <div className="relative z-10 w-full px-5 sm:px-8 py-5 sm:py-6 flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
+            {/* iOS-Inspired Circular School Logo Pod */}
+            <div className="relative flex-shrink-0">
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full p-1.5 bg-white/15 backdrop-blur-2xl ring-2 ring-white/40 shadow-[0_14px_38px_rgba(0,0,0,0.45)] flex items-center justify-center overflow-hidden transition-transform duration-300 group-hover:scale-105">
+                {schoolSettings.schoolLogoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={schoolSettings.schoolLogoUrl}
+                    alt={`${schoolSettings.schoolName} Logo`}
+                    className="w-full h-full rounded-full object-cover bg-white/95"
+                  />
+                ) : (
+                  <div className="w-full h-full rounded-full bg-gradient-to-tr from-emerald-500 via-teal-500 to-cyan-400 flex items-center justify-center text-white font-black text-2xl sm:text-3xl tracking-tight shadow-inner">
+                    {schoolSettings.schoolName
+                      .split(' ')
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((w) => w[0])
+                      .join('')
+                      .toUpperCase() || 'AP'}
+                  </div>
+                )}
+              </div>
+              {/* Active Live Dot on iOS Circle */}
+              <span
+                className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-emerald-400 ring-2 ring-slate-950 shadow-[0_0_10px_#34d399]"
+                title="Campus Active"
+              />
+            </div>
+
+            {/* Institutional Text & Badges */}
+            <div className="min-w-0 flex-1 text-white space-y-1.5 sm:pr-32">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/30 backdrop-blur-md text-[10px] font-bold text-emerald-200">
+                  <Calendar className="w-3 h-3" />
+                  <span>Session {currentSession}</span>
+                </span>
+                {schoolSettings.eiin && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/12 border border-white/20 backdrop-blur-md text-[10px] font-mono font-bold text-white/90">
+                    EIIN: {schoolSettings.eiin}
+                  </span>
+                )}
+                {schoolSettings.board && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/12 border border-white/20 backdrop-blur-md text-[10px] font-semibold text-white/85">
+                    {schoolSettings.board}
+                  </span>
+                )}
+              </div>
+
+              <h2 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight leading-tight drop-shadow-sm truncate">
+                {schoolSettings.schoolName}
+              </h2>
+
+              <p className="text-xs sm:text-sm text-white/85 font-medium line-clamp-1">
+                {schoolSettings.tagline}
+              </p>
+
+              {schoolSettings.address && (
+                <p className="text-[11px] text-white/70 flex items-center gap-1.5 pt-0.5 truncate">
+                  <MapPin className="w-3 h-3 text-cyan-300 flex-shrink-0" />
+                  <span className="truncate">{schoolSettings.address}</span>
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* 1. KEY STATS CARDS */}
       <StatCards />
 
@@ -173,7 +281,7 @@ export const AdministrativeDashboard: React.FC = () => {
               Upcoming Examinations
             </h3>
             <span className="text-[10px] font-bold text-amber-400 bg-amber-400/15 border border-amber-400/30 px-3 py-1 rounded-2xl glass-pill">
-              Session 2027-28
+              Session {currentSession}
             </span>
           </div>
 

@@ -1,17 +1,22 @@
 import { Student, SchoolSettings, UserProfile, StaffMember, ExamRecord, NoticeItem } from '@/types';
 
 export const initialSchoolSettings: SchoolSettings = {
-  schoolName: "Aurora Pathshala",
+  schoolName: "Dream Valley Public School",
   tagline: "Learn • Grow • Achieve",
   address: "123, Dhanmondi, Dhaka, Bangladesh",
   phone: "+880 1712-345678",
   email: "info@aurorapathshala.edu.bd",
   website: "https://aurora-pathshala.vercel.app",
   establishedYear: "2027",
+  eiin: "134521",
+  board: "Dhaka Board",
   currencySymbol: "৳",
   currencyName: "BDT",
-  currentSession: "2027-28",
+  currentSession: "2026-27",
   logoUrl: "/logos/aurora_pathshala_brand.png",
+  schoolLogoUrl: "",
+  bannerUrl: "",
+  showDashboardBanner: true,
 };
 
 export const initialCurrentUser: UserProfile = {
