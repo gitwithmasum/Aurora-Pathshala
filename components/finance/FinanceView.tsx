@@ -1,114 +1,360 @@
 'use client';
 
-import React, { useState } from 'react';
-import { DollarSign, TrendingUp, TrendingDown, Plus, FileText, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  DollarSign,
+  TrendingUp,
+  Plus,
+  ArrowUpRight,
+  ArrowDownRight,
+  FileSpreadsheet,
+  Receipt,
+} from 'lucide-react';
 import { useAcademic } from '@/lib/academic-context';
+import {
+  CategoryBudget,
+  DEFAULT_BUDGETS,
+  DEFAULT_TRANSACTIONS,
+  FinanceTransaction,
+  generateVoucherRef,
+  loadCategoryBudgets,
+  loadFinanceTransactions,
+  saveCategoryBudgets,
+  saveFinanceTransactions,
+} from './finance-store';
+import {
+  PAYROLL_MONTHS,
+  computeNetPayable,
+  getPayrollRecordForStaff,
+  loadPayrollLedger,
+  loadStaffList,
+} from '@/components/staff/staff-store';
+import { ExpensesVouchersTab } from './ExpensesVouchersTab';
+import { FinancialReportsTab } from './FinancialReportsTab';
+import { IncomeExpenseTab } from './IncomeExpenseTab';
+import { VoucherModal } from './VoucherModal';
+import { VoucherPrintModal } from './VoucherPrintModal';
+
+type FinanceTabKey = 'expenses' | 'reports' | 'comparison';
+
+function viewToTab(view: string): FinanceTabKey {
+  if (view === 'financial-reports') return 'reports';
+  if (view === 'income-vs-expense') return 'comparison';
+  return 'expenses';
+}
+
+function tabToView(tab: FinanceTabKey): string {
+  if (tab === 'reports') return 'financial-reports';
+  if (tab === 'comparison') return 'income-vs-expense';
+  return 'expenses';
+}
 
 export const FinanceView: React.FC = () => {
-  const { currentSession } = useAcademic();
-  const [showAddVoucher, setShowAddVoucher] = useState(false);
+  const { currentSession, schoolSettings, activeView, setActiveView } = useAcademic();
 
-  const transactions = [
-    { id: 'tx-01', title: 'Student Tuition Fees (Monthly Total)', type: 'income', category: 'Fee Collection', amount: 1610000, date: '2027-05-10', ref: 'FEE-MAY-2027', isFeeDerived: true },
-    { id: 'tx-02', title: 'Staff Monthly Salary Disbursement', type: 'expense', category: 'Payroll', amount: 820000, date: '2027-05-01', ref: 'VCH-SAL-0527' },
-    { id: 'tx-03', title: 'Science Laboratory Chemicals & Glassware', type: 'expense', category: 'Lab Equipment', amount: 45000, date: '2027-05-08', ref: 'VCH-LAB-901' },
-    { id: 'tx-04', title: 'Campus High-Speed Fiber Internet & Utilities', type: 'expense', category: 'Utilities', amount: 28500, date: '2027-05-12', ref: 'VCH-UTL-441' },
-    { id: 'tx-05', title: 'Library New Curriculum Reference Books', type: 'expense', category: 'Library', amount: 35000, date: '2027-05-15', ref: 'VCH-LIB-102' },
+  const [transactions, setTransactions] = useState<FinanceTransaction[]>(DEFAULT_TRANSACTIONS);
+  const [budgets, setBudgets] = useState<CategoryBudget[]>(DEFAULT_BUDGETS);
+  const [hydrated, setHydrated] = useState(false);
+
+  const [voucherModalOpen, setVoucherModalOpen] = useState(false);
+  const [editingTx, setEditingTx] = useState<FinanceTransaction | null>(null);
+  const [printTx, setPrintTx] = useState<FinanceTransaction | null>(null);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+
+  const activeTab: FinanceTabKey = viewToTab(activeView);
+
+  useEffect(() => {
+    setTransactions(loadFinanceTransactions());
+    setBudgets(loadCategoryBudgets());
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveFinanceTransactions(transactions);
+  }, [transactions, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveCategoryBudgets(budgets);
+  }, [budgets, hydrated]);
+
+  const totals = useMemo(() => {
+    const income = transactions
+      .filter((t) => t.type === 'income' && t.status !== 'Rejected')
+      .reduce((acc, t) => acc + t.amount, 0);
+    const expense = transactions
+      .filter((t) => t.type === 'expense' && t.status !== 'Rejected')
+      .reduce((acc, t) => acc + t.amount, 0);
+    const surplus = income - expense;
+    const margin = income > 0 ? Math.round((surplus / income) * 100) : 0;
+    return { income, expense, surplus, margin };
+  }, [transactions]);
+
+  const handleSaveTx = (tx: FinanceTransaction) => {
+    setTransactions((prev) => {
+      const exists = prev.some((item) => item.id === tx.id);
+      return exists ? prev.map((item) => (item.id === tx.id ? tx : item)) : [tx, ...prev];
+    });
+  };
+
+  const handleDeleteTx = (id: string) => {
+    setTransactions((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleToggleApproval = (id: string) => {
+    setTransactions((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, status: item.status === 'Approved' ? 'Pending' : 'Approved' }
+          : item
+      )
+    );
+  };
+
+  const handleUpdateBudget = (category: string, nextLimit: number) => {
+    setBudgets((prev) =>
+      prev.map((b) => (b.category === category ? { ...b, monthlyLimit: nextLimit } : b))
+    );
+  };
+
+  const handleSyncPayroll = () => {
+    const now = new Date();
+    const monthLabel = `${PAYROLL_MONTHS[now.getMonth()] || 'April'} ${now.getFullYear()}`;
+    const staffList = loadStaffList();
+    const ledger = loadPayrollLedger();
+
+    let paidTotal = 0;
+    let paidCount = 0;
+    staffList.forEach((st) => {
+      const rec = getPayrollRecordForStaff(ledger, monthLabel, st);
+      if (rec.status === 'Paid') {
+        paidTotal += computeNetPayable(st, rec);
+        paidCount += 1;
+      }
+    });
+
+    if (paidTotal <= 0) {
+      setSyncNotice(`No disbursed (Paid) staff salaries found for ${monthLabel} yet.`);
+      setTimeout(() => setSyncNotice(null), 3500);
+      return;
+    }
+
+    const syncId = `tx-payroll-${monthLabel.toLowerCase().replace(/\s+/g, '-')}`;
+    const syncedVoucher: FinanceTransaction = {
+      id: syncId,
+      ref: `VCH-SAL-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`,
+      title: `Staff Payroll Sync (${monthLabel} — ${paidCount} Paid)`,
+      type: 'expense',
+      category: 'Payroll',
+      amount: paidTotal,
+      date: now.toISOString().slice(0, 10),
+      paymentMode: 'Bank',
+      status: 'Approved',
+      payeeOrSource: `${paidCount} Disbursed Staff Members`,
+      notes: `Auto-synced from Staff & Payroll Hub for ${monthLabel}.`,
+      isSystemDerived: true,
+    };
+
+    setTransactions((prev) => {
+      const exists = prev.some((t) => t.id === syncId);
+      return exists
+        ? prev.map((t) => (t.id === syncId ? syncedVoucher : t))
+        : [syncedVoucher, ...prev];
+    });
+
+    setSyncNotice(`Synced ৳${paidTotal.toLocaleString()} (${paidCount} paid staff) from Staff Payroll into Cashbook!`);
+    setTimeout(() => setSyncNotice(null), 3500);
+  };
+
+  const tabs: {
+    id: FinanceTabKey;
+    label: string;
+    icon: React.ElementType;
+    activeClass: string;
+    iconClass: string;
+  }[] = [
+    {
+      id: 'expenses',
+      label: 'Expenses & Vouchers',
+      icon: Receipt,
+      activeClass: 'bg-rose-500/15 text-rose-400 border-rose-400/40',
+      iconClass: 'text-rose-400',
+    },
+    {
+      id: 'reports',
+      label: 'Financial Reports',
+      icon: FileSpreadsheet,
+      activeClass: 'bg-sky-500/15 text-sky-400 border-sky-400/40',
+      iconClass: 'text-sky-400',
+    },
+    {
+      id: 'comparison',
+      label: 'Income vs Expense',
+      icon: TrendingUp,
+      activeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-400/40',
+      iconClass: 'text-emerald-400',
+    },
   ];
 
-  const totalIncome = transactions.filter((t) => t.type === 'income').reduce((acc, t) => acc + t.amount, 0);
-  const totalExpense = transactions.filter((t) => t.type === 'expense').reduce((acc, t) => acc + t.amount, 0);
-  const netSurplus = totalIncome - totalExpense;
-
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg sm:text-xl font-black text-[var(--text-main)] flex items-center gap-2">
-            <DollarSign className="w-5 h-5 text-[var(--primary)]" />
-            <span>School Finance & Cashbook</span>
-          </h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            Auditable Institutional General Ledger • Session {currentSession}
+    <div className="w-full space-y-6 animate-fade-in">
+      {/* TOP HEADER + iOS SEGMENTED TAB BAR */}
+      <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-emerald-500/20 via-teal-500/20 to-rose-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400 flex-shrink-0 shadow-sm">
+              <DollarSign className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-base sm:text-lg font-black text-[var(--text-main)] tracking-tight">
+                  Finance & Institutional Ledger
+                </h2>
+                <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">
+                  Session {currentSession}
+                </span>
+              </div>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                Auditable vouchers, category budgets, treasury balances & cash flow analytics (BDT ৳)
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setEditingTx(null);
+              setVoucherModalOpen(true);
+            }}
+            className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center gap-1.5 shadow-lg transition-all self-start md:self-center"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New Voucher</span>
+          </button>
+        </div>
+
+        {/* iOS Segmented Capsule Tabs */}
+        <div className="flex items-center gap-1.5 p-1.5 rounded-full bg-black/10 dark:bg-white/[0.04] border border-[var(--border-subtle)] overflow-x-auto ios-scroll">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveView(tabToView(tab.id))}
+                className={`flex-1 min-w-max px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-2 border ${
+                  isActive
+                    ? `${tab.activeClass} shadow-sm`
+                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-black/5 dark:hover:bg-white/5'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${isActive ? tab.iconClass : 'opacity-75'}`} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3 SPACIOUS OVERVIEW KPI CARDS */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-emerald-500/25 bg-emerald-500/[0.04] space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-emerald-400">Total Institutional Revenue</span>
+            <div className="w-8 h-8 rounded-full bg-emerald-500/15 flex items-center justify-center text-emerald-400">
+              <ArrowUpRight className="w-4 h-4" />
+            </div>
+          </div>
+          <h3 className="text-2xl sm:text-3xl font-black font-mono text-emerald-400">
+            ৳{totals.income.toLocaleString()}
+          </h3>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            Reconciled tuition fees, admissions & other campus revenue
           </p>
         </div>
 
-        <button
-          onClick={() => alert('New voucher entry dialog opened.')}
-          className="flex items-center space-x-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-md"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Expense Voucher</span>
-        </button>
-      </div>
-
-      {/* 3 Overview Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="glass-panel rounded-3xl p-5 border border-emerald-500/20 bg-emerald-500/5">
+        <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-rose-500/25 bg-rose-500/[0.04] space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">Total Institutional Revenue</span>
-            <ArrowUpRight className="w-4 h-4 text-emerald-500" />
+            <span className="text-xs font-bold text-rose-400">Total Operating Expenses</span>
+            <div className="w-8 h-8 rounded-full bg-rose-500/15 flex items-center justify-center text-rose-400">
+              <ArrowDownRight className="w-4 h-4" />
+            </div>
           </div>
-          <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-2">৳{totalIncome.toLocaleString()}</h3>
-          <p className="text-[10px] text-[var(--text-muted)] mt-1">Includes reconciled student fee collections without double counting</p>
+          <h3 className="text-2xl sm:text-3xl font-black font-mono text-rose-400">
+            ৳{totals.expense.toLocaleString()}
+          </h3>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            Salaries, utilities, labs, library & campus maintenance
+          </p>
         </div>
 
-        <div className="glass-panel rounded-3xl p-5 border border-rose-500/20 bg-rose-500/5">
+        <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-cyan-500/25 bg-cyan-500/[0.04] space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-rose-500">Total Operating Expenses</span>
-            <ArrowDownRight className="w-4 h-4 text-rose-500" />
+            <span className="text-xs font-bold text-cyan-400">Net Operating Surplus</span>
+            <span className="text-[10.5px] font-mono font-black px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-400">
+              {totals.margin}% Margin
+            </span>
           </div>
-          <h3 className="text-2xl font-black text-rose-500 mt-2">৳{totalExpense.toLocaleString()}</h3>
-          <p className="text-[10px] text-[var(--text-muted)] mt-1">Salaries, utilities, maintenance, lab & library supplies</p>
-        </div>
-
-        <div className="glass-panel rounded-3xl p-5 border border-teal-500/20 bg-teal-500/5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-teal-600 dark:text-teal-400">Net Operating Surplus</span>
-            <TrendingUp className="w-4 h-4 text-teal-500" />
-          </div>
-          <h3 className="text-2xl font-black text-teal-600 dark:text-teal-400 mt-2">৳{netSurplus.toLocaleString()}</h3>
-          <p className="text-[10px] text-[var(--text-muted)] mt-1">Net fiscal balance for the current period</p>
+          <h3 className="text-2xl sm:text-3xl font-black font-mono text-cyan-400">
+            {totals.surplus >= 0 ? '' : '-'}৳{Math.abs(totals.surplus).toLocaleString()}
+          </h3>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            Net fiscal balance across Bank, Cash, bKash & Nagad
+          </p>
         </div>
       </div>
 
-      {/* Transactions Table */}
-      <div className="glass-panel rounded-3xl p-5 sm:p-6">
-        <h3 className="font-extrabold text-sm text-[var(--text-main)] mb-3">Institutional Transaction Vouchers</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-bold uppercase text-[10px]">
-                <th className="py-2.5 px-3">Voucher Ref</th>
-                <th className="py-2.5 px-3">Description</th>
-                <th className="py-2.5 px-3">Category</th>
-                <th className="py-2.5 px-3">Date</th>
-                <th className="py-2.5 px-3 text-right">Amount (৳)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
-              {transactions.map((tx) => (
-                <tr key={tx.id} className="hover:bg-black/5 dark:hover:bg-white/5">
-                  <td className="py-2.5 px-3 font-mono font-bold text-[var(--primary)]">{tx.ref}</td>
-                  <td className="py-2.5 px-3 font-medium text-[var(--text-main)]">{tx.title}</td>
-                  <td className="py-2.5 px-3">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/5 dark:bg-white/5 border border-[var(--border-subtle)]">
-                      {tx.category}
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-3 text-[var(--text-muted)]">{tx.date}</td>
-                  <td className={`py-2.5 px-3 text-right font-black ${
-                    tx.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'
-                  }`}>
-                    {tx.type === 'income' ? '+' : '-'}৳{tx.amount.toLocaleString()}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* ACTIVE TAB WORKSPACE */}
+      {activeTab === 'expenses' && (
+        <ExpensesVouchersTab
+          transactions={transactions}
+          onEditTx={(tx) => {
+            setEditingTx(tx);
+            setVoucherModalOpen(true);
+          }}
+          onDeleteTx={handleDeleteTx}
+          onToggleApproval={handleToggleApproval}
+          onPrintTx={(tx) => setPrintTx(tx)}
+          onSyncPayroll={handleSyncPayroll}
+          syncNotice={syncNotice}
+        />
+      )}
+
+      {activeTab === 'reports' && (
+        <FinancialReportsTab
+          transactions={transactions}
+          budgets={budgets}
+          schoolSettings={schoolSettings}
+          currentSession={currentSession}
+          onUpdateBudget={handleUpdateBudget}
+        />
+      )}
+
+      {activeTab === 'comparison' && (
+        <IncomeExpenseTab transactions={transactions} currentSession={currentSession} />
+      )}
+
+      {/* MODALS */}
+      <VoucherModal
+        isOpen={voucherModalOpen}
+        editingTx={editingTx}
+        suggestedExpenseRef={generateVoucherRef('expense', transactions)}
+        suggestedIncomeRef={generateVoucherRef('income', transactions)}
+        onClose={() => {
+          setVoucherModalOpen(false);
+          setEditingTx(null);
+        }}
+        onSave={handleSaveTx}
+      />
+
+      <VoucherPrintModal
+        tx={printTx}
+        schoolSettings={schoolSettings}
+        currentSession={currentSession}
+        onClose={() => setPrintTx(null)}
+      />
     </div>
   );
 };
