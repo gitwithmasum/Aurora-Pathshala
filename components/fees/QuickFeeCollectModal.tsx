@@ -1,186 +1,686 @@
 'use client';
 
-import React, { useState } from 'react';
-import { X, CheckCircle2, Zap } from 'lucide-react';
-import { Student, FeeTransaction } from '@/types';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  X,
+  CheckCircle2,
+  Zap,
+  Plus,
+  Trash2,
+  Percent,
+  Printer,
+  MessageSquare,
+  Hash,
+} from 'lucide-react';
+import { FeeLineItem, FeePaymentMode, FeeTransaction, Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
 import { GlassSelect } from '@/components/ui/GlassSelect';
+import { GlassDatePicker } from '@/components/ui/GlassDatePicker';
+import { loadAdminConfig } from '@/components/settings/admin-store';
+import {
+  FEE_MONTH_OPTIONS,
+  FeeStructureItem,
+  findFeeStructureForStudent,
+  formatBDPhoneForWhatsApp,
+  loadFeesState,
+} from '@/components/fees/fees-store';
 
 interface Props {
   student: Student;
   isOpen: boolean;
   onClose: () => void;
+  allowStudentSwitch?: boolean;
+  structures?: FeeStructureItem[];
+  onReceiptReady?: (student: Student, tx: FeeTransaction) => void;
 }
 
-export const QuickFeeCollectModal: React.FC<Props> = ({ student, isOpen, onClose }) => {
-  const { updateStudent } = useAcademic();
-  const [feeType, setFeeType] = useState('Tuition Fee');
-  const [month, setMonth] = useState('May 2027');
-  const [amount, setAmount] = useState<number>(student.fees.balance > 1000 ? 1000 : student.fees.balance);
-  const [paymentMode, setPaymentMode] = useState<'Cash' | 'Bank' | 'Online' | 'MFS (bKash/Nagad)'>('Cash');
-  const [isSuccess, setIsSuccess] = useState(false);
+const PAYMENT_MODES: FeePaymentMode[] = [
+  'Cash',
+  'bKash',
+  'Nagad',
+  'Bank',
+  'Rocket',
+  'SSLCommerz',
+];
+
+export const QuickFeeCollectModal: React.FC<Props> = ({
+  student,
+  isOpen,
+  onClose,
+  allowStudentSwitch = false,
+  structures: externalStructures,
+  onReceiptReady,
+}) => {
+  const { students, updateStudent, currentUser, schoolSettings } = useAcademic();
+  const [selectedStudentId, setSelectedStudentId] = useState<string>(student.id);
+
+  const activeStudent = useMemo(() => {
+    if (!allowStudentSwitch) return student;
+    return students.find((s) => s.id === selectedStudentId) || student;
+  }, [allowStudentSwitch, selectedStudentId, student, students]);
+
+  const feeStructures = useMemo(
+    () => externalStructures || loadFeesState().structures,
+    [externalStructures]
+  );
+
+  const matchedStructure = useMemo(
+    () => findFeeStructureForStudent(feeStructures, activeStudent),
+    [feeStructures, activeStudent]
+  );
+
+  const [month, setMonth] = useState<string>('May 2027');
+  const [collectionDate, setCollectionDate] = useState<string>(
+    new Date().toISOString().split('T')[0]
+  );
+  const [cartItems, setCartItems] = useState<FeeLineItem[]>([
+    { head: 'Tuition Fee', amount: Math.min(student.fees.balance || 1000, 1500) },
+  ]);
+  const [customHead, setCustomHead] = useState<string>('');
+  const [discountType, setDiscountType] = useState<'fixed' | 'percent'>('fixed');
+  const [discountValue, setDiscountValue] = useState<number>(0);
+  const [lateFine, setLateFine] = useState<number>(0);
+  const [paymentMode, setPaymentMode] = useState<FeePaymentMode>('Cash');
+  const [referenceNo, setReferenceNo] = useState<string>('');
+  const [remarks, setRemarks] = useState<string>('');
+
+  const [completedTx, setCompletedTx] = useState<{
+    student: Student;
+    tx: FeeTransaction;
+  } | null>(null);
+
+  // Sync student & default cart when modal opens or student changes
+  useEffect(() => {
+    if (!isOpen) {
+      setCompletedTx(null);
+      return;
+    }
+    setSelectedStudentId(student.id);
+  }, [isOpen, student.id]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const defaultTuition = matchedStructure?.tuitionFee || 1500;
+    const suggested =
+      activeStudent.fees.balance > 0
+        ? Math.min(activeStudent.fees.balance, defaultTuition)
+        : defaultTuition;
+    setCartItems([{ head: 'Tuition Fee', amount: suggested }]);
+    setDiscountValue(0);
+    setLateFine(0);
+    setReferenceNo('');
+    setRemarks('');
+  }, [activeStudent.id, isOpen, matchedStructure?.tuitionFee, activeStudent.fees.balance]);
 
   if (!isOpen) return null;
 
+  const grossTotal = cartItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const computedDiscount =
+    discountType === 'percent'
+      ? Math.round((grossTotal * Math.min(100, Math.max(0, discountValue))) / 100)
+      : Math.min(grossTotal, Math.max(0, discountValue));
+  const netPayable = Math.max(0, grossTotal - computedDiscount + Math.max(0, lateFine));
+
+  const quickPresets: { head: string; amount: number }[] = [
+    { head: 'Tuition Fee', amount: matchedStructure?.tuitionFee ?? 2500 },
+    { head: 'Exam Fee', amount: matchedStructure?.examFee ?? 1200 },
+    { head: 'Laboratory Fee', amount: matchedStructure?.labFee ?? 500 },
+    { head: 'Transport Fee', amount: matchedStructure?.transportFee ?? 1200 },
+    { head: 'ICT Fee', amount: matchedStructure?.ictFee ?? 400 },
+    { head: 'Admission Fee', amount: matchedStructure?.admissionFee ?? 5000 },
+  ];
+
+  const handleAddPreset = (head: string, presetAmount: number) => {
+    if (cartItems.some((i) => i.head === head)) return;
+    setCartItems((prev) => [...prev, { head, amount: presetAmount }]);
+  };
+
+  const handleAddCustomHead = () => {
+    const trimmed = customHead.trim();
+    if (!trimmed) return;
+    setCartItems((prev) => [...prev, { head: trimmed, amount: 500 }]);
+    setCustomHead('');
+  };
+
+  const handleUpdateItemAmount = (index: number, amount: number) => {
+    setCartItems((prev) =>
+      prev.map((item, idx) => (idx === index ? { ...item, amount: Math.max(0, amount) } : item))
+    );
+  };
+
+  const handleRemoveItem = (index: number) => {
+    if (cartItems.length <= 1) return;
+    setCartItems((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (amount <= 0) {
-      alert('Please enter a valid amount.');
+    if (netPayable <= 0) {
+      alert('Please enter a valid collection amount greater than ৳0.');
       return;
     }
 
-    const receiptNo = `RCP-2027-${Math.floor(100 + Math.random() * 900)}`;
+    const adminCfg = loadAdminConfig();
+    const prefix = adminCfg.printBranding.receiptPrefix || 'RCP';
+    const year = new Date().getFullYear();
+    const receiptNo = `${prefix}-${year}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const combinedFeeType =
+      cartItems.length === 1
+        ? cartItems[0].head
+        : `${cartItems[0].head} +${cartItems.length - 1} more`;
+
+    const newPaidTotal = activeStudent.fees.paidAmount + netPayable;
+    // If netPayable covers more than balance (e.g. extra/late fine), expand totalFee gracefully so balance stays >= 0
+    const updatedTotalFee = Math.max(activeStudent.fees.totalFee, newPaidTotal);
+    const newBalance = Math.max(0, updatedTotalFee - newPaidTotal);
+
     const newTx: FeeTransaction = {
       id: `tx-${Date.now()}`,
       receiptNo,
-      feeType,
+      feeType: combinedFeeType,
       month,
-      amount,
-      paid: amount,
-      balance: Math.max(0, student.fees.balance - amount),
-      date: new Date().toISOString().split('T')[0],
+      amount: grossTotal,
+      paid: netPayable,
+      balance: newBalance,
+      date: collectionDate,
       mode: paymentMode,
       status: 'Paid',
+      discount: computedDiscount > 0 ? computedDiscount : undefined,
+      lateFine: lateFine > 0 ? lateFine : undefined,
+      referenceNo: referenceNo.trim() || undefined,
+      remarks: remarks.trim() || undefined,
+      items: cartItems.filter((i) => i.amount > 0),
+      collectedBy: currentUser.name,
     };
 
-    const newPaidTotal = student.fees.paidAmount + amount;
-    const newBalance = Math.max(0, student.fees.totalFee - newPaidTotal);
-
     const updatedStudent: Student = {
-      ...student,
+      ...activeStudent,
       fees: {
-        ...student.fees,
+        ...activeStudent.fees,
+        totalFee: updatedTotalFee,
         paidAmount: newPaidTotal,
         balance: newBalance,
       },
-      feeTransactions: [newTx, ...student.feeTransactions],
+      feeTransactions: [newTx, ...activeStudent.feeTransactions],
     };
 
     updateStudent(updatedStudent);
-    setIsSuccess(true);
-    setTimeout(() => {
-      setIsSuccess(false);
-      onClose();
-    }, 1200);
+    setCompletedTx({ student: updatedStudent, tx: newTx });
+  };
+
+  const handleWhatsAppCompleted = () => {
+    if (!completedTx) return;
+    const { student: st, tx } = completedTx;
+    const phone = formatBDPhoneForWhatsApp(st.contact);
+    const msg = [
+      `*${schoolSettings.schoolName}* — Fee Payment Confirmed`,
+      `Receipt: *${tx.receiptNo}*`,
+      `Student: ${st.name} (${st.admissionNo})`,
+      `Paid: *৳${tx.paid.toLocaleString()}* via ${tx.mode}`,
+      tx.referenceNo ? `Trx ID: ${tx.referenceNo}` : '',
+      `Remaining Due: ৳${st.fees.balance.toLocaleString()}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const url = phone
+      ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div className="glass-panel w-full max-w-md rounded-3xl p-6 shadow-2xl border border-[var(--border-subtle)] relative">
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 p-2 rounded-full hover:bg-black/10 dark:hover:bg-white/10 text-[var(--text-muted)]"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="flex items-center space-x-2.5 mb-4">
-          <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
-            <Zap className="w-5 h-5" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-md animate-fade-in">
+      <div className="glass-panel w-full max-w-2xl max-h-[92vh] rounded-3xl border border-[var(--border-subtle)] shadow-2xl flex flex-col overflow-hidden">
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between bg-black/5 dark:bg-white/[0.02]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/25">
+              <Zap className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-black text-[var(--text-main)]">
+                Smart Fee Collection Counter
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Multi-head POS billing • Waiver/Fine • Instant Verified Receipt
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-base font-bold text-[var(--text-main)]">Quick Fee Collection</h2>
-            <p className="text-xs text-[var(--text-muted)]">Instant payment entry with receipt</p>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-full hover:bg-black/10 dark:hover:bg-white/10 text-[var(--text-muted)]"
+            aria-label="Close fee collection modal"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        {isSuccess ? (
-          <div className="text-center py-8 space-y-3">
-            <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto animate-bounce" />
-            <h3 className="text-base font-bold text-[var(--text-main)]">Payment Collected Successfully!</h3>
-            <p className="text-xs text-[var(--text-muted)]">Receipt generated and student balance updated.</p>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-            {/* Student Summary Banner */}
-            <div className="p-3 rounded-2xl bg-[var(--badge-bg)] border border-[var(--border-subtle)] flex items-center justify-between">
-              <div>
-                <p className="font-bold text-[var(--text-main)]">{student.name}</p>
-                <p className="text-[10px] text-[var(--text-muted)]">
-                  ID: {student.admissionNo} • Class {student.class} ({student.section})
-                </p>
+        {/* Success View */}
+        {completedTx ? (
+          <div className="p-8 text-center space-y-5">
+            <div className="w-16 h-16 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-9 h-9" />
+            </div>
+            <div>
+              <h3 className="text-lg font-black text-[var(--text-main)]">
+                Payment Collected &amp; Ledger Updated!
+              </h3>
+              <p className="text-xs text-[var(--text-muted)] mt-1">
+                Receipt <strong className="font-mono text-[var(--primary)]">{completedTx.tx.receiptNo}</strong> issued for{' '}
+                <strong className="text-[var(--text-main)]">{completedTx.student.name}</strong> —{' '}
+                <strong className="text-emerald-500">৳{completedTx.tx.paid.toLocaleString()}</strong> ({completedTx.tx.mode})
+              </p>
+            </div>
+
+            <div className="max-w-sm mx-auto grid grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-2xl bg-black/5 dark:bg-white/5 border border-[var(--border-subtle)]">
+                <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
+                  Total Paid Now
+                </span>
+                <span className="font-mono font-black text-emerald-500 text-sm">
+                  ৳{completedTx.student.fees.paidAmount.toLocaleString()}
+                </span>
               </div>
-              <div className="text-right">
-                <span className="text-[10px] text-[var(--text-muted)] block">Current Due</span>
-                <span className="font-extrabold text-sm text-rose-500">৳{student.fees.balance.toLocaleString()}</span>
-              </div>
-            </div>
-
-            <div>
-              <label className="block font-semibold mb-1 text-[var(--text-main)]">Fee Head</label>
-              <GlassSelect
-                value={feeType}
-                onChange={setFeeType}
-                options={[
-                  'Tuition Fee',
-                  'Admission Fee',
-                  'Exam Fee',
-                  'Transport Fee',
-                  'Laboratory Fee',
-                  'Others',
-                ]}
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
-                ariaLabel="Select fee head"
-              />
-            </div>
-
-            <div>
-              <label className="block font-semibold mb-1 text-[var(--text-main)]">Month / Term</label>
-              <input
-                type="text"
-                value={month}
-                onChange={(e) => setMonth(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] focus:ring-2 focus:ring-[var(--primary)]"
-                placeholder="e.g. May 2027"
-              />
-            </div>
-
-            <div>
-              <label className="block font-semibold mb-1 text-[var(--text-main)]">Collection Amount (BDT ৳)</label>
-              <input
-                type="number"
-                value={amount}
-                onChange={(e) => setAmount(Number(e.target.value))}
-                max={student.fees.balance}
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-bold text-sm focus:ring-2 focus:ring-[var(--primary)]"
-              />
-            </div>
-
-            <div>
-              <label className="block font-semibold mb-1 text-[var(--text-main)]">Payment Mode</label>
-              <div className="grid grid-cols-2 gap-2">
-                {(['Cash', 'Bank', 'Online', 'MFS (bKash/Nagad)'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setPaymentMode(mode)}
-                    className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-all ${
-                      paymentMode === mode
-                        ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm'
-                        : 'border-[var(--border-subtle)] text-[var(--text-main)] hover:bg-black/5 dark:hover:bg-white/10'
-                    }`}
-                  >
-                    {mode}
-                  </button>
-                ))}
+              <div className="p-3 rounded-2xl bg-black/5 dark:bg-white/5 border border-[var(--border-subtle)]">
+                <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
+                  Remaining Due
+                </span>
+                <span className="font-mono font-black text-rose-500 text-sm">
+                  ৳{completedTx.student.fees.balance.toLocaleString()}
+                </span>
               </div>
             </div>
 
-            <div className="pt-2 flex items-center justify-end space-x-3">
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              {onReceiptReady && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const pair = completedTx;
+                    onClose();
+                    onReceiptReady(pair.student, pair.tx);
+                  }}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-extrabold bg-gradient-to-r from-[var(--primary)] to-teal-500 text-white shadow-lg shadow-teal-500/25"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Preview &amp; Print Receipt PDF</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleWhatsAppCompleted}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>Send WhatsApp Receipt</span>
+              </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl border border-[var(--border-subtle)] text-[var(--text-muted)] hover:bg-black/5 dark:hover:bg-white/10"
+                className="px-4 py-2.5 rounded-full text-xs font-bold border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
               >
-                Cancel
+                Done
               </button>
-              <button
-                type="submit"
-                className="px-5 py-2 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/30 transition-all flex items-center space-x-1.5"
-              >
-                <Zap className="w-3.5 h-3.5" />
-                <span>Confirm & Collect ৳{amount.toLocaleString()}</span>
-              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+            <div className="p-6 overflow-y-auto ios-scroll flex-1 space-y-5 text-xs">
+              {/* Student Picker (if enabled) + Student Summary Pod */}
+              <div className="space-y-3">
+                {allowStudentSwitch && (
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
+                      Select Student
+                    </label>
+                    <GlassSelect
+                      value={activeStudent.id}
+                      onChange={setSelectedStudentId}
+                      options={students.map((s) => ({
+                        value: s.id,
+                        label: `${s.name} (${s.admissionNo}) — Class ${s.class} (${s.section}) • Due ৳${s.fees.balance.toLocaleString()}`,
+                      }))}
+                      ariaLabel="Select student for fee collection"
+                      className="w-full"
+                    />
+                  </div>
+                )}
+
+                <div className="p-4 rounded-2xl bg-[var(--badge-bg)] border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-extrabold text-sm text-[var(--text-main)]">
+                      {activeStudent.name}
+                    </p>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      ID: <span className="font-mono font-bold">{activeStudent.admissionNo}</span> • Class{' '}
+                      {activeStudent.class} ({activeStudent.section}) • Roll {activeStudent.roll}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-4 text-right">
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
+                        Paid
+                      </span>
+                      <span className="font-mono font-bold text-emerald-500">
+                        ৳{activeStudent.fees.paidAmount.toLocaleString()}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
+                        Current Due
+                      </span>
+                      <span className="font-mono font-black text-base text-rose-500">
+                        ৳{activeStudent.fees.balance.toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Month & Date Row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
+                    Billing Month / Term
+                  </label>
+                  <GlassSelect
+                    value={month}
+                    onChange={setMonth}
+                    options={FEE_MONTH_OPTIONS}
+                    ariaLabel="Select billing month"
+                    className="w-full"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
+                    Collection Date
+                  </label>
+                  <GlassDatePicker
+                    value={collectionDate}
+                    onChange={setCollectionDate}
+                    ariaLabel="Select collection date"
+                    className="w-full"
+                  />
+                </div>
+              </div>
+
+              {/* Multi-Head Fee Cart */}
+              <div className="space-y-3 p-4 rounded-2xl bg-black/5 dark:bg-white/[0.03] border border-[var(--border-subtle)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-main)]">
+                    Multi-Head Fee Cart ({cartItems.length})
+                  </span>
+                  {matchedStructure && (
+                    <span className="text-[10px] font-bold text-[var(--primary)]">
+                      Auto-synced: {matchedStructure.className} ({matchedStructure.medium})
+                    </span>
+                  )}
+                </div>
+
+                {/* Quick Add Presets */}
+                <div className="flex flex-wrap gap-1.5">
+                  {quickPresets.map((preset) => {
+                    const added = cartItems.some((c) => c.head === preset.head);
+                    return (
+                      <button
+                        key={preset.head}
+                        type="button"
+                        disabled={added}
+                        onClick={() => handleAddPreset(preset.head, preset.amount)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all ${
+                          added
+                            ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30 opacity-65 cursor-default'
+                            : 'bg-white/50 dark:bg-white/5 border-[var(--border-subtle)] text-[var(--text-main)] hover:border-[var(--primary)] hover:text-[var(--primary)]'
+                        }`}
+                      >
+                        {added ? '✓ ' : '+ '}
+                        {preset.head} (৳{preset.amount.toLocaleString()})
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Cart Line Items */}
+                <div className="space-y-2">
+                  {cartItems.map((item, idx) => (
+                    <div
+                      key={`${item.head}-${idx}`}
+                      className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white/70 dark:bg-white/[0.04] border border-[var(--border-subtle)]"
+                    >
+                      <span className="flex-1 font-bold text-[var(--text-main)]">{item.head}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[var(--text-muted)] font-bold">৳</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={item.amount}
+                          onChange={(e) => handleUpdateItemAmount(idx, Number(e.target.value))}
+                          className="w-28 px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-right font-mono font-extrabold text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                        />
+                      </div>
+                      {cartItems.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveItem(idx)}
+                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10"
+                          aria-label={`Remove ${item.head}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Add Custom Fee Head */}
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="text"
+                    value={customHead}
+                    onChange={(e) => setCustomHead(e.target.value)}
+                    placeholder="Add custom fee head (e.g. Sports, Library, ID Card)..."
+                    className="flex-1 px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCustomHead}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30 hover:bg-[var(--primary)]/25"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Waiver / Scholarship Discount & Late Fine */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-3.5 rounded-2xl bg-emerald-500/[0.06] border border-emerald-500/20 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                      <Percent className="w-3.5 h-3.5" />
+                      <span>Scholarship / Sibling Waiver</span>
+                    </label>
+                    <div className="flex items-center rounded-full bg-black/10 dark:bg-white/10 p-0.5 text-[10px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setDiscountType('fixed')}
+                        className={`px-2 py-0.5 rounded-full ${
+                          discountType === 'fixed' ? 'bg-emerald-500 text-white' : 'text-[var(--text-muted)]'
+                        }`}
+                      >
+                        ৳
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDiscountType('percent')}
+                        className={`px-2 py-0.5 rounded-full ${
+                          discountType === 'percent' ? 'bg-emerald-500 text-white' : 'text-[var(--text-muted)]'
+                        }`}
+                      >
+                        %
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      max={discountType === 'percent' ? 100 : grossTotal}
+                      value={discountValue}
+                      onChange={(e) => setDiscountValue(Number(e.target.value))}
+                      className="flex-1 px-3 py-1.5 rounded-xl border border-emerald-500/25 bg-transparent font-mono font-bold text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                    {matchedStructure && matchedStructure.siblingDiscountPct > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDiscountType('percent');
+                          setDiscountValue(matchedStructure.siblingDiscountPct);
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 whitespace-nowrap"
+                      >
+                        Apply {matchedStructure.siblingDiscountPct}%
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-rose-500/[0.06] border border-rose-500/20 space-y-2">
+                  <label className="block text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                    Late Payment Fine (BDT ৳)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      value={lateFine}
+                      onChange={(e) => setLateFine(Number(e.target.value))}
+                      className="flex-1 px-3 py-1.5 rounded-xl border border-rose-500/25 bg-transparent font-mono font-bold text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                    />
+                    {matchedStructure && matchedStructure.lateFinePerDay > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setLateFine((prev) => prev + matchedStructure.lateFinePerDay * 5)}
+                        className="px-2.5 py-1.5 rounded-xl text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 whitespace-nowrap"
+                      >
+                        +5d (৳{matchedStructure.lateFinePerDay * 5})
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Payment Mode & Reference */}
+              <div className="space-y-3">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Payment Channel
+                </label>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  {PAYMENT_MODES.map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setPaymentMode(mode)}
+                      className={`py-2 px-2 rounded-2xl border text-xs font-bold transition-all ${
+                        paymentMode === mode
+                          ? 'bg-gradient-to-r from-[var(--primary)] to-teal-500 text-white border-transparent shadow-md'
+                          : 'border-[var(--border-subtle)] text-[var(--text-main)] hover:bg-black/5 dark:hover:bg-white/10'
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1 flex items-center gap-1">
+                      <Hash className="w-3 h-3" />
+                      <span>Trx ID / Bank Slip / Ref No (Optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={referenceNo}
+                      onChange={(e) => setReferenceNo(e.target.value)}
+                      placeholder={paymentMode === 'Cash' ? 'e.g. COUNTER-01' : 'e.g. BK9X24K89L'}
+                      className="w-full px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-black/5 dark:bg-white/5 font-mono text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
+                      Remarks (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={remarks}
+                      onChange={(e) => setRemarks(e.target.value)}
+                      placeholder="e.g. Paid by Father / Merit waiver"
+                      className="w-full px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-black/5 dark:bg-white/5 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer Total & Confirm */}
+            <div className="px-6 py-4 border-t border-[var(--border-subtle)] bg-black/5 dark:bg-white/[0.03] flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-4 text-xs">
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
+                    Subtotal
+                  </span>
+                  <span className="font-mono font-bold text-[var(--text-main)]">
+                    ৳{grossTotal.toLocaleString()}
+                  </span>
+                </div>
+                {computedDiscount > 0 && (
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-emerald-500 block">
+                      Waiver
+                    </span>
+                    <span className="font-mono font-bold text-emerald-500">
+                      −৳{computedDiscount.toLocaleString()}
+                    </span>
+                  </div>
+                )}
+                {lateFine > 0 && (
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-rose-500 block">
+                      Fine
+                    </span>
+                    <span className="font-mono font-bold text-rose-500">
+                      +৳{lateFine.toLocaleString()}
+                    </span>
+                  </div>
+                )}
+                <div className="pl-3 border-l border-[var(--border-subtle)]">
+                  <span className="text-[10px] uppercase font-bold text-[var(--primary)] block">
+                    Net Payable
+                  </span>
+                  <span className="font-mono font-black text-lg text-[var(--text-main)]">
+                    ৳{netPayable.toLocaleString()}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2.5 rounded-full text-xs font-bold border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-extrabold bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-600/25 hover:brightness-110 transition-all"
+                >
+                  <Zap className="w-4 h-4 fill-white" />
+                  <span>Collect ৳{netPayable.toLocaleString()}</span>
+                </button>
+              </div>
             </div>
           </form>
         )}

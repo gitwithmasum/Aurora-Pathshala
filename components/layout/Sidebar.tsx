@@ -265,11 +265,10 @@ export const Sidebar: React.FC = () => {
     {
       group: 'FEES',
       items: [
-        { id: 'fee-structure', label: 'Fee Structure', icon: Receipt },
         { id: 'fee-collection', label: 'Fee Collection', icon: CreditCard },
-        { id: 'quick-fee-collect', label: 'Quick Fee Collect', icon: Zap },
-        { id: 'whatsapp-reminder', label: 'WhatsApp Reminder', icon: MessageSquare },
-        { id: 'fee-deletion-log', label: 'Fee Deletion Log', icon: Trash2 },
+        { id: 'whatsapp-reminder', label: 'Defaulters & Reminders', icon: MessageSquare },
+        { id: 'fee-structure', label: 'Fee Structure', icon: Receipt },
+        { id: 'fee-deletion-log', label: 'Reversal Logs', icon: Trash2 },
       ],
     },
     {

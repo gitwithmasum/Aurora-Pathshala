@@ -57,6 +57,21 @@ export interface SubjectItem {
   status?: 'Excellent' | 'Good' | 'Average' | 'Needs Improvement';
 }
 
+export interface FeeLineItem {
+  head: string;
+  amount: number;
+}
+
+export type FeePaymentMode =
+  | 'Cash'
+  | 'Bank'
+  | 'Online'
+  | 'MFS (bKash/Nagad)'
+  | 'bKash'
+  | 'Nagad'
+  | 'Rocket'
+  | 'SSLCommerz';
+
 export interface FeeTransaction {
   id: string;
   receiptNo: string;
@@ -66,9 +81,14 @@ export interface FeeTransaction {
   paid: number;
   balance: number;
   date: string;
-  mode: 'Cash' | 'Bank' | 'Online' | 'MFS (bKash/Nagad)';
-  status: 'Paid' | 'Partial' | 'Pending';
+  mode: FeePaymentMode;
+  status: 'Paid' | 'Partial' | 'Pending' | 'Reversed';
   remarks?: string;
+  discount?: number;
+  lateFine?: number;
+  referenceNo?: string;
+  items?: FeeLineItem[];
+  collectedBy?: string;
 }
 
 export interface StudentFeeSummary {
