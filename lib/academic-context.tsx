@@ -132,7 +132,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
   const [notices, setNotices] = useState<NoticeItem[]>(sampleNotices);
   const [students, setStudents] = useState<Student[]>(sampleStudentsList);
   const [selectedStudent, setSelectedStudent] = useState<Student>(initialStudentRajKumar);
-  const [activeView, setActiveView] = useState<string>('student-profile'); // Default to Student Profile matching screenshots
+  const [activeView, setActiveView] = useState<string>('dashboard'); // Open Dashboard by default on PC, laptop & mobile
   const [language, setLanguage] = useState<'en' | 'bn'>('en');
   const [globalSearch, setGlobalSearch] = useState<string>('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);

@@ -6,7 +6,6 @@ import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { AuroraBackground } from '@/components/layout/AuroraBackground';
-import { StudentProfileView } from '@/components/students/StudentProfileView';
 import { AdministrativeDashboard } from '@/components/dashboard/AdministrativeDashboard';
 import { AllStudentsView } from '@/components/students/AllStudentsView';
 import { FeeManagementView } from '@/components/fees/FeeManagementView';
@@ -85,8 +84,8 @@ export default function Home() {
         };
       default:
         return {
-          title: 'Student Profile',
-          subtitle: 'Student records & credentials',
+          title: 'Dashboard',
+          subtitle: 'Real-time overview of operations',
         };
     }
   };
@@ -136,7 +135,7 @@ export default function Home() {
       case 'password-change':
         return <SchoolSettingsView />;
       default:
-        return <StudentProfileView />;
+        return <AdministrativeDashboard />;
     }
   };
 

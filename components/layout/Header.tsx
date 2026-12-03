@@ -133,7 +133,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => setActiveView('dashboard')}
-            className="flex lg:hidden w-8 h-8 rounded-full overflow-hidden ring-1 ring-cyan-400/45 bg-[#000317] p-0.5 items-center justify-center shadow-md active:scale-95 transition-all flex-shrink-0"
+            className="flex lg:hidden w-8 h-8 rounded-full overflow-hidden ring-1 ring-cyan-400/50 bg-[#000317] items-center justify-center shadow-md active:scale-95 transition-all flex-shrink-0"
             title="Aurora Pathshala — Go to Dashboard"
             aria-label="Aurora Pathshala Home"
           >
@@ -141,7 +141,7 @@ export const Header: React.FC<HeaderProps> = ({
             <img
               src="/icon.png"
               alt="Aurora Pathshala"
-              className="w-full h-full object-contain filter drop-shadow-[0_2px_8px_rgba(15,150,156,0.55)]"
+              className="w-full h-full rounded-full object-cover scale-110"
             />
           </button>
 
