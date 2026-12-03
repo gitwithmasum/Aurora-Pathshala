@@ -115,11 +115,11 @@ body {
 
 .glass-panel {
   background: var(--bg-card);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--card-shadow);
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 
 .glass-panel:hover {
@@ -128,34 +128,44 @@ body {
 }
 
 .glass-floating {
-  background: var(--bg-card);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  background: var(--bg-card-solid);
+  background: color-mix(in srgb, var(--bg-card-solid) 88%, transparent);
+  backdrop-filter: blur(16px) saturate(155%);
+  -webkit-backdrop-filter: blur(16px) saturate(155%);
   border: 1px solid var(--border-glass);
-  box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .glass-island-header {
   background: var(--header-bg);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(16px) saturate(155%);
+  -webkit-backdrop-filter: blur(16px) saturate(155%);
   border: 1px solid var(--border-subtle);
-  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  box-shadow: 0 10px 26px -6px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .glass-pill {
   background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border-subtle);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 
 .glass-pill:hover {
   background: rgba(255, 255, 255, 0.15);
   border-color: var(--primary);
   transform: translateY(-1px);
+}
+
+/* Lighter blur on mobile GPUs for silky 60fps scrolling & crisp sharp text */
+@media (max-width: 1023px) {
+  .glass-panel {
+    backdrop-filter: blur(6px) saturate(130%);
+    -webkit-backdrop-filter: blur(6px) saturate(130%);
+  }
+  .glass-panel:hover {
+    box-shadow: var(--card-shadow);
+  }
 }
 
 /* Glowing Neon Elements */
@@ -243,28 +253,42 @@ body {
   display: none;
 }
 
-/* Floating iOS Mobile Bottom Glass Dock */
+/* Floating iOS Mobile Bottom Glass Dock (Crisp, Fast, 60fps GPU-composited) */
 .mobile-glass-dock {
-  background: var(--header-bg);
-  backdrop-filter: blur(30px) saturate(200%);
-  -webkit-backdrop-filter: blur(30px) saturate(200%);
+  background: color-mix(in srgb, var(--bg-card-solid) 92%, transparent);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
   border: 1px solid var(--border-glass);
-  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  box-shadow: 0 16px 38px -8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+@keyframes fadeInCrisp {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fade-in {
+  animation: fadeInCrisp 0.16s ease-out both;
 }
 
 @keyframes slideUpSheet {
   from {
     opacity: 0;
-    transform: translateY(28px) scale(0.98);
+    transform: translate3d(0, 20px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .animate-sheet-up {
-  animation: slideUpSheet 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: slideUpSheet 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
 }
 
 /* Print styles for Report Cards, ID Cards and Receipts */

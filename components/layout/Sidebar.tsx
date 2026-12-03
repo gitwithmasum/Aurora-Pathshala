@@ -338,18 +338,18 @@ export const Sidebar: React.FC = () => {
       )}
 
       <aside
-        className={`fixed top-3 left-3 bottom-3 z-40 transition-all duration-300 flex flex-col justify-between select-none rounded-[32px] overflow-hidden ${
+        className={`fixed top-3 left-3 bottom-3 z-40 transition-[transform,width] duration-200 ease-out flex flex-col justify-between select-none rounded-[32px] overflow-hidden will-change-transform ${
           sidebarCollapsed
             ? '-translate-x-[120%] lg:translate-x-0 lg:w-20'
             : 'translate-x-0 w-[calc(100vw-24px)] max-w-[280px] sm:w-[268px]'
         }`}
         style={{
           backgroundColor: 'var(--bg-sidebar)',
-          backdropFilter: 'blur(32px) saturate(190%)',
-          WebkitBackdropFilter: 'blur(32px) saturate(190%)',
+          backdropFilter: 'blur(14px) saturate(150%)',
+          WebkitBackdropFilter: 'blur(14px) saturate(150%)',
           border: '1px solid var(--sidebar-border)',
           boxShadow:
-            '0 20px 50px -10px rgba(0, 0, 0, 0.45), 0 0 25px -5px rgba(15, 150, 156, 0.2), inset 0 1px 1px 0 rgba(255, 255, 255, 0.25)',
+            '0 18px 42px -10px rgba(0, 0, 0, 0.45), inset 0 1px 1px 0 rgba(255, 255, 255, 0.22)',
         }}
       >
         {/* Top Branding & Mode Toggle Segment */}

@@ -72,6 +72,50 @@ function daysUntilDate(isoDate: string): number | null {
   return Math.round((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 }
 
+/**
+ * Isolated 1-second live clock component so ticking NEVER re-renders
+ * the parent Dashboard or Recharts AreaChart.
+ */
+const LiveCampusClock: React.FC = React.memo(() => {
+  const [clockText, setClockText] = useState<{ time: string; date: string } | null>(null);
+
+  useEffect(() => {
+    const updateClock = () => {
+      const now = new Date();
+      setClockText({
+        time: now.toLocaleTimeString('en-US', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: true,
+        }),
+        date: now.toLocaleDateString('en-GB', {
+          weekday: 'short',
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        }),
+      });
+    };
+    updateClock();
+    const timer = setInterval(updateClock, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  if (!clockText) return null;
+
+  return (
+    <div className="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-950/60 border border-cyan-400/25 text-white shadow-lg">
+      <Clock className="w-3.5 h-3.5 text-cyan-300" />
+      <span className="font-mono font-black text-xs text-cyan-200">{clockText.time}</span>
+      <span className="text-[10px] text-slate-300 border-l border-white/20 pl-2">
+        {clockText.date}
+      </span>
+    </div>
+  );
+});
+LiveCampusClock.displayName = 'LiveCampusClock';
+
 export const AdministrativeDashboard: React.FC = () => {
   const {
     setActiveView,
@@ -91,9 +135,6 @@ export const AdministrativeDashboard: React.FC = () => {
   const [academics, setAcademics] = useState<AcademicsBundle>(getDefaultAcademicsBundle);
   const [studentsMeta, setStudentsMeta] = useState<StudentsMetaBundle>(getDefaultStudentsMeta);
 
-  // Live Clock (client-only for zero hydration mismatch)
-  const [clockText, setClockText] = useState<{ time: string; date: string } | null>(null);
-
   useEffect(() => {
     setAdminConfig(loadAdminConfig());
     setFinanceTxs(loadFinanceTransactions());
@@ -101,28 +142,6 @@ export const AdministrativeDashboard: React.FC = () => {
     setPayrollLedger(loadPayrollLedger());
     setAcademics(loadAcademicsBundle());
     setStudentsMeta(loadStudentsMeta());
-
-    const updateClock = () => {
-      const now = new Date();
-      setClockText({
-        time: now.toLocaleTimeString('en-US', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: true,
-        }),
-        date: now.toLocaleDateString('en-GB', {
-          weekday: 'short',
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-        }),
-      });
-    };
-
-    updateClock();
-    const timer = setInterval(updateClock, 1000);
-    return () => clearInterval(timer);
   }, []);
 
   // 1. Live Core Telemetry Metrics
@@ -369,11 +388,13 @@ export const AdministrativeDashboard: React.FC = () => {
               <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/65 to-slate-950/40 backdrop-blur-[1px]" />
             </>
           ) : (
-            <div className="absolute inset-0 bg-gradient-to-br from-[#041320] via-[#083847] to-[#04101c]">
-              <div className="absolute -top-20 -right-12 w-80 h-80 rounded-full bg-cyan-400/20 blur-3xl pointer-events-none" />
-              <div className="absolute -bottom-24 left-1/3 w-72 h-72 rounded-full bg-emerald-400/18 blur-3xl pointer-events-none" />
-              <div className="absolute top-1/2 left-10 w-44 h-44 rounded-full bg-violet-500/15 blur-3xl pointer-events-none" />
-            </div>
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'radial-gradient(circle 280px at 88% 12%, rgba(34,211,238,0.28), transparent 70%), radial-gradient(circle 260px at 34% 98%, rgba(16,185,129,0.24), transparent 70%), radial-gradient(circle 220px at 8% 52%, rgba(139,92,246,0.20), transparent 70%), linear-gradient(135deg, #041320 0%, #083847 52%, #04101c 100%)',
+              }}
+            />
           )}
 
           {/* Subtle Cyber Micro-Grid Overlay */}
@@ -389,15 +410,7 @@ export const AdministrativeDashboard: React.FC = () => {
 
           {/* Top-Right Telemetry Clock + Customize Pill */}
           <div className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 flex items-center gap-2">
-            {clockText && (
-              <div className="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-950/55 backdrop-blur-xl border border-cyan-400/25 text-white shadow-lg">
-                <Clock className="w-3.5 h-3.5 text-cyan-300" />
-                <span className="font-mono font-black text-xs text-cyan-200">{clockText.time}</span>
-                <span className="text-[10px] text-slate-300 border-l border-white/20 pl-2">
-                  {clockText.date}
-                </span>
-              </div>
-            )}
+            <LiveCampusClock />
 
             <button
               type="button"

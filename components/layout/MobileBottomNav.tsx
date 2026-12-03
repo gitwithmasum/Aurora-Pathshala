@@ -24,6 +24,7 @@ import {
   ShieldCheck,
   LayoutGrid,
   X,
+  Sparkles,
 } from 'lucide-react';
 import { useAcademic } from '@/lib/academic-context';
 
@@ -74,11 +75,15 @@ function getActivePrimaryTab(activeView: string): PrimaryTab {
 
 interface ModuleGroup {
   title: string;
-  accent: string;
+  accentText: string;
+  dotColor: string;
+  cardIdle: string;
+  cardActive: string;
+  iconGrad: string;
   items: { id: string; label: string; icon: React.ElementType; badge?: number }[];
 }
 
-export const MobileBottomNav: React.FC = () => {
+export const MobileBottomNav: React.FC = React.memo(() => {
   const { activeView, setActiveView, unreadNoticeCount, schoolSettings, currentSession } =
     useAcademic();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -86,10 +91,10 @@ export const MobileBottomNav: React.FC = () => {
   const activePrimary = getActivePrimaryTab(activeView);
 
   const navigate = (viewId: string) => {
-    setActiveView(viewId);
     setSheetOpen(false);
+    setActiveView(viewId);
     if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0 });
     }
   };
 
@@ -98,33 +103,43 @@ export const MobileBottomNav: React.FC = () => {
       id: 'expenses',
       label: 'Finance',
       icon: DollarSign,
-      color: 'from-rose-500/25 to-orange-500/20 border-rose-400/35 text-rose-400',
+      cardClass: 'bg-gradient-to-br from-rose-500/20 via-orange-500/15 to-rose-500/5 border-rose-400/40',
+      iconBg: 'bg-gradient-to-tr from-rose-500 to-orange-400 text-white shadow-md shadow-rose-500/30',
     },
     {
       id: 'staff-management',
       label: 'Staff',
       icon: Briefcase,
-      color: 'from-amber-500/25 to-yellow-500/20 border-amber-400/35 text-amber-400',
+      cardClass: 'bg-gradient-to-br from-amber-500/20 via-yellow-500/15 to-amber-500/5 border-amber-400/40',
+      iconBg: 'bg-gradient-to-tr from-amber-500 to-yellow-400 text-slate-950 shadow-md shadow-amber-500/30',
     },
     {
       id: 'notices',
       label: 'Notices',
       icon: Bell,
-      color: 'from-sky-500/25 to-indigo-500/20 border-sky-400/35 text-sky-400',
+      cardClass: 'bg-gradient-to-br from-sky-500/20 via-indigo-500/15 to-sky-500/5 border-sky-400/40',
+      iconBg: 'bg-gradient-to-tr from-sky-500 to-indigo-400 text-white shadow-md shadow-sky-500/30',
       badge: unreadNoticeCount,
     },
     {
       id: 'admin-settings',
       label: 'Settings',
       icon: ShieldCheck,
-      color: 'from-teal-500/25 to-emerald-500/20 border-teal-400/35 text-teal-400',
+      cardClass: 'bg-gradient-to-br from-emerald-500/20 via-teal-500/15 to-cyan-500/5 border-emerald-400/40',
+      iconBg: 'bg-gradient-to-tr from-emerald-500 to-cyan-400 text-white shadow-md shadow-emerald-500/30',
     },
   ];
 
   const allModuleGroups: ModuleGroup[] = [
     {
-      title: 'Students',
-      accent: 'text-sky-400',
+      title: 'Students & Admissions',
+      accentText: 'text-sky-400',
+      dotColor: 'bg-sky-400',
+      cardIdle:
+        'bg-gradient-to-r from-sky-500/[0.11] via-cyan-500/[0.06] to-transparent border-sky-400/25 hover:border-sky-400/55',
+      cardActive:
+        'bg-gradient-to-r from-sky-500/30 via-cyan-500/20 to-sky-500/10 border-sky-300/75 shadow-[0_0_16px_rgba(56,189,248,0.28)]',
+      iconGrad: 'bg-gradient-to-tr from-sky-500 to-cyan-400 text-white shadow-sm shadow-sky-500/30',
       items: [
         { id: 'all-students', label: 'All Students', icon: Users },
         { id: 'student-profile', label: 'Student 360°', icon: UserCheck },
@@ -135,7 +150,13 @@ export const MobileBottomNav: React.FC = () => {
     },
     {
       title: 'Fee Management',
-      accent: 'text-emerald-400',
+      accentText: 'text-emerald-400',
+      dotColor: 'bg-emerald-400',
+      cardIdle:
+        'bg-gradient-to-r from-emerald-500/[0.11] via-teal-500/[0.06] to-transparent border-emerald-400/25 hover:border-emerald-400/55',
+      cardActive:
+        'bg-gradient-to-r from-emerald-500/30 via-teal-500/20 to-emerald-500/10 border-emerald-300/75 shadow-[0_0_16px_rgba(16,185,129,0.28)]',
+      iconGrad: 'bg-gradient-to-tr from-emerald-500 to-teal-400 text-white shadow-sm shadow-emerald-500/30',
       items: [
         { id: 'fee-collection', label: 'Fee Collection', icon: CreditCard },
         { id: 'whatsapp-reminder', label: 'Defaulters', icon: MessageSquare },
@@ -145,7 +166,13 @@ export const MobileBottomNav: React.FC = () => {
     },
     {
       title: 'Academics & Exams',
-      accent: 'text-violet-400',
+      accentText: 'text-violet-400',
+      dotColor: 'bg-violet-400',
+      cardIdle:
+        'bg-gradient-to-r from-violet-500/[0.12] via-fuchsia-500/[0.06] to-transparent border-violet-400/25 hover:border-violet-400/55',
+      cardActive:
+        'bg-gradient-to-r from-violet-500/30 via-fuchsia-500/20 to-violet-500/10 border-violet-300/75 shadow-[0_0_16px_rgba(167,139,250,0.3)]',
+      iconGrad: 'bg-gradient-to-tr from-violet-500 to-fuchsia-400 text-white shadow-sm shadow-violet-500/30',
       items: [
         { id: 'attendance', label: 'Daily Attendance', icon: CalendarCheck },
         { id: 'attendance-report', label: 'Attendance Report', icon: ClipboardList },
@@ -157,7 +184,13 @@ export const MobileBottomNav: React.FC = () => {
     },
     {
       title: 'Finance & Payroll',
-      accent: 'text-amber-400',
+      accentText: 'text-amber-400',
+      dotColor: 'bg-amber-400',
+      cardIdle:
+        'bg-gradient-to-r from-amber-500/[0.11] via-orange-500/[0.06] to-transparent border-amber-400/25 hover:border-amber-400/55',
+      cardActive:
+        'bg-gradient-to-r from-amber-500/30 via-orange-500/20 to-amber-500/10 border-amber-300/75 shadow-[0_0_16px_rgba(251,191,36,0.28)]',
+      iconGrad: 'bg-gradient-to-tr from-amber-500 to-orange-400 text-white shadow-sm shadow-amber-500/30',
       items: [
         { id: 'expenses', label: 'Expenses', icon: DollarSign },
         { id: 'financial-reports', label: 'Finance Reports', icon: FileSpreadsheet },
@@ -169,7 +202,13 @@ export const MobileBottomNav: React.FC = () => {
     },
     {
       title: 'Communication & Admin',
-      accent: 'text-cyan-400',
+      accentText: 'text-rose-400',
+      dotColor: 'bg-rose-400',
+      cardIdle:
+        'bg-gradient-to-r from-rose-500/[0.11] via-pink-500/[0.06] to-transparent border-rose-400/25 hover:border-rose-400/55',
+      cardActive:
+        'bg-gradient-to-r from-rose-500/30 via-pink-500/20 to-rose-500/10 border-rose-300/75 shadow-[0_0_16px_rgba(244,63,94,0.28)]',
+      iconGrad: 'bg-gradient-to-tr from-rose-500 to-pink-400 text-white shadow-sm shadow-rose-500/30',
       items: [
         { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { id: 'notices', label: 'Notice Board', icon: Bell, badge: unreadNoticeCount },
@@ -184,6 +223,7 @@ export const MobileBottomNav: React.FC = () => {
     icon: React.ElementType;
     onClick: () => void;
     activeGlow: string;
+    idleIcon: string;
     badge?: number;
   }[] = [
     {
@@ -191,64 +231,81 @@ export const MobileBottomNav: React.FC = () => {
       label: 'Home',
       icon: LayoutDashboard,
       onClick: () => navigate('dashboard'),
-      activeGlow: 'bg-emerald-500/20 text-emerald-400 border-emerald-400/40',
+      activeGlow:
+        'bg-gradient-to-tr from-emerald-500/30 to-teal-400/20 text-emerald-300 border-emerald-400/55 shadow-[0_0_14px_rgba(16,185,129,0.3)]',
+      idleIcon: 'text-emerald-400/75',
     },
     {
       key: 'students',
       label: 'Students',
       icon: Users,
       onClick: () => navigate('all-students'),
-      activeGlow: 'bg-sky-500/20 text-sky-400 border-sky-400/40',
+      activeGlow:
+        'bg-gradient-to-tr from-sky-500/30 to-cyan-400/20 text-sky-300 border-sky-400/55 shadow-[0_0_14px_rgba(56,189,248,0.3)]',
+      idleIcon: 'text-sky-400/75',
     },
     {
       key: 'fees',
       label: 'Fees',
       icon: CreditCard,
       onClick: () => navigate('fee-collection'),
-      activeGlow: 'bg-cyan-500/20 text-cyan-400 border-cyan-400/40',
+      activeGlow:
+        'bg-gradient-to-tr from-cyan-500/30 to-teal-400/20 text-cyan-300 border-cyan-400/55 shadow-[0_0_14px_rgba(34,211,238,0.3)]',
+      idleIcon: 'text-cyan-400/75',
     },
     {
       key: 'academics',
       label: 'Academics',
       icon: BookOpen,
       onClick: () => navigate('attendance'),
-      activeGlow: 'bg-violet-500/20 text-violet-400 border-violet-400/40',
+      activeGlow:
+        'bg-gradient-to-tr from-violet-500/30 to-fuchsia-400/20 text-violet-300 border-violet-400/55 shadow-[0_0_14px_rgba(167,139,250,0.3)]',
+      idleIcon: 'text-violet-400/75',
     },
     {
       key: 'more',
       label: 'Modules',
       icon: LayoutGrid,
       onClick: () => setSheetOpen((prev) => !prev),
-      activeGlow: 'bg-amber-500/20 text-amber-400 border-amber-400/40',
+      activeGlow:
+        'bg-gradient-to-tr from-amber-500/30 to-orange-400/20 text-amber-300 border-amber-400/55 shadow-[0_0_14px_rgba(251,191,36,0.3)]',
+      idleIcon: 'text-amber-400/75',
       badge: unreadNoticeCount,
     },
   ];
 
   return (
     <>
-      {/* iOS GLASSMORPHIC ALL-MODULES BOTTOM SHEET (MOBILE ONLY) */}
+      {/* VIBRANT COLORFUL FUTURISTIC ALL-MODULES SHEET (60fps, ZERO FULLSCREEN BLUR LAG) */}
       {sheetOpen && (
         <div
-          className="fixed inset-0 z-40 lg:hidden flex flex-col justify-end bg-black/60 backdrop-blur-md animate-fade-in"
+          className="fixed inset-0 z-40 lg:hidden flex flex-col justify-end bg-black/65 animate-fade-in"
           onClick={() => setSheetOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="mobile-glass-dock mx-2.5 mb-24 max-h-[76vh] rounded-[32px] overflow-hidden flex flex-col animate-sheet-up relative"
+            className="mobile-glass-dock mx-2.5 mb-[88px] max-h-[76vh] rounded-[30px] overflow-hidden flex flex-col animate-sheet-up relative"
           >
-            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-300/50 to-transparent pointer-events-none" />
+            {/* Colorful Aurora Top Hairline */}
+            <div className="h-[2px] w-full bg-gradient-to-r from-sky-400 via-emerald-400 via-violet-400 to-amber-400 flex-shrink-0" />
 
             {/* iOS Drag Handle + Sheet Header */}
-            <div className="pt-2.5 pb-3 px-5 border-b border-[var(--border-subtle)] flex-shrink-0">
-              <div className="w-10 h-1 rounded-full bg-white/25 mx-auto mb-2.5" />
+            <div className="pt-2.5 pb-3 px-4 border-b border-[var(--border-subtle)] flex-shrink-0">
+              <div className="w-10 h-1 rounded-full bg-white/30 mx-auto mb-2.5" />
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[var(--primary)] to-cyan-400 text-white font-black text-xs flex items-center justify-center flex-shrink-0 shadow-md">
-                    {schoolSettings.schoolName.charAt(0)}
+                  <div className="w-9 h-9 rounded-full overflow-hidden ring-1 ring-cyan-400/50 bg-[#000317] flex-shrink-0 shadow-md">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/icon.png"
+                      alt="Aurora Pathshala"
+                      className="w-full h-full rounded-full object-cover scale-110"
+                    />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-sm font-black text-[var(--text-main)] truncate">
-                      All Campus Modules
+                    <h3 className="text-sm font-black text-[var(--text-main)] flex items-center gap-1.5">
+                      <span>Campus Command Apps</span>
+                      <Sparkles className="w-3.5 h-3.5 text-cyan-400 flex-shrink-0" />
                     </h3>
                     <p className="text-[10.5px] text-[var(--text-muted)] truncate">
                       {schoolSettings.schoolName} • Session {currentSession}
@@ -258,7 +315,7 @@ export const MobileBottomNav: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSheetOpen(false)}
-                  className="w-8 h-8 rounded-full glass-pill flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                  className="w-8 h-8 rounded-full bg-white/10 border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-main)] active:scale-90 transition-transform"
                   aria-label="Close modules drawer"
                 >
                   <X className="w-4 h-4" />
@@ -266,9 +323,9 @@ export const MobileBottomNav: React.FC = () => {
               </div>
             </div>
 
-            {/* Scrollable All-Modules Content */}
+            {/* Scrollable Colorful Modules Content */}
             <div className="p-4 overflow-y-auto ios-scroll space-y-5">
-              {/* Top 4 Quick Secondary Module Pods */}
+              {/* Top 4 Vibrant Quick App Pods */}
               <div className="grid grid-cols-4 gap-2.5">
                 {quickSecondaryApps.map((app) => {
                   const Icon = app.icon;
@@ -277,10 +334,12 @@ export const MobileBottomNav: React.FC = () => {
                       key={app.id}
                       type="button"
                       onClick={() => navigate(app.id)}
-                      className={`relative p-3 rounded-2xl bg-gradient-to-br border flex flex-col items-center justify-center gap-1.5 active:scale-95 transition-all ${app.color}`}
+                      className={`relative p-2.5 rounded-2xl border flex flex-col items-center justify-center gap-1.5 active:scale-95 transition-transform ${app.cardClass}`}
                     >
-                      <Icon className="w-5 h-5" />
-                      <span className="text-[10px] font-extrabold text-[var(--text-main)]">
+                      <div className={`w-9 h-9 rounded-full flex items-center justify-center ${app.iconBg}`}>
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <span className="text-[10px] font-black text-[var(--text-main)] tracking-tight">
                         {app.label}
                       </span>
                       {app.badge && app.badge > 0 ? (
@@ -293,13 +352,14 @@ export const MobileBottomNav: React.FC = () => {
                 })}
               </div>
 
-              {/* Every Sidebar Module Grouped Cleanly */}
+              {/* Every Sidebar Module with Vibrant Neon Group Colors */}
               {allModuleGroups.map((group) => (
                 <div key={group.title} className="space-y-2">
                   <p
-                    className={`text-[10px] font-black uppercase tracking-widest px-1 ${group.accent}`}
+                    className={`text-[10px] font-black uppercase tracking-widest px-1 flex items-center gap-1.5 ${group.accentText}`}
                   >
-                    {group.title}
+                    <span className={`w-1.5 h-1.5 rounded-full ${group.dotColor}`} />
+                    <span>{group.title}</span>
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     {group.items.map((item) => {
@@ -310,28 +370,24 @@ export const MobileBottomNav: React.FC = () => {
                           key={item.id}
                           type="button"
                           onClick={() => navigate(item.id)}
-                          className={`px-3 py-2.5 rounded-2xl border text-left flex items-center gap-2.5 active:scale-[0.98] transition-all ${
-                            isCurrent
-                              ? 'bg-[var(--primary)]/20 border-[var(--primary)]/50 text-[var(--text-main)] shadow-sm'
-                              : 'bg-black/5 dark:bg-white/[0.04] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                          className={`px-3 py-2.5 rounded-2xl border text-left flex items-center gap-2.5 active:scale-[0.97] transition-transform ${
+                            isCurrent ? group.cardActive : group.cardIdle
                           }`}
                         >
                           <div
-                            className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${
-                              isCurrent
-                                ? 'bg-[var(--primary)] text-white'
-                                : 'bg-black/10 dark:bg-white/10 text-[var(--text-main)]'
-                            }`}
+                            className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${group.iconGrad}`}
                           >
                             <Icon className="w-3.5 h-3.5" />
                           </div>
-                          <span className="text-[11px] font-bold truncate flex-1">
+                          <span className="text-[11px] font-bold text-[var(--text-main)] truncate flex-1">
                             {item.label}
                           </span>
                           {item.badge && item.badge > 0 ? (
                             <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-black">
                               {item.badge}
                             </span>
+                          ) : isCurrent ? (
+                            <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${group.dotColor}`} />
                           ) : null}
                         </button>
                       );
@@ -344,15 +400,15 @@ export const MobileBottomNav: React.FC = () => {
         </div>
       )}
 
-      {/* FLOATING iOS LIQUID GLASS BOTTOM NAVBAR (MOBILE ONLY — lg:hidden) */}
+      {/* FLOATING COLORFUL iOS GLASSMORPHIC BOTTOM DOCK (MOBILE ONLY — lg:hidden) */}
       <nav
         aria-label="Mobile navigation"
         className="fixed bottom-3 left-3 right-3 z-50 lg:hidden no-print"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         <div className="mobile-glass-dock rounded-[28px] px-2 py-1.5 flex items-center justify-between gap-1 relative overflow-hidden">
-          {/* Specular Top Glass Hairline */}
-          <div className="absolute top-0 left-6 right-6 h-[1px] bg-gradient-to-r from-transparent via-white/35 to-transparent pointer-events-none" />
+          {/* Colorful Aurora Specular Top Edge */}
+          <div className="absolute top-0 left-5 right-5 h-[1.5px] bg-gradient-to-r from-emerald-400/55 via-cyan-400/65 via-violet-400/65 to-amber-400/55 pointer-events-none" />
 
           {dockItems.map((item) => {
             const Icon = item.icon;
@@ -366,14 +422,16 @@ export const MobileBottomNav: React.FC = () => {
                 key={item.key}
                 type="button"
                 onClick={item.onClick}
-                className={`relative flex-1 py-1.5 px-1 rounded-[22px] flex flex-col items-center justify-center gap-0.5 border transition-all duration-200 active:scale-95 ${
+                className={`relative flex-1 py-1.5 px-1 rounded-[22px] flex flex-col items-center justify-center gap-0.5 border transition-[background-color,border-color,color,transform] duration-150 active:scale-95 ${
                   isActive
-                    ? `${item.activeGlow} shadow-sm`
-                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                    ? item.activeGlow
+                    : 'border-transparent text-[var(--text-muted)]'
                 }`}
               >
                 <div className="relative">
-                  <Icon className={`w-[18px] h-[18px] transition-transform ${isActive ? 'scale-110' : ''}`} />
+                  <Icon
+                    className={`w-[18px] h-[18px] ${isActive ? 'text-current' : item.idleIcon}`}
+                  />
                   {item.badge && item.badge > 0 ? (
                     <span className="absolute -top-1 -right-2 min-w-[14px] h-3.5 px-1 rounded-full bg-rose-500 text-white text-[8px] font-black flex items-center justify-center shadow">
                       {item.badge}
@@ -390,4 +448,6 @@ export const MobileBottomNav: React.FC = () => {
       </nav>
     </>
   );
-};
+});
+
+MobileBottomNav.displayName = 'MobileBottomNav';

@@ -1,19 +1,55 @@
 'use client';
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import { useAcademic } from '@/lib/academic-context';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { AuroraBackground } from '@/components/layout/AuroraBackground';
 import { AdministrativeDashboard } from '@/components/dashboard/AdministrativeDashboard';
-import { AllStudentsView } from '@/components/students/AllStudentsView';
-import { FeeManagementView } from '@/components/fees/FeeManagementView';
-import { AcademicsView } from '@/components/academics/AcademicsView';
-import { StaffManagementView } from '@/components/staff/StaffManagementView';
-import { FinanceView } from '@/components/finance/FinanceView';
-import { SchoolSettingsView } from '@/components/settings/SchoolSettingsView';
-import { NoticeBoardView } from '@/components/notices/NoticeBoardView';
+
+const ModuleSkeleton = () => (
+  <div className="w-full space-y-5 animate-fade-in">
+    <div className="glass-panel rounded-3xl p-6 h-28" />
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="glass-panel rounded-3xl h-28" />
+      <div className="glass-panel rounded-3xl h-28" />
+      <div className="glass-panel rounded-3xl h-28" />
+      <div className="glass-panel rounded-3xl h-28" />
+    </div>
+    <div className="glass-panel rounded-3xl h-64" />
+  </div>
+);
+
+const AllStudentsView = dynamic(
+  () => import('@/components/students/AllStudentsView').then((m) => m.AllStudentsView),
+  { loading: () => <ModuleSkeleton /> }
+);
+const FeeManagementView = dynamic(
+  () => import('@/components/fees/FeeManagementView').then((m) => m.FeeManagementView),
+  { loading: () => <ModuleSkeleton /> }
+);
+const AcademicsView = dynamic(
+  () => import('@/components/academics/AcademicsView').then((m) => m.AcademicsView),
+  { loading: () => <ModuleSkeleton /> }
+);
+const StaffManagementView = dynamic(
+  () => import('@/components/staff/StaffManagementView').then((m) => m.StaffManagementView),
+  { loading: () => <ModuleSkeleton /> }
+);
+const FinanceView = dynamic(
+  () => import('@/components/finance/FinanceView').then((m) => m.FinanceView),
+  { loading: () => <ModuleSkeleton /> }
+);
+const SchoolSettingsView = dynamic(
+  () => import('@/components/settings/SchoolSettingsView').then((m) => m.SchoolSettingsView),
+  { loading: () => <ModuleSkeleton /> }
+);
+const NoticeBoardView = dynamic(
+  () => import('@/components/notices/NoticeBoardView').then((m) => m.NoticeBoardView),
+  { loading: () => <ModuleSkeleton /> }
+);
 
 export default function Home() {
   const { activeView, sidebarCollapsed, selectedStudent } = useAcademic();
@@ -149,7 +185,7 @@ export default function Home() {
 
       {/* Main Content Area */}
       <div
-        className={`flex-1 flex flex-col min-h-screen transition-all duration-300 relative z-10 w-full min-w-0 max-w-full ${
+        className={`flex-1 flex flex-col min-h-screen transition-[margin] duration-200 ease-out relative z-10 w-full min-w-0 max-w-full ${
           sidebarCollapsed ? 'ml-0 lg:ml-24' : 'ml-0 lg:ml-72 sm:lg:ml-[284px]'
         }`}
       >
