@@ -1,471 +1,1194 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   IdCard,
   GraduationCap,
   Receipt,
   Award,
-  Edit,
+  Edit3,
   Archive,
+  RotateCcw,
   BookOpen,
-  ArrowRight,
   Zap,
-  Calendar,
   Phone,
-  Mail,
+  MessageSquare,
   MapPin,
-  CalendarDays,
-  UserCheck,
-  ChevronDown,
+  HeartPulse,
+  Bus,
+  Trophy,
+  FileCheck2,
+  ShieldCheck,
+  ChevronLeft,
+  ChevronRight,
+  ArrowLeft,
+  Camera,
+  Plus,
+  Trash2,
+  CheckCircle2,
+  Upload,
+  Printer,
   Sparkles,
+  User,
+  FolderCheck,
 } from 'lucide-react';
+import { FeeTransaction, Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
-import { StatCards } from '@/components/dashboard/StatCards';
+import { GlassSelect } from '@/components/ui/GlassSelect';
 import { StudentIdCardModal } from './StudentIdCardModal';
 import { ReportCardModal } from './ReportCardModal';
 import { FeeSlipModal } from './FeeSlipModal';
 import { CharacterCertificateModal } from './CharacterCertificateModal';
 import { QuickFeeCollectModal } from '@/components/fees/QuickFeeCollectModal';
+import { ReceiptPrintModal } from '@/components/fees/ReceiptPrintModal';
 import { StudentAdmissionModal } from './StudentAdmissionModal';
+import {
+  formatBDPhoneForWhatsApp,
+  getPaymentModeBadgeStyle,
+} from '@/components/fees/fees-store';
+import {
+  ConductType,
+  StudentConductNote,
+  StudentDocumentRecord,
+  StudentsMetaBundle,
+  calculateAgeFromDob,
+  compressImageFileToDataUrl,
+  computeStudentAcademicStats,
+  createDefaultDocumentsForStudent,
+  getDefaultStudentsMeta,
+  getStatusPillStyle,
+  loadStudentsMeta,
+  saveStudentsMeta,
+} from './students-store';
 
-export const StudentProfileView: React.FC = () => {
-  const { selectedStudent, updateStudent } = useAcademic();
+interface StudentProfileViewProps {
+  embedded?: boolean;
+  onBackToDirectory?: () => void;
+}
 
-  // Modals state
+type ProfileSubTab = 'bio' | 'campus' | 'academic' | 'fees' | 'documents';
+
+const PILL_TRIGGER_CLASS =
+  'w-full px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-semibold';
+
+export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
+  embedded = false,
+  onBackToDirectory,
+}) => {
+  const {
+    students,
+    selectedStudent,
+    setSelectedStudent,
+    updateStudent,
+    setActiveView,
+    currentUser,
+    schoolSettings,
+  } = useAcademic();
+
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const [subTab, setSubTab] = useState<ProfileSubTab>('bio');
+
+  // Persistent per-student metadata (conduct logs + document vault)
+  const [meta, setMeta] = useState<StudentsMetaBundle>(getDefaultStudentsMeta);
+  const [metaHydrated, setMetaHydrated] = useState(false);
+
+  // Modals
   const [showIdCard, setShowIdCard] = useState(false);
   const [showReportCard, setShowReportCard] = useState(false);
   const [showFeeSlip, setShowFeeSlip] = useState(false);
-  const [showCertificate, setShowCertificate] = useState(false);
+  const [certMode, setCertMode] = useState<'character' | 'tc' | null>(null);
   const [showQuickFee, setShowQuickFee] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [receiptTx, setReceiptTx] = useState<FeeTransaction | null>(null);
 
-  const handleArchive = () => {
-    if (confirm(`Are you sure you want to archive student ${selectedStudent.name}? Record will be preserved in Passed Out / Archive.`)) {
-      updateStudent({
-        ...selectedStudent,
-        status: 'Archived',
-      });
-      alert('Student record moved to archive safely.');
+  // Conduct form state
+  const [conductType, setConductType] = useState<ConductType>('Achievement');
+  const [conductTitle, setConductTitle] = useState('');
+  const [conductDetail, setConductDetail] = useState('');
+
+  // Custom document state
+  const [newDocTitle, setNewDocTitle] = useState('');
+  const [newDocCategory, setNewDocCategory] = useState<StudentDocumentRecord['category']>('Identity');
+
+  useEffect(() => {
+    setMeta(loadStudentsMeta());
+    setMetaHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!metaHydrated) return;
+    saveStudentsMeta(meta);
+  }, [meta, metaHydrated]);
+
+  const currentIndex = useMemo(
+    () => Math.max(0, students.findIndex((s) => s.id === selectedStudent.id)),
+    [students, selectedStudent.id]
+  );
+
+  const student: Student = students[currentIndex] || selectedStudent;
+  const academicStats = useMemo(() => computeStudentAcademicStats(student), [student]);
+  const ageLabel = useMemo(() => calculateAgeFromDob(student.dateOfBirth), [student.dateOfBirth]);
+
+  const studentConducts: StudentConductNote[] = meta.conductLogs[student.id] || [];
+  const studentDocs: StudentDocumentRecord[] = useMemo(
+    () => meta.documents[student.id] || createDefaultDocumentsForStudent(student.id),
+    [meta.documents, student.id]
+  );
+
+  const verifiedDocsCount = studentDocs.filter((d) => d.verified).length;
+  const feePaidPct =
+    student.fees.totalFee > 0
+      ? Math.min(100, Math.round((student.fees.paidAmount / student.fees.totalFee) * 100))
+      : 100;
+
+  const handleStepStudent = (delta: number) => {
+    if (students.length <= 1) return;
+    const nextIdx = (currentIndex + delta + students.length) % students.length;
+    setSelectedStudent(students[nextIdx]);
+  };
+
+  const handleQuickPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, 420);
+      updateStudent({ ...student, photoUrl: dataUrl });
+    } catch {
+      alert('Failed to update student photo.');
     }
   };
 
+  const handleToggleArchive = () => {
+    const nextStatus: Student['status'] = student.status === 'Active' ? 'Archived' : 'Active';
+    updateStudent({ ...student, status: nextStatus });
+  };
+
+  const handleWhatsAppGuardian = () => {
+    const phone = formatBDPhoneForWhatsApp(student.contact);
+    const text = `Assalamu Alaikum! Greetings from ${schoolSettings.schoolName} regarding ${student.name} (ID: ${student.admissionNo}, Class ${student.class}-${student.section}).`;
+    const url = phone
+      ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
+      : `https://wa.me/?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleAddConduct = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!conductTitle.trim()) return;
+    const note: StudentConductNote = {
+      id: `cnd-${Date.now()}`,
+      date: new Date().toISOString().split('T')[0],
+      type: conductType,
+      title: conductTitle.trim(),
+      detail: conductDetail.trim() || 'Recorded on student academic conduct profile.',
+      recordedBy: currentUser.name,
+    };
+    setMeta((prev) => ({
+      ...prev,
+      conductLogs: {
+        ...prev.conductLogs,
+        [student.id]: [note, ...(prev.conductLogs[student.id] || [])],
+      },
+    }));
+    setConductTitle('');
+    setConductDetail('');
+  };
+
+  const handleDeleteConduct = (noteId: string) => {
+    setMeta((prev) => ({
+      ...prev,
+      conductLogs: {
+        ...prev.conductLogs,
+        [student.id]: (prev.conductLogs[student.id] || []).filter((n) => n.id !== noteId),
+      },
+    }));
+  };
+
+  const handleToggleDocVerified = (docId: string) => {
+    const nextList = studentDocs.map((d) =>
+      d.id === docId
+        ? {
+            ...d,
+            verified: !d.verified,
+            uploadedAt: !d.verified ? d.uploadedAt || new Date().toISOString().split('T')[0] : d.uploadedAt,
+          }
+        : d
+    );
+    setMeta((prev) => ({
+      ...prev,
+      documents: { ...prev.documents, [student.id]: nextList },
+    }));
+  };
+
+  const handleAttachDocFile = (docId: string, file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const nextList = studentDocs.map((d) =>
+        d.id === docId
+          ? {
+              ...d,
+              verified: true,
+              fileName: file.name,
+              fileUrl: String(reader.result),
+              uploadedAt: new Date().toISOString().split('T')[0],
+            }
+          : d
+      );
+      setMeta((prev) => ({
+        ...prev,
+        documents: { ...prev.documents, [student.id]: nextList },
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAddCustomDoc = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDocTitle.trim()) return;
+    const item: StudentDocumentRecord = {
+      id: `${student.id}-doc-${Date.now()}`,
+      title: newDocTitle.trim(),
+      category: newDocCategory,
+      verified: false,
+    };
+    setMeta((prev) => ({
+      ...prev,
+      documents: { ...prev.documents, [student.id]: [...studentDocs, item] },
+    }));
+    setNewDocTitle('');
+  };
+
+  const conductBadge = (type: ConductType) => {
+    switch (type) {
+      case 'Achievement':
+        return 'bg-emerald-500/15 text-emerald-400 border-emerald-400/30';
+      case 'Merit':
+        return 'bg-sky-500/15 text-sky-400 border-sky-400/30';
+      case 'Advisory':
+        return 'bg-amber-500/15 text-amber-400 border-amber-400/30';
+      case 'Warning':
+        return 'bg-rose-500/15 text-rose-400 border-rose-400/30';
+    }
+  };
+
+  const subTabs: {
+    id: ProfileSubTab;
+    label: string;
+    icon: React.ElementType;
+    activeClass: string;
+  }[] = [
+    {
+      id: 'bio',
+      label: 'Bio & Family',
+      icon: User,
+      activeClass: 'bg-sky-500/15 text-sky-400 border-sky-400/40',
+    },
+    {
+      id: 'campus',
+      label: 'Medical & Campus',
+      icon: HeartPulse,
+      activeClass: 'bg-rose-500/15 text-rose-400 border-rose-400/40',
+    },
+    {
+      id: 'academic',
+      label: 'Academic & Conduct',
+      icon: BookOpen,
+      activeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-400/40',
+    },
+    {
+      id: 'fees',
+      label: 'Fee Ledger',
+      icon: Receipt,
+      activeClass: 'bg-amber-500/15 text-amber-400 border-amber-400/40',
+    },
+    {
+      id: 'documents',
+      label: `Documents & PDFs (${verifiedDocsCount}/${studentDocs.length})`,
+      icon: FolderCheck,
+      activeClass: 'bg-violet-500/15 text-violet-400 border-violet-400/40',
+    },
+  ];
+
   return (
-    <div className="space-y-6 sm:space-y-8 animate-fade-in">
-      {/* 1. TOP METRIC STATS CARDS */}
-      <StatCards />
+    <div className="w-full space-y-6 animate-fade-in">
+      {/* 1. QUICK STUDENT SWITCHER BAR */}
+      <div className="glass-panel rounded-3xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (onBackToDirectory) {
+                onBackToDirectory();
+              } else {
+                setActiveView('all-students');
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-all"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>{embedded ? 'Directory' : 'All Students'}</span>
+          </button>
 
-      {/* 2. STUDENT HERO PROFILE & FEE OVERVIEW GRID */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Student Details Card (lg:col-span-7) */}
-        <div className="lg:col-span-7 glass-panel rounded-3xl p-5 sm:p-7 relative overflow-hidden">
-          {/* Subtle top edge light reflection */}
-          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
+          <span className="text-[11px] font-mono text-[var(--text-muted)] hidden sm:inline">
+            Student {currentIndex + 1} of {students.length}
+          </span>
+        </div>
 
-          {/* Quick Action Button Bar */}
-          <div className="flex flex-wrap items-center justify-start sm:justify-end gap-2 pb-4 border-b border-[var(--border-subtle)]">
+        <div className="flex items-center gap-2 flex-1 md:max-w-md justify-end">
+          <button
+            type="button"
+            onClick={() => handleStepStudent(-1)}
+            className="w-9 h-9 rounded-full flex-shrink-0 inline-flex items-center justify-center border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-all"
+            title="Previous Student"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+
+          <div className="flex-1 min-w-[200px]">
+            <GlassSelect
+              value={student.id}
+              onChange={(id) => {
+                const found = students.find((s) => s.id === id);
+                if (found) setSelectedStudent(found);
+              }}
+              options={students.map((s) => ({
+                value: s.id,
+                label: `${s.name} (${s.admissionNo}) — Class ${s.class} (${s.section})`,
+              }))}
+              className={PILL_TRIGGER_CLASS}
+              ariaLabel="Switch active student profile"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => handleStepStudent(1)}
+            className="w-9 h-9 rounded-full flex-shrink-0 inline-flex items-center justify-center border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-all"
+            title="Next Student"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* 2. INDIVIDUAL STUDENT HERO 360° CARD */}
+      <div className="glass-panel rounded-3xl p-5 sm:p-7 relative overflow-hidden space-y-6">
+        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
+
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-6">
+          {/* Portrait + Primary Identity */}
+          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
+            <div className="relative flex-shrink-0 group">
+              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-3xl overflow-hidden ring-4 ring-emerald-500/25 shadow-xl bg-slate-800">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={student.photoUrl}
+                  alt={student.name}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleQuickPhotoChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => photoInputRef.current?.click()}
+                className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-[var(--primary)] text-white shadow-lg flex items-center justify-center hover:scale-105 transition-transform"
+                title="Change Student Photo"
+              >
+                <Camera className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 text-center sm:text-left">
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+                <h2 className="text-2xl sm:text-3xl font-black text-[var(--text-main)] tracking-tight">
+                  {student.name}
+                </h2>
+                <span
+                  className={`px-3 py-0.5 rounded-full text-[11px] font-bold border ${getStatusPillStyle(
+                    student.status
+                  )}`}
+                >
+                  ● {student.status}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-[11px] font-bold">
+                <span className="px-3 py-1 rounded-full bg-sky-500/15 text-sky-400 border border-sky-400/25 font-mono">
+                  ID: {student.admissionNo}
+                </span>
+                <span className="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-400/25">
+                  Class {student.class} ({student.section}) • Roll {student.roll}
+                </span>
+                <span className="px-3 py-1 rounded-full bg-violet-500/15 text-violet-400 border border-violet-400/25">
+                  {student.medium || 'Bangla Medium'} • {student.shift || 'Morning'}
+                </span>
+                <span className="px-3 py-1 rounded-full bg-rose-500/15 text-rose-400 border border-rose-400/25">
+                  Blood: {student.bloodGroup || 'B+'}
+                </span>
+              </div>
+
+              {/* 4 Compact Live Performance Metrics */}
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 pt-1 text-xs">
+                <span className="text-[var(--text-muted)]">
+                  GPA: <strong className="font-mono text-emerald-400">{academicStats.gpa} ({academicStats.letterGrade})</strong>
+                </span>
+                <span className="text-[var(--text-muted)]">•</span>
+                <span className="text-[var(--text-muted)]">
+                  Attendance: <strong className="font-mono text-sky-400">{academicStats.avgAttendance}%</strong>
+                </span>
+                <span className="text-[var(--text-muted)]">•</span>
+                <span className="text-[var(--text-muted)]">
+                  Due:{' '}
+                  <strong className={`font-mono ${student.fees.balance > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                    ৳{student.fees.balance.toLocaleString()}
+                  </strong>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Action Pills */}
+          <div className="flex flex-wrap items-center justify-center xl:justify-end gap-2">
+            <a
+              href={`tel:${student.contact}`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-sky-500/15 text-sky-400 border border-sky-400/35 hover:bg-sky-500 hover:text-white transition-all"
+            >
+              <Phone className="w-3.5 h-3.5" />
+              <span>Call</span>
+            </a>
             <button
+              type="button"
+              onClick={handleWhatsAppGuardian}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-400/35 hover:bg-emerald-500 hover:text-white transition-all"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>WhatsApp</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setShowIdCard(true)}
-              className="glass-pill flex items-center space-x-1.5 px-3.5 py-1.5 rounded-2xl text-xs font-bold text-blue-500 hover:text-blue-400 hover:shadow-[0_0_15px_rgba(59,130,246,0.35)]"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-violet-500/15 text-violet-400 border border-violet-400/35 hover:bg-violet-500 hover:text-white transition-all"
             >
               <IdCard className="w-3.5 h-3.5" />
               <span>ID Card</span>
             </button>
             <button
-              onClick={() => setShowReportCard(true)}
-              className="glass-pill flex items-center space-x-1.5 px-3.5 py-1.5 rounded-2xl text-xs font-bold text-emerald-500 hover:text-emerald-400 hover:shadow-[0_0_15px_rgba(16,185,129,0.35)]"
-            >
-              <GraduationCap className="w-3.5 h-3.5" />
-              <span>Report Card</span>
-            </button>
-            <button
-              onClick={() => setShowFeeSlip(true)}
-              className="glass-pill flex items-center space-x-1.5 px-3.5 py-1.5 rounded-2xl text-xs font-bold text-purple-500 hover:text-purple-400 hover:shadow-[0_0_15px_rgba(168,85,247,0.35)]"
-            >
-              <Receipt className="w-3.5 h-3.5" />
-              <span>Fee Slip</span>
-            </button>
-            <button
-              onClick={() => setShowCertificate(true)}
-              className="glass-pill flex items-center space-x-1.5 px-3.5 py-1.5 rounded-2xl text-xs font-bold text-amber-500 hover:text-amber-400 hover:shadow-[0_0_15px_rgba(245,158,11,0.35)]"
-            >
-              <Award className="w-3.5 h-3.5" />
-              <span>Character Certificate</span>
-            </button>
-            <button
-              onClick={() => setShowEditModal(true)}
-              className="glass-pill p-2 rounded-2xl text-blue-400 hover:scale-105 active:scale-95"
-              title="Edit Student Info"
-            >
-              <Edit className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={handleArchive}
-              className="glass-pill p-2 rounded-2xl text-rose-400 hover:scale-105 active:scale-95"
-              title="Archive Student"
-            >
-              <Archive className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* Student Profile Info Row */}
-          <div className="flex flex-col sm:flex-row items-start space-y-4 sm:space-y-0 sm:space-x-6 pt-5">
-            {/* Student Photo Column */}
-            <div className="flex flex-col items-center flex-shrink-0 mx-auto sm:mx-0">
-              <div className="w-28 h-32 sm:w-32 sm:h-36 rounded-3xl overflow-hidden ring-4 ring-emerald-500/30 shadow-2xl relative bg-slate-800 group">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={selectedStudent.photoUrl}
-                  alt={selectedStudent.name}
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                />
-              </div>
-              <span className="mt-2.5 inline-flex items-center px-3 py-1 rounded-full text-[11px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shadow-sm">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 mr-1.5 animate-pulse" />
-                {selectedStudent.status}
-              </span>
-            </div>
-
-            {/* Student Details Fields */}
-            <div className="flex-1 space-y-3 w-full">
-              <div>
-                <h2 className="text-2xl sm:text-3xl font-black text-[var(--text-main)] tracking-tight">
-                  {selectedStudent.name}
-                </h2>
-                {/* Identification Tags */}
-                <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px] font-bold">
-                  <span className="px-3 py-1 rounded-xl bg-blue-500/15 text-blue-400 border border-blue-500/25 shadow-sm">
-                    ID: {selectedStudent.admissionNo}
-                  </span>
-                  <span className="px-3 py-1 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 shadow-sm">
-                    Class: {selectedStudent.class}
-                  </span>
-                  <span className="px-3 py-1 rounded-xl bg-teal-500/15 text-teal-400 border border-teal-500/25 shadow-sm">
-                    Section: {selectedStudent.section}
-                  </span>
-                  <span className="px-3 py-1 rounded-xl bg-purple-500/15 text-purple-400 border border-purple-500/25 shadow-sm">
-                    Roll: {selectedStudent.roll}
-                  </span>
-                </div>
-              </div>
-
-              {/* Key Details List */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2.5 text-xs pt-3 border-t border-[var(--border-subtle)]">
-                <div className="flex items-center space-x-2">
-                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0 font-medium">Father's Name</span>
-                  <span className="text-[var(--text-main)] font-bold">: {selectedStudent.fatherName}</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0 font-medium">Mother's Name</span>
-                  <span className="text-[var(--text-main)] font-bold">: {selectedStudent.motherName}</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0 font-medium">Guardian</span>
-                  <span className="text-[var(--text-main)] font-bold">: {selectedStudent.guardianName}</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0 font-medium">Contact</span>
-                  <span className="text-[var(--text-main)] font-mono font-bold">: {selectedStudent.contact}</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0 font-medium">Date of Birth</span>
-                  <span className="text-[var(--text-main)] font-mono">: {selectedStudent.dateOfBirth}</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0 font-medium">Gender</span>
-                  <span className="text-[var(--text-main)] font-bold">: {selectedStudent.gender}</span>
-                </div>
-                <div className="sm:col-span-2 flex items-start space-x-2 pt-1">
-                  <span className="text-[var(--text-muted)] w-24 flex-shrink-0 font-medium">Address</span>
-                  <span className="text-[var(--text-main)] font-medium">: {selectedStudent.address}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Column: Fee Overview Banner (lg:col-span-5) */}
-        <div className="lg:col-span-5 glass-panel rounded-3xl p-5 sm:p-7 relative overflow-hidden flex flex-col justify-between">
-          {/* Subtle School Campus Background Image */}
-          <div
-            className="absolute inset-0 bg-cover bg-center opacity-15 pointer-events-none mix-blend-overlay"
-            style={{
-              backgroundImage:
-                "url('https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=800&q=80')",
-            }}
-          />
-
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30">
-                  <Receipt className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-[var(--text-main)]">Fee Overview</h3>
-                  <p className="text-[11px] text-[var(--text-muted)] font-medium">Session: {selectedStudent.academicSession}</p>
-                </div>
-              </div>
-              <span className="px-3 py-1 rounded-full text-[10px] font-black bg-amber-500/15 text-amber-400 border border-amber-500/30 shadow-sm">
-                Active Cycle
-              </span>
-            </div>
-
-            {/* 3 Fee Figures in BDT (৳) */}
-            <div className="grid grid-cols-3 gap-3 my-5 text-center">
-              <div className="p-3.5 rounded-2xl bg-black/10 dark:bg-white/5 border border-[var(--border-subtle)] shadow-inner">
-                <span className="text-[10px] font-bold text-[var(--text-muted)] block uppercase tracking-wider">Total Fee</span>
-                <span className="text-lg sm:text-xl font-black text-[var(--text-main)]">
-                  ৳{selectedStudent.fees.totalFee.toLocaleString()}
-                </span>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 shadow-inner">
-                <span className="text-[10px] font-bold text-emerald-400 block uppercase tracking-wider">Paid Amount</span>
-                <span className="text-lg sm:text-xl font-black text-emerald-400">
-                  ৳{selectedStudent.fees.paidAmount.toLocaleString()}
-                </span>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/30 shadow-inner">
-                <span className="text-[10px] font-bold text-rose-400 block uppercase tracking-wider">Balance</span>
-                <span className="text-lg sm:text-xl font-black text-rose-400">
-                  ৳{selectedStudent.fees.balance.toLocaleString()}
-                </span>
-              </div>
-            </div>
-
-            {/* Fee Breakdown Pills */}
-            <div className="text-xs space-y-2">
-              <span className="text-[10px] font-black text-[var(--text-muted)] uppercase tracking-wider">Fee Breakdown:</span>
-              <div className="flex flex-wrap gap-2 text-[11px]">
-                <span className="px-3 py-1 rounded-xl bg-black/10 dark:bg-white/5 border border-[var(--border-subtle)] font-medium text-[var(--text-main)] shadow-sm">
-                  Admission Fee: <strong className="text-[var(--primary)] font-bold">৳{selectedStudent.fees.admissionFee}</strong>
-                </span>
-                <span className="px-3 py-1 rounded-xl bg-black/10 dark:bg-white/5 border border-[var(--border-subtle)] font-medium text-[var(--text-main)] shadow-sm">
-                  Tuition Fee: <strong className="text-[var(--primary)] font-bold">৳{selectedStudent.fees.tuitionFee}</strong>
-                </span>
-                <span className="px-3 py-1 rounded-xl bg-black/10 dark:bg-white/5 border border-[var(--border-subtle)] font-medium text-[var(--text-main)] shadow-sm">
-                  Others: <strong className="text-[var(--primary)] font-bold">৳{selectedStudent.fees.others}</strong>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Fee Collect Button */}
-          <div className="mt-6 pt-4 border-t border-[var(--border-subtle)]">
-            <button
+              type="button"
               onClick={() => setShowQuickFee(true)}
-              className="w-full py-3 px-5 rounded-2xl font-black text-xs sm:text-sm bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-xl shadow-emerald-600/35 transition-all duration-300 flex items-center justify-center space-x-2 group hover:scale-[1.02] active:scale-95"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-md transition-all"
             >
-              <Zap className="w-4 h-4 fill-white" />
-              <span>Quick Fee Collect</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />
+              <Zap className="w-3.5 h-3.5 fill-white" />
+              <span>Collect Fee</span>
             </button>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. ASSIGNED SUBJECTS (6) TABLE */}
-      <div className="glass-panel rounded-3xl p-5 sm:p-7">
-        <div className="flex items-center justify-between pb-4 mb-4 border-b border-[var(--border-subtle)]">
-          <div className="flex items-center space-x-2.5">
-            <BookOpen className="w-5 h-5 text-[var(--primary)]" />
-            <h3 className="font-black text-base sm:text-lg text-[var(--text-main)]">
-              Assigned Subjects ({selectedStudent.assignedSubjects.length})
-            </h3>
-          </div>
-          <button
-            onClick={() => alert('Viewing all institutional syllabus & curriculum')}
-            className="text-xs font-bold text-[var(--primary)] hover:underline flex items-center space-x-1"
-          >
-            <span>View All Subjects</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-black uppercase text-[10px] tracking-wider">
-                <th className="py-3 px-3">#</th>
-                <th className="py-3 px-3">Subject</th>
-                <th className="py-3 px-3">Teacher</th>
-                <th className="py-3 px-3 text-center">Max Marks</th>
-                <th className="py-3 px-3 text-center">Obtained Marks</th>
-                <th className="py-3 px-3 text-center">Percentage</th>
-                <th className="py-3 px-3 text-right">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
-              {selectedStudent.assignedSubjects.map((sub, idx) => (
-                <tr key={sub.id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
-                  <td className="py-3 px-3 font-mono text-[var(--text-muted)]">{idx + 1}</td>
-                  <td className="py-3 px-3 font-bold text-[var(--text-main)]">{sub.name}</td>
-                  <td className="py-3 px-3 text-[var(--text-muted)]">{sub.teacher}</td>
-                  <td className="py-3 px-3 text-center text-[var(--text-muted)]">{sub.maxMarks}</td>
-                  <td className="py-3 px-3 text-center font-black text-[var(--primary)]">{sub.obtainedMarks}</td>
-                  <td className="py-3 px-3 text-center font-bold text-[var(--text-main)]">{sub.percentage}%</td>
-                  <td className="py-3 px-3 text-right">
-                    <span
-                      className={`inline-block px-3 py-0.5 rounded-full text-[10px] font-black ${
-                        sub.status === 'Excellent'
-                          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                          : 'bg-teal-500/20 text-teal-400 border border-teal-500/30'
-                      }`}
-                    >
-                      {sub.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* 4. FEE TRANSACTIONS & ATTENDANCE SUMMARY ROW */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Fee Transactions Table (lg:col-span-8) */}
-        <div className="lg:col-span-8 glass-panel rounded-3xl p-5 sm:p-7">
-          <div className="flex items-center justify-between pb-4 mb-4 border-b border-[var(--border-subtle)]">
-            <div className="flex items-center space-x-2.5">
-              <Receipt className="w-5 h-5 text-[var(--primary)]" />
-              <h3 className="font-black text-base sm:text-lg text-[var(--text-main)]">
-                Fee Transactions
-              </h3>
-            </div>
             <button
-              onClick={() => alert('Full transaction history opened')}
-              className="text-xs font-bold text-[var(--primary)] hover:underline flex items-center space-x-1"
+              type="button"
+              onClick={() => setShowEditModal(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] hover:border-[var(--primary)] transition-all"
             >
-              <span>View All Transactions</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <Edit3 className="w-3.5 h-3.5 text-[var(--primary)]" />
+              <span>Edit Profile</span>
             </button>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-black uppercase text-[10px] tracking-wider">
-                  <th className="py-3 px-2.5">#</th>
-                  <th className="py-3 px-2.5">Receipt No</th>
-                  <th className="py-3 px-2.5">Fee Type</th>
-                  <th className="py-3 px-2.5">Month</th>
-                  <th className="py-3 px-2.5 text-right">Amount</th>
-                  <th className="py-3 px-2.5 text-right">Paid</th>
-                  <th className="py-3 px-2.5 text-right">Balance</th>
-                  <th className="py-3 px-2.5 text-center">Date</th>
-                  <th className="py-3 px-2.5 text-right">Mode</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {selectedStudent.feeTransactions.map((tx, idx) => (
-                  <tr key={tx.id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
-                    <td className="py-3 px-2.5 font-mono text-[var(--text-muted)]">{idx + 1}</td>
-                    <td className="py-3 px-2.5 font-bold font-mono text-[var(--text-main)]">{tx.receiptNo}</td>
-                    <td className="py-3 px-2.5 text-[var(--text-main)] font-semibold">{tx.feeType}</td>
-                    <td className="py-3 px-2.5 text-[var(--text-muted)]">{tx.month}</td>
-                    <td className="py-3 px-2.5 text-right text-[var(--text-main)] font-bold">৳{tx.amount.toLocaleString()}</td>
-                    <td className="py-3 px-2.5 text-right text-emerald-400 font-black">৳{tx.paid.toLocaleString()}</td>
-                    <td className="py-3 px-2.5 text-right text-rose-400 font-black">৳{tx.balance.toLocaleString()}</td>
-                    <td className="py-3 px-2.5 text-center text-[var(--text-muted)] font-mono">{tx.date}</td>
-                    <td className="py-3 px-2.5 text-right">
-                      <span
-                        className={`inline-block px-2.5 py-0.5 rounded-lg text-[10px] font-black ${
-                          tx.mode === 'Cash'
-                            ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
-                            : tx.mode === 'Bank'
-                            ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                            : 'bg-purple-500/20 text-purple-400 border border-purple-500/30'
-                        }`}
-                      >
-                        {tx.mode}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <button
+              type="button"
+              onClick={handleToggleArchive}
+              className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-rose-500/10 border border-rose-400/30 text-rose-400 hover:bg-rose-500 hover:text-white transition-all"
+              title={student.status === 'Active' ? 'Move to Archive' : 'Restore to Active'}
+            >
+              {student.status === 'Active' ? (
+                <Archive className="w-3.5 h-3.5" />
+              ) : (
+                <RotateCcw className="w-3.5 h-3.5" />
+              )}
+            </button>
           </div>
         </div>
 
-        {/* Right: Attendance Summary Bar Chart (lg:col-span-4) */}
-        <div className="lg:col-span-4 glass-panel rounded-3xl p-5 sm:p-7 flex flex-col justify-between">
-          <div className="flex items-center justify-between pb-4 border-b border-[var(--border-subtle)]">
-            <div className="flex items-center space-x-2.5">
-              <Calendar className="w-5 h-5 text-[var(--primary)]" />
-              <h3 className="font-black text-base sm:text-lg text-[var(--text-main)]">
-                Attendance Summary
-              </h3>
+        {/* 5 iOS Segmented Profile Sub-Tabs */}
+        <div className="flex items-center gap-1.5 p-1.5 rounded-full bg-black/10 dark:bg-white/[0.04] border border-[var(--border-subtle)] overflow-x-auto ios-scroll">
+          {subTabs.map((t) => {
+            const Icon = t.icon;
+            const active = subTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setSubTab(t.id)}
+                className={`flex-1 min-w-max px-4 py-2 rounded-full text-xs font-bold flex items-center justify-center gap-2 border transition-all ${
+                  active
+                    ? `${t.activeClass} shadow-sm`
+                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-black/5 dark:hover:bg-white/5'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* SUB-TAB 1: BIO & FAMILY */}
+      {subTab === 'bio' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-fade-in">
+          {/* Personal & Identity */}
+          <div className="lg:col-span-6 glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-[var(--border-subtle)]">
+              <div className="w-9 h-9 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-400 flex items-center justify-center">
+                <User className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="font-black text-sm text-[var(--text-main)]">Personal &amp; Academic Identity</h3>
+                <p className="text-[11px] text-[var(--text-muted)]">Official admission register details</p>
+              </div>
             </div>
-            <div className="text-[10px] font-bold px-3 py-1.5 rounded-2xl glass-pill text-[var(--text-muted)] flex items-center gap-1.5">
-              <span>Last 6 Months</span>
-              <ChevronDown className="w-3 h-3" />
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              {[
+                { label: 'Date of Birth', value: `${student.dateOfBirth} (${ageLabel})` },
+                { label: 'Gender', value: student.gender },
+                { label: 'Blood Group', value: student.bloodGroup || 'B+' },
+                { label: 'Religion', value: student.religion || 'Islam' },
+                { label: 'Nationality', value: student.nationality || 'Bangladeshi' },
+                { label: 'Birth Reg / NID', value: student.birthCertificateNo || 'Verified on file' },
+                { label: 'Admission Date', value: student.admissionDate },
+                { label: 'Form / Reg No', value: student.formNo || `AF-${student.admissionNo}` },
+                { label: 'Academic Session', value: student.academicSession },
+                { label: 'Previous School', value: student.previousSchool || 'Direct Intake' },
+              ].map((row) => (
+                <div
+                  key={row.label}
+                  className="p-3 rounded-2xl bg-[var(--bg-card)]/60 border border-[var(--border-subtle)]/70"
+                >
+                  <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
+                    {row.label}
+                  </span>
+                  <span className="font-bold text-[var(--text-main)] mt-0.5 block truncate">
+                    {row.value}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
 
-          {/* Bar Chart Container */}
-          <div className="my-6">
-            <div className="h-48 flex items-end justify-between gap-2.5 pt-6">
-              {selectedStudent.attendanceMonthly.map((m) => {
-                const heightPercent = m.percentage;
-                return (
-                  <div key={m.month} className="flex-1 flex flex-col items-center group cursor-pointer">
-                    <span className="text-[10px] font-black text-emerald-400 mb-1 opacity-90 group-hover:scale-125 transition-transform">
-                      {m.percentage}%
-                    </span>
-                    <div className="w-full bg-black/10 dark:bg-white/5 rounded-2xl h-36 flex items-end overflow-hidden p-1 shadow-inner">
+          {/* Parents, Guardian & Address */}
+          <div className="lg:col-span-6 glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-[var(--border-subtle)]">
+              <div className="w-9 h-9 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center">
+                <MapPin className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="font-black text-sm text-[var(--text-main)]">Parents, Guardian &amp; Residence</h3>
+                <p className="text-[11px] text-[var(--text-muted)]">Verified family contacts &amp; addresses</p>
+              </div>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-2xl bg-sky-500/[0.04] border border-sky-500/20 space-y-1">
+                  <span className="text-[10px] font-bold uppercase text-sky-400">Father</span>
+                  <p className="font-black text-[var(--text-main)]">{student.fatherName}</p>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    {student.fatherOccupation || 'Guardian'} •{' '}
+                    <span className="font-mono">{student.fatherPhone || student.contact}</span>
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-violet-500/[0.04] border border-violet-500/20 space-y-1">
+                  <span className="text-[10px] font-bold uppercase text-violet-400">Mother</span>
+                  <p className="font-black text-[var(--text-main)]">{student.motherName}</p>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    {student.motherOccupation || 'Homemaker'} •{' '}
+                    <span className="font-mono">{student.motherPhone || student.altContact || 'On file'}</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-emerald-500/[0.04] border border-emerald-500/20 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-emerald-400">
+                    Primary Guardian ({student.guardianRelation || 'Father'})
+                  </span>
+                  <p className="font-black text-[var(--text-main)]">{student.guardianName}</p>
+                  <p className="text-[11px] font-mono text-[var(--text-muted)]">
+                    Primary: {student.contact} • Emergency: {student.emergencyContact || student.contact}
+                  </p>
+                </div>
+                {student.email && (
+                  <span className="px-3 py-1 rounded-full bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
+                    {student.email}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-2xl bg-[var(--bg-card)]/60 border border-[var(--border-subtle)]">
+                  <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
+                    Present Address
+                  </span>
+                  <p className="font-semibold text-[var(--text-main)] mt-0.5">{student.address}</p>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-[var(--bg-card)]/60 border border-[var(--border-subtle)]">
+                  <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
+                    Permanent Address
+                  </span>
+                  <p className="font-semibold text-[var(--text-main)] mt-0.5">
+                    {student.permanentAddress || student.address}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 2: MEDICAL & CAMPUS */}
+      {subTab === 'campus' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 animate-fade-in">
+          <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-rose-500/25 bg-rose-500/[0.04] space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-rose-400">Medical &amp; Allergy Alert</span>
+              <div className="w-9 h-9 rounded-full bg-rose-500/15 text-rose-400 flex items-center justify-center">
+                <HeartPulse className="w-4 h-4" />
+              </div>
+            </div>
+            <p className="text-sm font-black text-[var(--text-main)]">
+              Blood Group: <span className="text-rose-400">{student.bloodGroup || 'B+'}</span>
+            </p>
+            <p className="text-xs text-[var(--text-muted)]">
+              {student.medicalNotes || 'No known medical allergies or chronic conditions recorded.'}
+            </p>
+            <p className="text-xs font-mono font-bold text-[var(--text-main)] pt-1">
+              SOS Emergency Contact: {student.emergencyContact || student.contact}
+            </p>
+          </div>
+
+          <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-sky-500/25 bg-sky-500/[0.04] space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-sky-400">Campus Transport &amp; Commute</span>
+              <div className="w-9 h-9 rounded-full bg-sky-500/15 text-sky-400 flex items-center justify-center">
+                <Bus className="w-4 h-4" />
+              </div>
+            </div>
+            <p className="text-sm font-black text-[var(--text-main)]">
+              {student.transportRoute || 'Self / Guardian Drop'}
+            </p>
+            <p className="text-xs text-[var(--text-muted)]">
+              Shift: {student.shift || 'Morning'} • Medium: {student.medium || 'Bangla Medium'}
+            </p>
+          </div>
+
+          <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-emerald-500/25 bg-emerald-500/[0.04] space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-emerald-400">House, Clubs &amp; Co-Curricular</span>
+              <div className="w-9 h-9 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+                <Trophy className="w-4 h-4" />
+              </div>
+            </div>
+            <p className="text-sm font-black text-[var(--text-main)]">
+              {student.houseOrClub || 'Science Club • Padma House'}
+            </p>
+            <p className="text-xs text-[var(--text-muted)]">
+              {student.remarks || 'Active participant in campus extracurricular activities.'}
+            </p>
+          </div>
+
+          <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-amber-500/25 bg-amber-500/[0.04] space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-amber-400">Scholarship &amp; Tuition Tier</span>
+              <div className="w-9 h-9 rounded-full bg-amber-500/15 text-amber-400 flex items-center justify-center">
+                <Sparkles className="w-4 h-4" />
+              </div>
+            </div>
+            <p className="text-sm font-black text-[var(--text-main)]">
+              {student.scholarshipTag || 'Standard Tuition'}
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowEditModal(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-400/35 hover:bg-amber-500 hover:text-white transition-all"
+            >
+              <Edit3 className="w-3 h-3" />
+              <span>Update Campus Info</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 3: ACADEMIC & CONDUCT */}
+      {subTab === 'academic' && (
+        <div className="space-y-6 animate-fade-in">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Subject Marks Breakdown */}
+            <div className="lg:col-span-7 glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-black text-sm sm:text-base text-[var(--text-main)]">
+                    Subject Performance &amp; NCTB Grades
+                  </h3>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Avg Marks: {academicStats.avgMarks}% • Computed GPA: {academicStats.gpa} ({academicStats.letterGrade})
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowReportCard(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-400/35 hover:bg-emerald-500 hover:text-white transition-all"
+                >
+                  <GraduationCap className="w-3.5 h-3.5" />
+                  <span>Report Card</span>
+                </button>
+              </div>
+
+              <div className="overflow-x-auto ios-scroll">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-bold uppercase text-[10px]">
+                      <th className="py-2.5 px-2">Subject</th>
+                      <th className="py-2.5 px-2">Teacher</th>
+                      <th className="py-2.5 px-2 text-right">Marks</th>
+                      <th className="py-2.5 px-2 text-right">Grade</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-subtle)]/70">
+                    {student.assignedSubjects.map((sub) => (
+                      <tr key={sub.id} className="hover:bg-black/[0.03] dark:hover:bg-white/[0.03]">
+                        <td className="py-2.5 px-2">
+                          <span className="font-bold text-[var(--text-main)]">{sub.name}</span>
+                          <span className="block text-[10px] font-mono text-[var(--text-muted)]">{sub.code}</span>
+                        </td>
+                        <td className="py-2.5 px-2 text-[var(--text-muted)]">{sub.teacher}</td>
+                        <td className="py-2.5 px-2 text-right font-mono font-bold text-[var(--text-main)]">
+                          {sub.obtainedMarks ?? '—'} / {sub.maxMarks}
+                        </td>
+                        <td className="py-2.5 px-2 text-right">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-400/30">
+                            {sub.grade || 'A'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Monthly Attendance Visual Bars */}
+            <div className="lg:col-span-5 glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+              <div>
+                <h3 className="font-black text-sm sm:text-base text-[var(--text-main)]">
+                  Monthly Attendance Trend
+                </h3>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Overall session average:{' '}
+                  <strong className="text-sky-400 font-mono">{academicStats.avgAttendance}%</strong>
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                {student.attendanceMonthly.map((m) => (
+                  <div key={m.month} className="space-y-1 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[var(--text-main)]">{m.month}</span>
+                      <span className="font-mono font-bold text-sky-400">{m.percentage}%</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
                       <div
-                        className="w-full rounded-xl bg-gradient-to-t from-teal-500 via-emerald-400 to-cyan-300 transition-all duration-700 group-hover:brightness-125 group-hover:shadow-[0_0_15px_rgba(16,185,129,0.5)]"
-                        style={{ height: `${heightPercent}%` }}
+                        className="h-full rounded-full bg-gradient-to-r from-sky-400 to-emerald-400"
+                        style={{ width: `${Math.min(100, m.percentage)}%` }}
                       />
                     </div>
-                    <span className="text-[10px] font-bold text-[var(--text-muted)] mt-2 group-hover:text-[var(--text-main)] transition-colors">
-                      {m.month}
-                    </span>
                   </div>
-                );
-              })}
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Bottom Average Callout */}
-          <div className="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-between text-xs shadow-inner">
-            <span className="font-semibold text-emerald-400">Average Attendance Rate:</span>
-            <span className="font-black text-emerald-400">95.0% (Exemplary)</span>
+          {/* Teacher Conduct & Achievement Log */}
+          <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-5">
+            <div>
+              <h3 className="font-black text-sm sm:text-base text-[var(--text-main)]">
+                Teacher Conduct, Merit &amp; Achievement Log
+              </h3>
+              <p className="text-xs text-[var(--text-muted)]">
+                Record individual awards, leadership merits, or behavioral advisories for {student.name}
+              </p>
+            </div>
+
+            <form onSubmit={handleAddConduct} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+              <div className="md:col-span-3">
+                <GlassSelect
+                  value={conductType}
+                  onChange={(v) => setConductType(v as ConductType)}
+                  options={['Achievement', 'Merit', 'Advisory', 'Warning']}
+                  className={PILL_TRIGGER_CLASS}
+                  ariaLabel="Conduct note type"
+                />
+              </div>
+              <input
+                type="text"
+                value={conductTitle}
+                onChange={(e) => setConductTitle(e.target.value)}
+                placeholder="Note title (e.g. Math Olympiad Winner)"
+                className="md:col-span-3 px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+              />
+              <input
+                type="text"
+                value={conductDetail}
+                onChange={(e) => setConductDetail(e.target.value)}
+                placeholder="Short teacher observation..."
+                className="md:col-span-4 px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+              />
+              <button
+                type="submit"
+                className="md:col-span-2 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-md transition-all"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Note</span>
+              </button>
+            </form>
+
+            {studentConducts.length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)] py-4 text-center">
+                No conduct notes logged yet for {student.name}.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {studentConducts.map((note) => (
+                  <div
+                    key={note.id}
+                    className="p-4 rounded-2xl bg-[var(--bg-card)]/60 border border-[var(--border-subtle)] flex items-start justify-between gap-3"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${conductBadge(
+                            note.type
+                          )}`}
+                        >
+                          {note.type}
+                        </span>
+                        <span className="font-bold text-xs text-[var(--text-main)]">{note.title}</span>
+                        <span className="text-[10.5px] font-mono text-[var(--text-muted)]">• {note.date}</span>
+                      </div>
+                      <p className="text-xs text-[var(--text-muted)]">{note.detail}</p>
+                      <p className="text-[10px] text-[var(--text-muted)]">Recorded by {note.recordedBy}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteConduct(note.id)}
+                      className="w-7 h-7 rounded-full inline-flex items-center justify-center text-rose-400 hover:bg-rose-500/15 flex-shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
-      </div>
+      )}
 
-      {/* MODAL DIALOGS */}
-      <StudentIdCardModal
-        student={selectedStudent}
-        isOpen={showIdCard}
-        onClose={() => setShowIdCard(false)}
-      />
-      <ReportCardModal
-        student={selectedStudent}
-        isOpen={showReportCard}
-        onClose={() => setShowReportCard(false)}
-      />
-      <FeeSlipModal
-        student={selectedStudent}
-        isOpen={showFeeSlip}
-        onClose={() => setShowFeeSlip(false)}
-      />
-      <CharacterCertificateModal
-        student={selectedStudent}
-        isOpen={showCertificate}
-        onClose={() => setShowCertificate(false)}
-      />
+      {/* SUB-TAB 4: INDIVIDUAL FEE LEDGER */}
+      {subTab === 'fees' && (
+        <div className="space-y-6 animate-fade-in">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="glass-panel rounded-3xl p-5 border border-sky-500/25 bg-sky-500/[0.04]">
+              <span className="text-xs font-bold text-sky-400">Total Session Fee</span>
+              <p className="text-2xl font-black font-mono text-sky-400 mt-1">
+                ৳{student.fees.totalFee.toLocaleString()}
+              </p>
+            </div>
+            <div className="glass-panel rounded-3xl p-5 border border-emerald-500/25 bg-emerald-500/[0.04]">
+              <span className="text-xs font-bold text-emerald-400">Paid So Far ({feePaidPct}%)</span>
+              <p className="text-2xl font-black font-mono text-emerald-400 mt-1">
+                ৳{student.fees.paidAmount.toLocaleString()}
+              </p>
+            </div>
+            <div className="glass-panel rounded-3xl p-5 border border-rose-500/25 bg-rose-500/[0.04]">
+              <span className="text-xs font-bold text-rose-400">Remaining Balance Due</span>
+              <p className="text-2xl font-black font-mono text-rose-400 mt-1">
+                ৳{student.fees.balance.toLocaleString()}
+              </p>
+            </div>
+          </div>
+
+          <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-black text-sm sm:text-base text-[var(--text-main)]">
+                  Payment History — {student.name}
+                </h3>
+                <p className="text-xs text-[var(--text-muted)]">
+                  {student.feeTransactions.length} verified transactions • Print dual-copy money receipts anytime
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowFeeSlip(true)}
+                  className="px-3.5 py-2 rounded-full text-xs font-bold bg-sky-500/15 text-sky-400 border border-sky-400/35 hover:bg-sky-500 hover:text-white transition-all"
+                >
+                  Fee Statement
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowQuickFee(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-md"
+                >
+                  <Zap className="w-3.5 h-3.5 fill-white" />
+                  <span>Collect Payment</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto ios-scroll">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-bold uppercase text-[10px]">
+                    <th className="py-2.5 px-3">Receipt No</th>
+                    <th className="py-2.5 px-3">Fee Head &amp; Month</th>
+                    <th className="py-2.5 px-3">Mode</th>
+                    <th className="py-2.5 px-3">Date</th>
+                    <th className="py-2.5 px-3 text-right">Paid</th>
+                    <th className="py-2.5 px-3 text-right">Receipt</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]/70">
+                  {student.feeTransactions.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-[var(--text-muted)]">
+                        No payments recorded for this student yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    student.feeTransactions.map((tx) => (
+                      <tr key={tx.id} className="hover:bg-black/[0.03] dark:hover:bg-white/[0.03]">
+                        <td className="py-3 px-3 font-mono font-bold text-[var(--primary)]">{tx.receiptNo}</td>
+                        <td className="py-3 px-3 text-[var(--text-main)] font-semibold">
+                          {tx.feeType} <span className="text-[var(--text-muted)] font-normal">({tx.month})</span>
+                        </td>
+                        <td className="py-3 px-3">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${getPaymentModeBadgeStyle(
+                              tx.mode
+                            )}`}
+                          >
+                            {tx.mode}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 font-mono text-[var(--text-muted)]">{tx.date}</td>
+                        <td className="py-3 px-3 text-right font-mono font-black text-emerald-400">
+                          ৳{tx.paid.toLocaleString()}
+                        </td>
+                        <td className="py-3 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setReceiptTx(tx)}
+                            className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-400 border border-sky-400/35 hover:bg-sky-500 hover:text-white transition-all"
+                          >
+                            <Printer className="w-3 h-3" />
+                            <span>Receipt PDF</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 5: DOCUMENTS VAULT & OFFICIAL PDFs */}
+      {subTab === 'documents' && (
+        <div className="space-y-6 animate-fade-in">
+          {/* Official Printable Certificates & Documents Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              {
+                title: 'Smart Student ID Card',
+                desc: 'Front + Back A4 PDF with QR & Blood Group',
+                icon: IdCard,
+                color: 'text-sky-400 border-sky-400/30 bg-sky-500/[0.05]',
+                onClick: () => setShowIdCard(true),
+              },
+              {
+                title: 'Character Certificate',
+                desc: 'Official testimonial with Principal Signature',
+                icon: Award,
+                color: 'text-amber-400 border-amber-400/30 bg-amber-500/[0.05]',
+                onClick: () => setCertMode('character'),
+              },
+              {
+                title: 'Transfer Certificate (TC)',
+                desc: 'Formal TC with leaving date & fee clearance',
+                icon: FileCheck2,
+                color: 'text-violet-400 border-violet-400/30 bg-violet-500/[0.05]',
+                onClick: () => setCertMode('tc'),
+              },
+              {
+                title: 'Academic Report Card',
+                desc: 'Subject grades, GPA & attendance statement',
+                icon: GraduationCap,
+                color: 'text-emerald-400 border-emerald-400/30 bg-emerald-500/[0.05]',
+                onClick: () => setShowReportCard(true),
+              },
+            ].map((card) => {
+              const Icon = card.icon;
+              return (
+                <button
+                  key={card.title}
+                  type="button"
+                  onClick={card.onClick}
+                  className={`glass-panel rounded-3xl p-5 border text-left hover:scale-[1.01] transition-all space-y-2.5 ${card.color}`}
+                >
+                  <div className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center">
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="font-black text-sm text-[var(--text-main)]">{card.title}</h4>
+                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{card.desc}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Student Document Checklist Vault */}
+          <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-black text-sm sm:text-base text-[var(--text-main)] flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  <span>Student Document Verification Vault</span>
+                </h3>
+                <p className="text-xs text-[var(--text-muted)]">
+                  {verifiedDocsCount} of {studentDocs.length} required admission documents verified for {student.name}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              {studentDocs.map((doc) => (
+                <div
+                  key={doc.id}
+                  className="p-3.5 rounded-2xl bg-[var(--bg-card)]/60 border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 text-xs"
+                >
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleDocVerified(doc.id)}
+                      className={`w-6 h-6 rounded-full flex items-center justify-center border transition-all ${
+                        doc.verified
+                          ? 'bg-emerald-500 border-emerald-500 text-white'
+                          : 'border-[var(--border-subtle)] bg-black/5 dark:bg-white/5 text-transparent'
+                      }`}
+                      title="Toggle Verified Status"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    </button>
+                    <div>
+                      <p className="font-bold text-[var(--text-main)]">{doc.title}</p>
+                      <p className="text-[10.5px] text-[var(--text-muted)]">
+                        {doc.category}
+                        {doc.fileName ? ` • ${doc.fileName}` : ''}
+                        {doc.uploadedAt ? ` • Verified ${doc.uploadedAt}` : ''}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                        doc.verified
+                          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-400/30'
+                          : 'bg-amber-500/15 text-amber-400 border-amber-400/30'
+                      }`}
+                    >
+                      {doc.verified ? 'Verified' : 'Pending'}
+                    </span>
+                    <label className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-400 border border-sky-400/35 hover:bg-sky-500 hover:text-white cursor-pointer transition-all">
+                      <Upload className="w-3 h-3" />
+                      <span>Attach</span>
+                      <input
+                        type="file"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleAttachDocFile(doc.id, f);
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Add Custom Document Requirement */}
+            <form onSubmit={handleAddCustomDoc} className="flex flex-wrap items-center gap-2.5 pt-2">
+              <input
+                type="text"
+                value={newDocTitle}
+                onChange={(e) => setNewDocTitle(e.target.value)}
+                placeholder="Add custom document (e.g. Scholarship Approval Letter)..."
+                className="flex-1 min-w-[200px] px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+              />
+              <div className="min-w-[130px]">
+                <GlassSelect
+                  value={newDocCategory}
+                  onChange={(v) => setNewDocCategory(v as StudentDocumentRecord['category'])}
+                  options={['Identity', 'Academic', 'Guardian', 'Medical']}
+                  className={PILL_TRIGGER_CLASS}
+                  ariaLabel="Document category"
+                />
+              </div>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 px-4 py-2 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-md"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Item</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODALS */}
+      <StudentIdCardModal student={student} isOpen={showIdCard} onClose={() => setShowIdCard(false)} />
+      <ReportCardModal student={student} isOpen={showReportCard} onClose={() => setShowReportCard(false)} />
+      <FeeSlipModal student={student} isOpen={showFeeSlip} onClose={() => setShowFeeSlip(false)} />
+      {certMode && (
+        <CharacterCertificateModal
+          student={student}
+          defaultMode={certMode}
+          isOpen={true}
+          onClose={() => setCertMode(null)}
+        />
+      )}
       <QuickFeeCollectModal
-        student={selectedStudent}
+        student={student}
         isOpen={showQuickFee}
         onClose={() => setShowQuickFee(false)}
+        onReceiptReady={(_, tx) => setReceiptTx(tx)}
+      />
+      <ReceiptPrintModal
+        isOpen={Boolean(receiptTx)}
+        student={student}
+        transaction={receiptTx}
+        onClose={() => setReceiptTx(null)}
       />
       <StudentAdmissionModal
+        studentToEdit={student}
         isOpen={showEditModal}
         onClose={() => setShowEditModal(false)}
-        studentToEdit={selectedStudent}
       />
     </div>
   );

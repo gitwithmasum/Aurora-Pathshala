@@ -108,25 +108,41 @@ export interface Student {
   name: string;
   photoUrl: string;
   fatherName: string;
+  fatherOccupation?: string;
+  fatherPhone?: string;
   motherName: string;
+  motherOccupation?: string;
+  motherPhone?: string;
   guardianName: string;
+  guardianRelation?: string;
   contact: string;
   altContact?: string;
+  emergencyContact?: string;
   email?: string;
   dateOfBirth: string;
   gender: 'Male' | 'Female' | 'Other';
   bloodGroup?: string;
+  religion?: string;
+  nationality?: string;
+  birthCertificateNo?: string;
   address: string;
+  permanentAddress?: string;
   district?: string;
   division?: string;
   postalCode?: string;
   status: 'Active' | 'Archived' | 'Passed Out' | 'Suspended';
   academicSession: string; // "2027-28"
+  medium?: string; // "Bangla Medium" | "English Version" | "English Medium"
+  shift?: 'Morning' | 'Day';
   class: string; // "10"
   section: string; // "A"
   roll: string; // "024"
   admissionDate: string;
   previousSchool?: string;
+  medicalNotes?: string;
+  transportRoute?: string;
+  houseOrClub?: string;
+  scholarshipTag?: string;
   fees: StudentFeeSummary;
   assignedSubjects: SubjectItem[];
   feeTransactions: FeeTransaction[];

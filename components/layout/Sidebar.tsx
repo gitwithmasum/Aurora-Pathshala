@@ -253,12 +253,10 @@ export const Sidebar: React.FC = () => {
     {
       group: 'STUDENTS',
       items: [
-        { id: 'admission-enquiry', label: 'Admission Enquiry', icon: UserPlus },
         { id: 'all-students', label: 'All Students', icon: Users },
-        { id: 'new-admission', label: 'New Admission', icon: GraduationCap },
-        { id: 'student-profile', label: 'Student Profile', icon: Users },
-        { id: 'passed-out', label: 'Passed Out Archive', icon: Archive },
-        { id: 'promotion', label: 'Promotion', icon: ArrowUpRight },
+        { id: 'student-profile', label: 'Student Profile 360°', icon: UserCheck },
+        { id: 'admission-enquiry', label: 'Admission Enquiry', icon: UserPlus },
+        { id: 'promotion', label: 'Promotion & Archive', icon: ArrowUpRight },
         { id: 'session-report', label: 'Session Report', icon: FileSpreadsheet },
       ],
     },

@@ -24,6 +24,7 @@ export interface SessionItem {
 const SESSION_STORAGE_KEY = 'aurora-pathshala-session-config-v1';
 const SCHOOL_SETTINGS_STORAGE_KEY = 'aurora-pathshala-school-settings-v1';
 const NOTICES_STORAGE_KEY = 'aurora-pathshala-notices-v1';
+const STUDENTS_STORAGE_KEY = 'aurora-pathshala-students-v1';
 
 interface StoredSessionConfig {
   currentSession?: string;
@@ -163,6 +164,19 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
+      const rawStudents = localStorage.getItem(STUDENTS_STORAGE_KEY);
+      if (rawStudents) {
+        const parsedStudents = JSON.parse(rawStudents);
+        if (Array.isArray(parsedStudents) && parsedStudents.length > 0) {
+          setStudents(parsedStudents);
+          setSelectedStudent(parsedStudents[0]);
+        }
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+
+    try {
       const raw = localStorage.getItem(SESSION_STORAGE_KEY);
       if (raw) {
         const parsed: StoredSessionConfig = JSON.parse(raw);
@@ -218,6 +232,16 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
     pinnedSessions,
     archivedSessions,
   ]);
+
+  // Persist students whenever they change after hydration
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(STUDENTS_STORAGE_KEY, JSON.stringify(students));
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [hydrated, students]);
 
   const autoSessions = useMemo(
     () => (autoGenerateSessions ? buildAutoSessions(sessionStartMonth, 2, 5) : []),

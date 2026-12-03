@@ -26,15 +26,15 @@ export default function Home() {
           subtitle: 'Real-time overview of operations',
         };
       case 'student-profile':
-        return {
-          title: 'Student Profile',
-          subtitle: 'Student records & credentials',
-        };
       case 'all-students':
       case 'new-admission':
+      case 'admission-enquiry':
+      case 'passed-out':
+      case 'promotion':
+      case 'session-report':
         return {
-          title: 'Student Directory',
-          subtitle: 'Admissions and student records',
+          title: 'Students & Admissions',
+          subtitle: 'Directory, 360° profiles & records',
         };
       case 'fee-structure':
       case 'fee-collection':
@@ -97,9 +97,9 @@ export default function Home() {
       case 'dashboard':
         return <AdministrativeDashboard />;
       case 'student-profile':
-        return <StudentProfileView />;
       case 'all-students':
       case 'new-admission':
+      case 'admission-enquiry':
       case 'passed-out':
       case 'promotion':
       case 'session-report':

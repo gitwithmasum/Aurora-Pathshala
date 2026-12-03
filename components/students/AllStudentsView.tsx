@@ -1,170 +1,402 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Users, UserPlus, Search, Filter, IdCard, Eye, Zap, FileSpreadsheet } from 'lucide-react';
-import { useAcademic } from '@/lib/academic-context';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Users,
+  UserCheck,
+  UserPlus,
+  ArrowUpRight,
+  FileSpreadsheet,
+  GraduationCap,
+  AlertCircle,
+  Sparkles,
+} from 'lucide-react';
 import { Student } from '@/types';
+import { useAcademic } from '@/lib/academic-context';
+import {
+  AdmissionEnquiry,
+  EnquiryStatus,
+  StudentsMetaBundle,
+  getDefaultStudentsMeta,
+  loadStudentsMeta,
+  saveStudentsMeta,
+} from './students-store';
+import { StudentsDirectoryTab } from './StudentsDirectoryTab';
+import { StudentProfileView } from './StudentProfileView';
+import { AdmissionEnquiryTab } from './AdmissionEnquiryTab';
+import { PromotionArchiveTab } from './PromotionArchiveTab';
+import { SessionReportTab } from './SessionReportTab';
 import { StudentAdmissionModal } from './StudentAdmissionModal';
-import { QuickFeeCollectModal } from '@/components/fees/QuickFeeCollectModal';
 import { StudentIdCardModal } from './StudentIdCardModal';
-import { GlassSelect } from '@/components/ui/GlassSelect';
+import { CharacterCertificateModal } from './CharacterCertificateModal';
+import { QuickFeeCollectModal } from '@/components/fees/QuickFeeCollectModal';
+
+type StudentsTabKey = 'directory' | 'profile' | 'enquiry' | 'promotion' | 'report';
+
+const VIEW_TO_TAB: Record<string, StudentsTabKey> = {
+  'all-students': 'directory',
+  'new-admission': 'directory',
+  'student-profile': 'profile',
+  'admission-enquiry': 'enquiry',
+  promotion: 'promotion',
+  'passed-out': 'promotion',
+  'session-report': 'report',
+};
+
+const TAB_TO_VIEW: Record<StudentsTabKey, string> = {
+  directory: 'all-students',
+  profile: 'student-profile',
+  enquiry: 'admission-enquiry',
+  promotion: 'promotion',
+  report: 'session-report',
+};
 
 export const AllStudentsView: React.FC = () => {
-  const { students, setSelectedStudent, setActiveView, currentSession } = useAcademic();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedClass, setSelectedClass] = useState('All');
-  const [showAdmissionModal, setShowAdmissionModal] = useState(false);
-  const [feeModalStudent, setFeeModalStudent] = useState<Student | null>(null);
-  const [idCardStudent, setIdCardStudent] = useState<Student | null>(null);
+  const {
+    students,
+    currentSession,
+    setSelectedStudent,
+    activeView,
+    setActiveView,
+  } = useAcademic();
 
-  const filteredStudents = students.filter((s) => {
-    const matchesSearch =
-      s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      s.admissionNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      s.contact.includes(searchTerm);
-    const matchesClass = selectedClass === 'All' || s.class === selectedClass;
-    return matchesSearch && matchesClass;
-  });
+  const [meta, setMeta] = useState<StudentsMetaBundle>(getDefaultStudentsMeta);
+  const [hydrated, setHydrated] = useState(false);
+
+  // Modals
+  const [admissionOpen, setAdmissionOpen] = useState(false);
+  const [editingStudent, setEditingStudent] = useState<Student | undefined>(undefined);
+  const [convertingEnquiry, setConvertingEnquiry] = useState<AdmissionEnquiry | null>(null);
+  const [feeModalStudent, setFeeModalStudent] = useState<Student | null>(null);
+  const [idCardStudents, setIdCardStudents] = useState<Student[]>([]);
+  const [tcStudent, setTcStudent] = useState<Student | null>(null);
+
+  const activeTab: StudentsTabKey = VIEW_TO_TAB[activeView] || 'directory';
+
+  useEffect(() => {
+    setMeta(loadStudentsMeta());
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveStudentsMeta(meta);
+  }, [meta, hydrated]);
+
+  // If navigated via legacy 'new-admission' shortcut, open modal automatically
+  useEffect(() => {
+    if (activeView === 'new-admission') {
+      setEditingStudent(undefined);
+      setConvertingEnquiry(null);
+      setAdmissionOpen(true);
+    }
+  }, [activeView]);
+
+  const kpis = useMemo(() => {
+    const active = students.filter((s) => s.status === 'Active');
+    const boys = active.filter((s) => s.gender === 'Male').length;
+    const girls = active.filter((s) => s.gender === 'Female').length;
+    const dueCount = active.filter((s) => s.fees.balance > 0).length;
+    const openEnquiries = meta.enquiries.filter(
+      (e) => e.status === 'New' || e.status === 'Follow-Up' || e.status === 'Interview'
+    ).length;
+    return {
+      activeCount: active.length,
+      totalCount: students.length,
+      boys,
+      girls,
+      dueCount,
+      openEnquiries,
+    };
+  }, [students, meta.enquiries]);
+
+  const handleTabSwitch = (tab: StudentsTabKey) => {
+    setActiveView(TAB_TO_VIEW[tab]);
+  };
+
+  const handleOpenProfile = (student: Student) => {
+    setSelectedStudent(student);
+    setActiveView('student-profile');
+  };
+
+  const handleAddEnquiry = (item: AdmissionEnquiry) => {
+    setMeta((prev) => ({
+      ...prev,
+      enquiries: [item, ...prev.enquiries],
+    }));
+  };
+
+  const handleUpdateEnquiryStatus = (id: string, status: EnquiryStatus) => {
+    setMeta((prev) => ({
+      ...prev,
+      enquiries: prev.enquiries.map((e) => (e.id === id ? { ...e, status } : e)),
+    }));
+  };
+
+  const handleDeleteEnquiry = (id: string) => {
+    setMeta((prev) => ({
+      ...prev,
+      enquiries: prev.enquiries.filter((e) => e.id !== id),
+    }));
+  };
+
+  const handleConvertEnquiry = (enq: AdmissionEnquiry) => {
+    setEditingStudent(undefined);
+    setConvertingEnquiry(enq);
+    setAdmissionOpen(true);
+  };
+
+  const tabs: {
+    key: StudentsTabKey;
+    label: string;
+    icon: React.ElementType;
+    activeClass: string;
+    iconClass: string;
+    badge?: number;
+  }[] = [
+    {
+      key: 'directory',
+      label: 'All Students',
+      icon: Users,
+      activeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-400/40',
+      iconClass: 'text-emerald-400',
+      badge: kpis.activeCount,
+    },
+    {
+      key: 'profile',
+      label: 'Student Profile 360°',
+      icon: UserCheck,
+      activeClass: 'bg-sky-500/15 text-sky-400 border-sky-400/40',
+      iconClass: 'text-sky-400',
+    },
+    {
+      key: 'enquiry',
+      label: 'Admission Enquiry',
+      icon: UserPlus,
+      activeClass: 'bg-violet-500/15 text-violet-400 border-violet-400/40',
+      iconClass: 'text-violet-400',
+      badge: kpis.openEnquiries,
+    },
+    {
+      key: 'promotion',
+      label: 'Promotion & Archive',
+      icon: ArrowUpRight,
+      activeClass: 'bg-amber-500/15 text-amber-400 border-amber-400/40',
+      iconClass: 'text-amber-400',
+    },
+    {
+      key: 'report',
+      label: 'Session Report',
+      icon: FileSpreadsheet,
+      activeClass: 'bg-cyan-500/15 text-cyan-400 border-cyan-400/40',
+      iconClass: 'text-cyan-400',
+    },
+  ];
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Header and Controls */}
-      <div className="glass-panel rounded-3xl p-5 sm:p-7 relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-4">
+    <div className="w-full space-y-6 animate-fade-in">
+      {/* UNIFIED TOP HEADER + iOS SEGMENTED CAPSULE BAR */}
+      <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-5 relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
-        <div>
-          <h2 className="text-lg sm:text-xl font-black text-[var(--text-main)] flex items-center gap-2.5 tracking-tight">
-            <Users className="w-5 h-5 text-[var(--primary)]" />
-            <span>Students Directory</span>
-          </h2>
-          <p className="text-xs text-[var(--text-muted)] font-medium mt-0.5">
-            Total {students.length} enrolled students in Academic Session {currentSession}
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          {/* Class Filter */}
-          <GlassSelect
-            value={selectedClass}
-            onChange={setSelectedClass}
-            options={[
-              { value: 'All', label: 'All Classes' },
-              ...['6', '7', '8', '9', '10', '11', '12'].map((c) => ({
-                value: c,
-                label: `Class ${c}`,
-              })),
-            ]}
-            className="px-3.5 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-main)] font-bold shadow-sm min-w-[130px]"
-            ariaLabel="Filter students by class"
-          />
-
-          {/* Search Input */}
-          <div className="relative flex-1 sm:w-64">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
-            <input
-              type="text"
-              placeholder="Search by name, ID, phone..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-3.5 py-2 text-xs rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] shadow-inner"
-            />
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-sky-500/20 via-emerald-500/20 to-violet-500/20 border border-sky-400/30 flex items-center justify-center text-sky-400 flex-shrink-0 shadow-sm">
+              <GraduationCap className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-base sm:text-lg font-black text-[var(--text-main)] tracking-tight">
+                  Students &amp; Admissions Command Center
+                </h2>
+                <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">
+                  Session {currentSession}
+                </span>
+                <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-400">
+                  360° Individual Profiles
+                </span>
+              </div>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                Student directory, detailed 360° profiles, admission CRM, bulk promotions &amp; official certificates
+              </p>
+            </div>
           </div>
 
-          {/* New Admission Button */}
           <button
-            onClick={() => setShowAdmissionModal(true)}
-            className="flex items-center space-x-2 px-5 py-2 rounded-2xl text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-400 hover:brightness-110 text-white shadow-lg shadow-emerald-500/25 transition-all active:scale-98"
+            type="button"
+            onClick={() => {
+              setEditingStudent(undefined);
+              setConvertingEnquiry(null);
+              setAdmissionOpen(true);
+            }}
+            className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center gap-1.5 shadow-lg transition-all self-start md:self-center"
           >
-            <UserPlus className="w-4 h-4" />
+            <UserPlus className="w-3.5 h-3.5" />
             <span>New Admission</span>
           </button>
         </div>
-      </div>
 
-      {/* Students Data Table */}
-      <div className="glass-panel rounded-3xl p-5 sm:p-6 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-bold uppercase text-[10px]">
-                <th className="py-3 px-3">Student</th>
-                <th className="py-3 px-3">Admission ID</th>
-                <th className="py-3 px-3">Class & Sec</th>
-                <th className="py-3 px-3">Roll</th>
-                <th className="py-3 px-3">Guardian</th>
-                <th className="py-3 px-3">Contact</th>
-                <th className="py-3 px-3 text-right">Fee Due</th>
-                <th className="py-3 px-3 text-center">Status</th>
-                <th className="py-3 px-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
-              {filteredStudents.map((std) => (
-                <tr key={std.id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
-                  <td className="py-3 px-3">
-                    <div className="flex items-center space-x-3">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={std.photoUrl}
-                        alt={std.name}
-                        className="w-9 h-9 rounded-xl object-cover ring-2 ring-emerald-500/20"
-                      />
-                      <div>
-                        <p className="font-bold text-[var(--text-main)]">{std.name}</p>
-                        <p className="text-[10px] text-[var(--text-muted)]">{std.gender} • {std.bloodGroup || 'B+'}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="py-3 px-3 font-mono font-bold text-[var(--primary)]">{std.admissionNo}</td>
-                  <td className="py-3 px-3 font-semibold text-[var(--text-main)]">Class {std.class} ({std.section})</td>
-                  <td className="py-3 px-3 font-mono text-[var(--text-muted)]">{std.roll}</td>
-                  <td className="py-3 px-3 text-[var(--text-main)]">{std.guardianName}</td>
-                  <td className="py-3 px-3 font-mono text-[var(--text-muted)]">{std.contact}</td>
-                  <td className="py-3 px-3 text-right font-black text-rose-500">৳{std.fees.balance.toLocaleString()}</td>
-                  <td className="py-3 px-3 text-center">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                      {std.status}
-                    </span>
-                  </td>
-                  <td className="py-3 px-3 text-right">
-                    <div className="flex items-center justify-end space-x-1.5">
-                      <button
-                        onClick={() => {
-                          setSelectedStudent(std);
-                          setActiveView('student-profile');
-                        }}
-                        className="p-1.5 rounded-lg bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 transition-colors"
-                        title="View Full Profile"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => setFeeModalStudent(std)}
-                        className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 transition-colors"
-                        title="Collect Fee"
-                      >
-                        <Zap className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => setIdCardStudent(std)}
-                        className="p-1.5 rounded-lg bg-purple-500/10 text-purple-600 hover:bg-purple-500/20 transition-colors"
-                        title="Print ID Card"
-                      >
-                        <IdCard className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {/* 5 Clean iOS Segmented Capsule Tabs */}
+        <div className="flex items-center gap-1.5 p-1.5 rounded-full bg-black/10 dark:bg-white/[0.04] border border-[var(--border-subtle)] overflow-x-auto ios-scroll">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => handleTabSwitch(tab.key)}
+                className={`flex-1 min-w-max px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-2 border ${
+                  isActive
+                    ? `${tab.activeClass} shadow-sm`
+                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-black/5 dark:hover:bg-white/5'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${isActive ? tab.iconClass : 'opacity-75'}`} />
+                <span>{tab.label}</span>
+                {typeof tab.badge === 'number' && tab.badge > 0 && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-black ${
+                      isActive
+                        ? 'bg-white/15 text-current'
+                        : 'bg-black/10 dark:bg-white/10 text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* MODALS */}
+      {/* 4 SPACIOUS iOS TINTED KPI CARDS (shown on non-profile tabs to keep 360° profile focused) */}
+      {activeTab !== 'profile' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+          <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-emerald-500/25 bg-emerald-500/[0.04] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-emerald-400">Active Students</span>
+              <div className="w-8 h-8 rounded-full bg-emerald-500/15 flex items-center justify-center text-emerald-400">
+                <Users className="w-4 h-4" />
+              </div>
+            </div>
+            <h3 className="text-2xl sm:text-3xl font-black font-mono text-emerald-400">
+              {kpis.activeCount}
+            </h3>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              of {kpis.totalCount} total institutional records
+            </p>
+          </div>
+
+          <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-sky-500/25 bg-sky-500/[0.04] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-sky-400">Boys / Girls Ratio</span>
+              <div className="w-8 h-8 rounded-full bg-sky-500/15 flex items-center justify-center text-sky-400">
+                <GraduationCap className="w-4 h-4" />
+              </div>
+            </div>
+            <h3 className="text-2xl sm:text-3xl font-black font-mono text-sky-400">
+              {kpis.boys} / {kpis.girls}
+            </h3>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Active enrollment demographics
+            </p>
+          </div>
+
+          <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-violet-500/25 bg-violet-500/[0.04] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-violet-400">Open Enquiries</span>
+              <div className="w-8 h-8 rounded-full bg-violet-500/15 flex items-center justify-center text-violet-400">
+                <Sparkles className="w-4 h-4" />
+              </div>
+            </div>
+            <h3 className="text-2xl sm:text-3xl font-black font-mono text-violet-400">
+              {kpis.openEnquiries}
+            </h3>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Prospective leads awaiting admission
+            </p>
+          </div>
+
+          <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-rose-500/25 bg-rose-500/[0.04] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-rose-400">Fee Dues Pending</span>
+              <div className="w-8 h-8 rounded-full bg-rose-500/15 flex items-center justify-center text-rose-400">
+                <AlertCircle className="w-4 h-4" />
+              </div>
+            </div>
+            <h3 className="text-2xl sm:text-3xl font-black font-mono text-rose-400">
+              {kpis.dueCount}
+            </h3>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Active students with balance &gt; ৳0
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* ACTIVE TAB WORKSPACE */}
+      {activeTab === 'directory' && (
+        <StudentsDirectoryTab
+          onOpenProfile={handleOpenProfile}
+          onEditStudent={(st) => {
+            setEditingStudent(st);
+            setConvertingEnquiry(null);
+            setAdmissionOpen(true);
+          }}
+          onCollectFee={(st) => setFeeModalStudent(st)}
+          onPrintIdCards={(list) => setIdCardStudents(list)}
+        />
+      )}
+
+      {activeTab === 'profile' && (
+        <StudentProfileView
+          embedded
+          onBackToDirectory={() => handleTabSwitch('directory')}
+        />
+      )}
+
+      {activeTab === 'enquiry' && (
+        <AdmissionEnquiryTab
+          enquiries={meta.enquiries}
+          onAddEnquiry={handleAddEnquiry}
+          onUpdateStatus={handleUpdateEnquiryStatus}
+          onDeleteEnquiry={handleDeleteEnquiry}
+          onConvertToAdmission={handleConvertEnquiry}
+        />
+      )}
+
+      {activeTab === 'promotion' && (
+        <PromotionArchiveTab
+          onOpenProfile={handleOpenProfile}
+          onPrintTc={(st) => setTcStudent(st)}
+        />
+      )}
+
+      {activeTab === 'report' && <SessionReportTab />}
+
+      {/* SHARED MODALS */}
       <StudentAdmissionModal
-        isOpen={showAdmissionModal}
-        onClose={() => setShowAdmissionModal(false)}
+        isOpen={admissionOpen}
+        studentToEdit={editingStudent}
+        prefillEnquiry={convertingEnquiry}
+        onClose={() => {
+          setAdmissionOpen(false);
+          setEditingStudent(undefined);
+          setConvertingEnquiry(null);
+          if (activeView === 'new-admission') {
+            setActiveView('all-students');
+          }
+        }}
+        onSaved={(savedStudent) => {
+          if (convertingEnquiry) {
+            handleUpdateEnquiryStatus(convertingEnquiry.id, 'Admitted');
+          }
+          setSelectedStudent(savedStudent);
+        }}
       />
+
       {feeModalStudent && (
         <QuickFeeCollectModal
           student={feeModalStudent}
@@ -172,11 +404,19 @@ export const AllStudentsView: React.FC = () => {
           onClose={() => setFeeModalStudent(null)}
         />
       )}
-      {idCardStudent && (
-        <StudentIdCardModal
-          student={idCardStudent}
+
+      <StudentIdCardModal
+        students={idCardStudents}
+        isOpen={idCardStudents.length > 0}
+        onClose={() => setIdCardStudents([])}
+      />
+
+      {tcStudent && (
+        <CharacterCertificateModal
+          student={tcStudent}
+          defaultMode="tc"
           isOpen={true}
-          onClose={() => setIdCardStudent(null)}
+          onClose={() => setTcStudent(null)}
         />
       )}
     </div>
