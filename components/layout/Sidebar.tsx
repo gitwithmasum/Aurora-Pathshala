@@ -328,20 +328,20 @@ export const Sidebar: React.FC = () => {
 
   return (
     <>
-      {/* Mobile Drawer Backdrop Overlay */}
+      {/* Mobile Drawer Backdrop Overlay (Zero full-screen GPU blur for 60fps slide) */}
       {!sidebarCollapsed && (
         <div
           onClick={() => setSidebarCollapsed(true)}
-          className="fixed inset-0 bg-black/60 backdrop-blur-md z-30 lg:hidden transition-opacity duration-300 animate-fade-in"
+          className="fixed inset-0 bg-black/55 z-30 lg:hidden animate-fade-in"
           aria-hidden="true"
         />
       )}
 
       <aside
-        className={`fixed top-3 left-3 bottom-3 z-40 transition-[transform,width] duration-200 ease-out flex flex-col justify-between select-none rounded-[32px] overflow-hidden will-change-transform ${
+        className={`fixed top-3 left-3 bottom-3 z-40 transition-[transform,width] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] flex flex-col justify-between select-none rounded-[32px] overflow-hidden will-change-[transform,width] ${
           sidebarCollapsed
-            ? '-translate-x-[120%] lg:translate-x-0 lg:w-20'
-            : 'translate-x-0 w-[calc(100vw-24px)] max-w-[280px] sm:w-[268px]'
+            ? '-translate-x-[120%] lg:translate-x-0 lg:w-[80px]'
+            : 'translate-x-0 w-[calc(100vw-24px)] max-w-[280px] sm:w-[268px] lg:w-[268px]'
         }`}
         style={{
           backgroundColor: 'var(--bg-sidebar)',
@@ -353,7 +353,7 @@ export const Sidebar: React.FC = () => {
         }}
       >
         {/* Top Branding & Mode Toggle Segment */}
-        <div className="p-4 border-b border-[var(--sidebar-border)] relative">
+        <div className="p-3.5 border-b border-[var(--sidebar-border)] relative">
           {/* Mobile Close Button */}
           {!sidebarCollapsed && (
             <button
@@ -366,40 +366,54 @@ export const Sidebar: React.FC = () => {
             </button>
           )}
 
-          {/* School Brand Logo — Click to Collapse / Expand Sidebar */}
-        <div className="flex items-center justify-center mb-3 pt-1">
-          {!sidebarCollapsed ? (
+          {/* School Brand Logo — Smooth Crossfade & Height Glide (Click to Collapse / Expand) */}
+          <div
+            className={`relative flex items-center justify-center mb-3 pt-0.5 transition-[height] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              sidebarCollapsed ? 'h-[44px]' : 'h-[88px]'
+            }`}
+          >
+            {/* Expanded Full Aurora Brand Logo */}
             <button
               type="button"
               onClick={() => setSidebarCollapsed((prev) => !prev)}
               title="Click to collapse sidebar"
               aria-label="Collapse sidebar"
-              className="w-full flex items-center justify-center px-1 cursor-pointer rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-400/40 group"
+              tabIndex={sidebarCollapsed ? -1 : 0}
+              className={`absolute inset-0 flex items-center justify-center px-1 cursor-pointer rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-400/40 group transition-[opacity,transform] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                sidebarCollapsed
+                  ? 'opacity-0 scale-90 pointer-events-none'
+                  : 'opacity-100 scale-100'
+              }`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/logos/aurora_pathshala_brand.png"
                 alt="Aurora Pathshala"
-                className="w-full h-auto max-h-24 sm:max-h-28 object-contain filter drop-shadow-[0_6px_20px_rgba(245,158,11,0.45)] transition-transform duration-300 group-hover:scale-105 active:scale-95"
+                className="w-full h-full max-h-[84px] object-contain filter drop-shadow-[0_6px_18px_rgba(245,158,11,0.4)] transition-transform duration-200 group-hover:scale-[1.03] active:scale-95"
               />
             </button>
-          ) : (
+
+            {/* Collapsed Circular Aurora Icon */}
             <button
               type="button"
               onClick={() => setSidebarCollapsed((prev) => !prev)}
               title="Click to expand sidebar"
               aria-label="Expand sidebar"
-              className="w-10 h-10 rounded-2xl overflow-hidden shadow-xl ring-2 ring-emerald-400/40 flex-shrink-0 hover:scale-110 active:scale-95 transition-all duration-300 relative group cursor-pointer bg-[#000317] flex items-center justify-center p-0.5 focus:outline-none focus:ring-2 focus:ring-cyan-400/60"
+              tabIndex={sidebarCollapsed ? 0 : -1}
+              className={`w-10 h-10 rounded-full overflow-hidden shadow-xl ring-2 ring-emerald-400/45 flex-shrink-0 cursor-pointer bg-[#000317] flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-cyan-400/60 transition-[opacity,transform] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                sidebarCollapsed
+                  ? 'opacity-100 scale-100 hover:scale-110 active:scale-95'
+                  : 'opacity-0 scale-75 pointer-events-none'
+              }`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/icon.png"
                 alt="Aurora Pathshala"
-                className="w-full h-full object-contain filter drop-shadow-[0_2px_10px_rgba(15,150,156,0.6)]"
+                className="w-full h-full rounded-full object-cover scale-110"
               />
             </button>
-          )}
-        </div>
+          </div>
 
         {/* Sidebar Segmented Toggle: [ ✓ Pods | Grid ] + Settings Button (Matching Screenshot 2) */}
         {!sidebarCollapsed ? (
@@ -491,38 +505,42 @@ export const Sidebar: React.FC = () => {
       </div>
 
       {/* Main Navigation - Scrollable Area */}
-      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden ios-scroll px-3 py-3 space-y-3">
         {/* ======================================================== */}
         {/* MODE 1: PODS MODE (NAVIGATION // PODS)                  */}
         {/* ======================================================== */}
         {sidebarMode === 'pods' && (
-          <div className="space-y-4 animate-fade-in">
-            {/* Header label for Pods Mode */}
-            {!sidebarCollapsed && (
-              <div className="flex items-center justify-between px-2 pt-0.5 pb-1">
-                <div className="flex items-center space-x-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-                  <span className="text-[10px] font-black tracking-widest text-[var(--sidebar-muted)] uppercase">
-                    NAVIGATION // PODS
-                  </span>
-                </div>
-                <span className="text-[9px] font-mono text-[var(--sidebar-muted)]">TACTILE</span>
+          <div className="space-y-3">
+            {/* Header label for Pods Mode (Smooth Height Glide) */}
+            <div
+              className={`flex items-center justify-between px-2 overflow-hidden transition-[max-height,opacity,margin] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                sidebarCollapsed ? 'max-h-0 opacity-0 mb-0' : 'max-h-6 opacity-100 pb-1'
+              }`}
+            >
+              <div className="flex items-center space-x-1.5 whitespace-nowrap">
+                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+                <span className="text-[10px] font-black tracking-widest text-[var(--sidebar-muted)] uppercase">
+                  NAVIGATION // PODS
+                </span>
               </div>
-            )}
+              <span className="text-[9px] font-mono text-[var(--sidebar-muted)] whitespace-nowrap">
+                TACTILE
+              </span>
+            </div>
 
-            {/* Dashboard Highlighted Pod */}
+            {/* Dashboard Highlighted Pod (Fixed Icon Rail + Smooth Label Glide) */}
             <div>
               <button
                 onClick={() => handleNavClick('dashboard')}
-                className={`w-full flex items-center space-x-3 px-3 py-2.5 rounded-2xl text-xs font-bold transition-all duration-200 shadow-md ${
+                className={`w-full flex items-center px-3.5 py-2.5 rounded-2xl text-xs font-bold transition-[background-color,box-shadow,transform] duration-200 shadow-md ${
                   activeView === 'dashboard'
-                    ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-white shadow-emerald-500/30 ring-1 ring-white/30 scale-[1.02]'
-                    : 'text-[var(--sidebar-text)] hover:bg-white/10 hover:translate-x-1'
-                } ${sidebarCollapsed ? 'justify-center px-0' : ''}`}
+                    ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-white shadow-emerald-500/30 ring-1 ring-white/30'
+                    : 'text-[var(--sidebar-text)] hover:bg-white/10'
+                }`}
                 title="Dashboard"
               >
                 <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all ${
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors duration-200 ${
                     activeView === 'dashboard'
                       ? 'bg-white/20 text-white shadow-sm'
                       : 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/20'
@@ -530,11 +548,17 @@ export const Sidebar: React.FC = () => {
                 >
                   <LayoutDashboard className="w-4 h-4 flex-shrink-0" />
                 </div>
-                {!sidebarCollapsed && <span className="font-bold">Dashboard</span>}
+                <span
+                  className={`font-bold whitespace-nowrap overflow-hidden transition-[max-width,opacity,margin] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    sidebarCollapsed ? 'max-w-0 opacity-0 ml-0' : 'max-w-[165px] opacity-100 ml-3'
+                  }`}
+                >
+                  Dashboard
+                </span>
               </button>
             </div>
 
-            {/* Grouped Tactile Pod Rows */}
+            {/* Grouped Tactile Pod Rows (Fixed Icon Rail + Smooth Label & Header Glide) */}
             {navigationGroups.map((grp) => {
               const filteredItems = grp.items.filter((item) =>
                 filterQuery.trim() === ''
@@ -545,12 +569,14 @@ export const Sidebar: React.FC = () => {
               if (filteredItems.length === 0) return null;
 
               return (
-                <div key={grp.group} className="space-y-1">
-                  {!sidebarCollapsed && (
-                    <h3 className="text-[10px] font-black tracking-widest text-[var(--sidebar-muted)] px-3 uppercase opacity-90">
-                      {grp.group}
-                    </h3>
-                  )}
+                <div key={grp.group} className="space-y-0.5">
+                  <h3
+                    className={`text-[10px] font-black tracking-widest text-[var(--sidebar-muted)] px-3 uppercase whitespace-nowrap overflow-hidden transition-[max-height,opacity,margin] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      sidebarCollapsed ? 'max-h-0 opacity-0 mb-0' : 'max-h-5 opacity-90 mb-1'
+                    }`}
+                  >
+                    {grp.group}
+                  </h3>
                   <div className="space-y-0.5">
                     {filteredItems.map((item) => {
                       const IconComponent = item.icon;
@@ -559,26 +585,34 @@ export const Sidebar: React.FC = () => {
                         <button
                           key={item.id}
                           onClick={() => handleNavClick(item.id)}
-                          className={`w-full flex items-center space-x-2.5 px-2.5 py-1.5 rounded-xl text-xs transition-all duration-200 group ${
+                          className={`w-full flex items-center px-3.5 py-1.5 rounded-xl text-xs transition-[background-color,border-color,color] duration-150 group ${
                             isActive
-                              ? 'bg-[var(--sidebar-active)] text-white font-bold shadow-md border border-white/20 scale-[1.01]'
+                              ? 'bg-[var(--sidebar-active)] text-white font-bold shadow-md border border-white/20'
                               : item.isDanger
-                              ? 'text-red-400 hover:bg-red-500/15'
-                              : 'text-[var(--sidebar-text)] hover:bg-white/10 hover:translate-x-1'
-                          } ${sidebarCollapsed ? 'justify-center px-0' : ''}`}
+                              ? 'text-red-400 hover:bg-red-500/15 border border-transparent'
+                              : 'text-[var(--sidebar-text)] hover:bg-white/10 border border-transparent'
+                          }`}
                           title={item.label}
                         >
-                          {/* Glowing Icon Pod */}
+                          {/* Glowing Icon Pod pinned at exact fixed horizontal offset */}
                           <div
-                            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all duration-200 flex-shrink-0 ${
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors duration-150 flex-shrink-0 ${
                               isActive
                                 ? 'bg-gradient-to-tr from-emerald-500 to-teal-400 text-white shadow-[0_0_12px_rgba(16,185,129,0.5)] border border-white/20'
-                                : 'bg-white/5 border border-white/10 text-[var(--sidebar-muted)] group-hover:text-white group-hover:bg-white/10 group-hover:border-white/20 group-hover:shadow-[0_0_8px_rgba(255,255,255,0.15)]'
+                                : 'bg-white/5 border border-white/10 text-[var(--sidebar-muted)] group-hover:text-white group-hover:bg-white/10 group-hover:border-white/20'
                             }`}
                           >
                             <IconComponent className="w-3.5 h-3.5" />
                           </div>
-                          {!sidebarCollapsed && <span className="truncate font-semibold">{item.label}</span>}
+                          <span
+                            className={`truncate font-semibold whitespace-nowrap overflow-hidden transition-[max-width,opacity,margin] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                              sidebarCollapsed
+                                ? 'max-w-0 opacity-0 ml-0'
+                                : 'max-w-[165px] opacity-100 ml-2.5'
+                            }`}
+                          >
+                            {item.label}
+                          </span>
                         </button>
                       );
                     })}
@@ -684,10 +718,10 @@ export const Sidebar: React.FC = () => {
         )}
       </div>
 
-      {/* Bottom Footer: iOS-inspired Glassmorphic Institution Card */}
+      {/* Bottom Footer: iOS-inspired Glassmorphic Institution Card (Zero nested blur lag) */}
       {!sidebarCollapsed ? (
         <div className="p-2.5 border-t border-[var(--sidebar-border)] bg-black/15">
-          <div className="rounded-2xl p-2.5 bg-black/30 dark:bg-white/5 border border-white/10 backdrop-blur-xl shadow-[0_8px_25px_rgba(0,0,0,0.35)] relative overflow-hidden group hover:border-emerald-400/40 transition-all duration-300">
+          <div className="rounded-2xl p-2.5 bg-black/30 dark:bg-white/5 border border-white/10 shadow-[0_8px_20px_rgba(0,0,0,0.3)] relative overflow-hidden group hover:border-emerald-400/40 transition-colors duration-200">
             {/* Subtle top light reflection line */}
             <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
 

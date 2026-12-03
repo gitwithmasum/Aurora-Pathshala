@@ -198,7 +198,7 @@ export const DashboardAnalyticsChart: React.FC<ChartProps> = ({
 
       {/* Interactive Recharts Gradient Area Chart */}
       <div className="w-full h-64 pt-2">
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" debounce={150}>
           <AreaChart data={data} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id="dashIncomeGrad" x1="0" y1="0" x2="0" y2="1">

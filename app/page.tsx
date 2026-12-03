@@ -183,10 +183,10 @@ export default function Home() {
       {/* Persistent Responsive Sidebar (Desktop + Slide-in Mobile Drawer) */}
       <Sidebar />
 
-      {/* Main Content Area */}
+      {/* Main Content Area (Lockstep 280ms Apple spring glide synced with Sidebar width) */}
       <div
-        className={`flex-1 flex flex-col min-h-screen transition-[margin] duration-200 ease-out relative z-10 w-full min-w-0 max-w-full ${
-          sidebarCollapsed ? 'ml-0 lg:ml-24' : 'ml-0 lg:ml-72 sm:lg:ml-[284px]'
+        className={`flex-1 flex flex-col min-h-screen transition-[padding] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] relative z-10 w-full min-w-0 max-w-full ${
+          sidebarCollapsed ? 'pl-0 lg:pl-[92px]' : 'pl-0 lg:pl-[280px]'
         }`}
       >
         <Header pageTitle={title} pageSubtitle={subtitle} />
