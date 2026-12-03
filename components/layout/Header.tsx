@@ -118,11 +118,17 @@ export const Header: React.FC<HeaderProps> = ({
 
   const PageIcon = getPageIcon();
 
+  const handleCycleTheme = () => {
+    if (theme === 'white') setTheme('aurora');
+    else if (theme === 'aurora') setTheme('ocean');
+    else setTheme('white');
+  };
+
   return (
-    <div className="sticky top-0 z-30 px-4 sm:px-6 pt-3 pb-2 transition-all duration-300">
-      <header className="glass-island-header rounded-3xl flex items-center justify-between px-4 sm:px-6 py-2.5 transition-all duration-300 shadow-xl">
+    <div className="sticky top-0 z-30 px-2.5 sm:px-6 pt-2.5 sm:pt-3 pb-2 transition-all duration-300 w-full max-w-full">
+      <header className="glass-island-header rounded-full sm:rounded-3xl flex items-center justify-between gap-1.5 sm:gap-3 px-2.5 sm:px-5 py-2 sm:py-2.5 transition-all duration-300 shadow-xl w-full min-w-0">
         {/* Left: iOS-inspired Circular Sidebar Toggle & Minimalist Page Pod */}
-        <div className="flex items-center space-x-2 sm:space-x-2.5">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 sm:flex-initial">
           {/* Circular iOS Sidebar Toggle Button */}
           <button
             onClick={() => setSidebarCollapsed((prev) => !prev)}
@@ -134,19 +140,19 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           {/* iOS-Inspired Minimalist Circular Pod & Title Capsule */}
-          <div className="glass-pill pl-1.5 pr-3 py-1 rounded-full flex items-center space-x-2 border border-[var(--border-subtle)] shadow-sm animate-fade-in group">
+          <div className="glass-pill pl-1.5 pr-2.5 sm:pr-3 py-1 rounded-full flex items-center gap-1.5 sm:gap-2 border border-[var(--border-subtle)] shadow-sm animate-fade-in group min-w-0 max-w-full">
             {/* iOS Gradient Circle Badge with Module Icon */}
             <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-[var(--primary)] to-[var(--secondary)] flex items-center justify-center text-white shadow-sm flex-shrink-0 group-hover:scale-105 transition-transform">
               <PageIcon className="w-3.5 h-3.5" />
             </div>
 
-            {/* Clean Minimalist Page Title */}
-            <h1 className="text-xs font-black tracking-tight text-[var(--text-main)] whitespace-nowrap">
+            {/* Clean Minimalist Page Title (truncates cleanly on narrow Android phones) */}
+            <h1 className="text-[11px] sm:text-xs font-black tracking-tight text-[var(--text-main)] truncate">
               {pageTitle}
             </h1>
 
             {/* Pulsing Active Status Dot */}
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_6px_#34d399]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_6px_#34d399] flex-shrink-0" />
           </div>
         </div>
 
@@ -168,17 +174,17 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Right: Actions, Sessions, Themes, Notifications, User */}
-        <div className="flex items-center space-x-2 sm:space-x-3">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
           {/* Minimalist Session Selector Pill */}
           <div className="relative" ref={sessionMenuRef}>
             <button
               onClick={() => setShowSessionMenu(!showSessionMenu)}
-              className="glass-pill flex items-center space-x-1 sm:space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold text-[var(--text-main)] hover:border-[var(--primary)] transition-all"
+              className="glass-pill flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold text-[var(--text-main)] hover:border-[var(--primary)] transition-all"
               title="Switch Academic Session"
             >
-              <Calendar className="w-3.5 h-3.5 text-[var(--primary)]" />
+              <Calendar className="w-3.5 h-3.5 text-[var(--primary)] flex-shrink-0" />
               <span className="hidden sm:inline">{currentSession}</span>
-              <span className="sm:hidden">{currentSession.slice(-5)}</span>
+              <span className="sm:hidden font-mono">{currentSession.slice(0, 4)}</span>
               <ChevronDown className={`w-3 h-3 text-[var(--text-muted)] transition-transform ${showSessionMenu ? 'rotate-180' : ''}`} />
             </button>
 
@@ -223,8 +229,25 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
 
-          {/* Floating Theme Switcher Pill (White -> Hybrid Aurora -> Ocean) */}
-          <div className="flex items-center glass-pill p-1 rounded-2xl shadow-inner">
+          {/* Mobile 1-Tap Theme Cycle Pill (Saves horizontal space on Android/iOS) */}
+          <button
+            type="button"
+            onClick={handleCycleTheme}
+            className="sm:hidden w-8 h-8 rounded-full glass-pill flex items-center justify-center text-[var(--primary)] active:scale-95 transition-all"
+            title="Switch Theme (White / Aurora / Ocean)"
+            aria-label="Cycle theme"
+          >
+            {theme === 'white' ? (
+              <Sun className="w-3.5 h-3.5 text-amber-500" />
+            ) : theme === 'aurora' ? (
+              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+            ) : (
+              <Moon className="w-3.5 h-3.5 text-sky-400" />
+            )}
+          </button>
+
+          {/* Desktop/Tablet Floating Theme Switcher Pill (White -> Hybrid Aurora -> Ocean) */}
+          <div className="hidden sm:flex items-center glass-pill p-1 rounded-2xl shadow-inner">
             <button
               onClick={() => setTheme('white')}
               className={`p-1.5 rounded-xl transition-all ${
@@ -267,10 +290,10 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="relative">
             <button
               onClick={() => setShowNotificationMenu(!showNotificationMenu)}
-              className="glass-pill relative p-2 rounded-2xl text-[var(--text-main)] hover:scale-105 active:scale-95 transition-all"
+              className="glass-pill relative w-8 h-8 sm:w-auto sm:h-auto sm:p-2 rounded-full sm:rounded-2xl flex items-center justify-center text-[var(--text-main)] hover:scale-105 active:scale-95 transition-all"
               aria-label="View notifications"
             >
-              <Bell className="w-4 h-4" />
+              <Bell className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               {unreadNoticeCount > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-gradient-to-tr from-rose-500 to-red-400 text-white text-[9px] font-black rounded-full flex items-center justify-center shadow-lg shadow-rose-500/50 animate-pulse">
                   {unreadNoticeCount}
@@ -279,7 +302,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
 
             {showNotificationMenu && (
-              <div className="absolute right-0 mt-2 w-80 rounded-3xl glass-floating p-4 z-50 shadow-2xl border border-[var(--border-subtle)] animate-fade-in">
+              <div className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-16 sm:top-auto sm:mt-2 sm:w-80 rounded-3xl glass-floating p-4 z-50 shadow-2xl border border-[var(--border-subtle)] animate-fade-in">
                 <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[var(--border-subtle)]">
                   <span className="font-extrabold text-xs text-[var(--text-main)]">
                     Notifications & Notices
@@ -351,9 +374,10 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="relative">
             <button
               onClick={() => setShowUserMenu(!showUserMenu)}
-              className="glass-pill flex items-center space-x-2 pl-1.5 pr-2.5 py-1 rounded-2xl text-[var(--text-main)] hover:border-[var(--primary)] transition-all"
+              className="glass-pill flex items-center gap-1.5 sm:gap-2 p-0.5 sm:pl-1.5 sm:pr-2.5 sm:py-1 rounded-full sm:rounded-2xl text-[var(--text-main)] hover:border-[var(--primary)] transition-all"
+              aria-label="User profile menu"
             >
-              <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-[var(--primary)] to-[var(--secondary)] text-white font-black text-xs flex items-center justify-center shadow-md">
+              <div className="w-7 h-7 rounded-full sm:rounded-xl bg-gradient-to-tr from-[var(--primary)] to-[var(--secondary)] text-white font-black text-[11px] sm:text-xs flex items-center justify-center shadow-md">
                 MS
               </div>
               <div className="hidden xl:block text-left">

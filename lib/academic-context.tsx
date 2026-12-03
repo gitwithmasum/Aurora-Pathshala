@@ -139,6 +139,10 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
 
   // Load persisted session & school settings on client mount
   useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setSidebarCollapsed(true);
+    }
+
     try {
       const rawSettings = localStorage.getItem(SCHOOL_SETTINGS_STORAGE_KEY);
       if (rawSettings) {

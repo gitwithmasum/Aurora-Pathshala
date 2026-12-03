@@ -4,6 +4,7 @@ import React from 'react';
 import { useAcademic } from '@/lib/academic-context';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
+import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { AuroraBackground } from '@/components/layout/AuroraBackground';
 import { StudentProfileView } from '@/components/students/StudentProfileView';
 import { AdministrativeDashboard } from '@/components/dashboard/AdministrativeDashboard';
@@ -140,25 +141,28 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen relative flex">
+    <div className="min-h-screen relative flex overflow-x-clip">
       {/* Background Ambience for Dark Themes */}
       <AuroraBackground />
 
-      {/* Persistent Responsive Sidebar */}
+      {/* Persistent Responsive Sidebar (Desktop + Slide-in Mobile Drawer) */}
       <Sidebar />
 
       {/* Main Content Area */}
       <div
-        className={`flex-1 flex flex-col min-h-screen transition-all duration-300 relative z-10 w-full min-w-0 ${
+        className={`flex-1 flex flex-col min-h-screen transition-all duration-300 relative z-10 w-full min-w-0 max-w-full ${
           sidebarCollapsed ? 'ml-0 lg:ml-24' : 'ml-0 lg:ml-72 sm:lg:ml-[284px]'
         }`}
       >
         <Header pageTitle={title} pageSubtitle={subtitle} />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 px-3 pt-2.5 pb-28 sm:p-6 sm:pb-28 lg:p-8 max-w-[1600px] w-full mx-auto min-w-0">
           {renderCurrentView()}
         </main>
       </div>
+
+      {/* Mobile-Only Floating iOS Glassmorphic Bottom Navbar & All-Modules Sheet */}
+      <MobileBottomNav />
     </div>
   );
 }
