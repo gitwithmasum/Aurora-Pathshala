@@ -129,10 +129,27 @@ export const Header: React.FC<HeaderProps> = ({
       <header className="glass-island-header rounded-full sm:rounded-3xl flex items-center justify-between gap-1.5 sm:gap-3 px-2.5 sm:px-5 py-2 sm:py-2.5 transition-all duration-300 shadow-xl w-full min-w-0">
         {/* Left: iOS-inspired Circular Sidebar Toggle & Minimalist Page Pod */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 sm:flex-initial">
-          {/* Circular iOS Sidebar Toggle Button */}
+          {/* Mobile Only (< lg): Aurora Pathshala Brand Logo Pod (replaces hamburger menu since Bottom Navbar is active) */}
           <button
+            type="button"
+            onClick={() => setActiveView('dashboard')}
+            className="flex lg:hidden w-8 h-8 rounded-full overflow-hidden ring-1 ring-cyan-400/45 bg-[#000317] p-0.5 items-center justify-center shadow-md active:scale-95 transition-all flex-shrink-0"
+            title="Aurora Pathshala — Go to Dashboard"
+            aria-label="Aurora Pathshala Home"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icon.png"
+              alt="Aurora Pathshala"
+              className="w-full h-full object-contain filter drop-shadow-[0_2px_8px_rgba(15,150,156,0.55)]"
+            />
+          </button>
+
+          {/* Desktop / Laptop Only (lg+): Circular iOS Sidebar Toggle Button */}
+          <button
+            type="button"
             onClick={() => setSidebarCollapsed((prev) => !prev)}
-            className="w-8 h-8 rounded-full glass-pill flex items-center justify-center hover:scale-105 active:scale-95 transition-all text-[var(--text-main)] shadow-sm flex-shrink-0"
+            className="hidden lg:flex w-8 h-8 rounded-full glass-pill items-center justify-center hover:scale-105 active:scale-95 transition-all text-[var(--text-main)] shadow-sm flex-shrink-0"
             title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
             aria-label="Toggle navigation sidebar"
           >
