@@ -335,3 +335,200 @@ export function getNextClassValue(currentClass: string): string {
   }
   return currentClass;
 }
+
+function escapeXml(value: string | number | undefined): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+export function exportStudentsToExcel(
+  students: Student[],
+  schoolName: string,
+  session: string
+): void {
+  const headers = [
+    { label: 'Admission ID', width: 90 },
+    { label: 'Roll', width: 55 },
+    { label: 'Student Name', width: 155 },
+    { label: 'Class', width: 65 },
+    { label: 'Section', width: 60 },
+    { label: 'Medium', width: 105 },
+    { label: 'Shift', width: 70 },
+    { label: 'Gender', width: 65 },
+    { label: 'Blood Group', width: 70 },
+    { label: 'Date of Birth', width: 85 },
+    { label: "Father's Name", width: 140 },
+    { label: "Mother's Name", width: 140 },
+    { label: 'Guardian Phone', width: 105 },
+    { label: 'Emergency Phone', width: 105 },
+    { label: 'Address', width: 185 },
+    { label: 'GPA', width: 55 },
+    { label: 'Attendance (%)', width: 85 },
+    { label: 'Total Fee (BDT)', width: 95 },
+    { label: 'Paid (BDT)', width: 90 },
+    { label: 'Due (BDT)', width: 90 },
+    { label: 'Scholarship', width: 120 },
+    { label: 'Transport Route', width: 130 },
+    { label: 'Status', width: 75 },
+  ];
+
+  const colXml = headers.map((h) => `<Column ss:AutoFitWidth="0" ss:Width="${h.width}"/>`).join('');
+
+  const headerRowXml = `<Row ss:Height="24">${headers
+    .map((h) => `<Cell ss:StyleID="Header"><Data ss:Type="String">${escapeXml(h.label)}</Data></Cell>`)
+    .join('')}</Row>`;
+
+  let totalBilled = 0;
+  let totalPaid = 0;
+  let totalDue = 0;
+
+  const dataRowsXml = students
+    .map((s, idx) => {
+      const stats = computeStudentAcademicStats(s);
+      const rowStyle = idx % 2 === 1 ? 'AltRow' : 'Cell';
+      const numStyle = idx % 2 === 1 ? 'AltNum' : 'Num';
+      const dueStyle = s.fees.balance > 0 ? 'DueCell' : numStyle;
+
+      totalBilled += s.fees.totalFee;
+      totalPaid += s.fees.paidAmount;
+      totalDue += s.fees.balance;
+
+      const strCell = (v: string | undefined) =>
+        `<Cell ss:StyleID="${rowStyle}"><Data ss:Type="String">${escapeXml(v || '')}</Data></Cell>`;
+      const numCell = (v: number, style = numStyle) =>
+        `<Cell ss:StyleID="${style}"><Data ss:Type="Number">${Number.isFinite(v) ? v : 0}</Data></Cell>`;
+
+      return `<Row ss:Height="20">${[
+        strCell(s.admissionNo),
+        strCell(s.roll),
+        strCell(s.name),
+        strCell(`Class ${s.class}`),
+        strCell(s.section),
+        strCell(s.medium || 'Bangla Medium'),
+        strCell(s.shift || 'Morning'),
+        strCell(s.gender),
+        strCell(s.bloodGroup || ''),
+        strCell(s.dateOfBirth),
+        strCell(s.fatherName),
+        strCell(s.motherName),
+        strCell(s.contact),
+        strCell(s.emergencyContact || s.contact),
+        strCell(s.address),
+        numCell(Number(stats.gpa)),
+        numCell(stats.avgAttendance),
+        numCell(s.fees.totalFee),
+        numCell(s.fees.paidAmount),
+        numCell(s.fees.balance, dueStyle),
+        strCell(s.scholarshipTag || 'Standard Tuition'),
+        strCell(s.transportRoute || 'Self / Guardian Drop'),
+        strCell(s.status),
+      ].join('')}</Row>`;
+    })
+    .join('');
+
+  const summaryRowXml = `<Row ss:Height="24">
+    <Cell ss:MergeAcross="16" ss:StyleID="TotalLabel"><Data ss:Type="String">TOTAL (${students.length} Students)</Data></Cell>
+    <Cell ss:StyleID="TotalNum"><Data ss:Type="Number">${totalBilled}</Data></Cell>
+    <Cell ss:StyleID="TotalNum"><Data ss:Type="Number">${totalPaid}</Data></Cell>
+    <Cell ss:StyleID="TotalNum"><Data ss:Type="Number">${totalDue}</Data></Cell>
+    <Cell ss:MergeAcross="2" ss:StyleID="TotalLabel"><Data ss:Type="String">Generated ${new Date().toLocaleDateString('en-GB')}</Data></Cell>
+  </Row>`;
+
+  const workbookXml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+  xmlns:o="urn:schemas-microsoft-com:office:office"
+  xmlns:x="urn:schemas-microsoft-com:office:excel"
+  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Styles>
+    <Style ss:ID="Title">
+      <Font ss:Bold="1" ss:Size="14" ss:Color="#FFFFFF"/>
+      <Interior ss:Color="#0F172A" ss:Pattern="Solid"/>
+      <Alignment ss:Horizontal="Left" ss:Vertical="Center"/>
+    </Style>
+    <Style ss:ID="Header">
+      <Font ss:Bold="1" ss:Size="10" ss:Color="#FFFFFF"/>
+      <Interior ss:Color="#0F766E" ss:Pattern="Solid"/>
+      <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+      <Borders>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#0D9488"/>
+      </Borders>
+    </Style>
+    <Style ss:ID="Cell">
+      <Font ss:Size="10" ss:Color="#0F172A"/>
+      <Alignment ss:Vertical="Center"/>
+      <Borders>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/>
+      </Borders>
+    </Style>
+    <Style ss:ID="AltRow">
+      <Font ss:Size="10" ss:Color="#0F172A"/>
+      <Interior ss:Color="#F8FAFC" ss:Pattern="Solid"/>
+      <Alignment ss:Vertical="Center"/>
+      <Borders>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/>
+      </Borders>
+    </Style>
+    <Style ss:ID="Num">
+      <Font ss:Size="10" ss:Color="#0F172A"/>
+      <Alignment ss:Horizontal="Right" ss:Vertical="Center"/>
+      <Borders>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/>
+      </Borders>
+    </Style>
+    <Style ss:ID="AltNum">
+      <Font ss:Size="10" ss:Color="#0F172A"/>
+      <Interior ss:Color="#F8FAFC" ss:Pattern="Solid"/>
+      <Alignment ss:Horizontal="Right" ss:Vertical="Center"/>
+      <Borders>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/>
+      </Borders>
+    </Style>
+    <Style ss:ID="DueCell">
+      <Font ss:Bold="1" ss:Size="10" ss:Color="#BE123C"/>
+      <Interior ss:Color="#FFF1F2" ss:Pattern="Solid"/>
+      <Alignment ss:Horizontal="Right" ss:Vertical="Center"/>
+      <Borders>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#FECDD3"/>
+      </Borders>
+    </Style>
+    <Style ss:ID="TotalLabel">
+      <Font ss:Bold="1" ss:Size="10" ss:Color="#0F766E"/>
+      <Interior ss:Color="#F0FDFA" ss:Pattern="Solid"/>
+      <Alignment ss:Horizontal="Right" ss:Vertical="Center"/>
+    </Style>
+    <Style ss:ID="TotalNum">
+      <Font ss:Bold="1" ss:Size="10" ss:Color="#0F172A"/>
+      <Interior ss:Color="#CCFBF1" ss:Pattern="Solid"/>
+      <Alignment ss:Horizontal="Right" ss:Vertical="Center"/>
+    </Style>
+  </Styles>
+  <Worksheet ss:Name="Students Directory">
+    <Table>
+      ${colXml}
+      <Row ss:Height="28">
+        <Cell ss:MergeAcross="${headers.length - 1}" ss:StyleID="Title">
+          <Data ss:Type="String">${escapeXml(schoolName)} — Students Directory (Session ${escapeXml(session)})</Data>
+        </Cell>
+      </Row>
+      ${headerRowXml}
+      ${dataRowsXml}
+      ${summaryRowXml}
+    </Table>
+  </Worksheet>
+</Workbook>`;
+
+  const blob = new Blob(['\uFEFF', workbookXml], {
+    type: 'application/vnd.ms-excel;charset=utf-8;',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `students-directory-${new Date().toISOString().split('T')[0]}.xls`;
+  a.click();
+  URL.revokeObjectURL(url);
+}

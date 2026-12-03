@@ -366,26 +366,38 @@ export const Sidebar: React.FC = () => {
             </button>
           )}
 
-          {/* School Brand Logo */}
+          {/* School Brand Logo — Click to Collapse / Expand Sidebar */}
         <div className="flex items-center justify-center mb-3 pt-1">
           {!sidebarCollapsed ? (
-            <div className="w-full flex items-center justify-center px-1">
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((prev) => !prev)}
+              title="Click to collapse sidebar"
+              aria-label="Collapse sidebar"
+              className="w-full flex items-center justify-center px-1 cursor-pointer rounded-2xl focus:outline-none focus:ring-2 focus:ring-cyan-400/40 group"
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/logos/aurora_pathshala_brand.png"
                 alt="Aurora Pathshala"
-                className="w-full h-auto max-h-24 sm:max-h-28 object-contain filter drop-shadow-[0_6px_20px_rgba(245,158,11,0.45)] transition-transform duration-300 hover:scale-105"
+                className="w-full h-auto max-h-24 sm:max-h-28 object-contain filter drop-shadow-[0_6px_20px_rgba(245,158,11,0.45)] transition-transform duration-300 group-hover:scale-105 active:scale-95"
               />
-            </div>
+            </button>
           ) : (
-            <div className="w-10 h-10 rounded-2xl overflow-hidden shadow-xl ring-2 ring-emerald-400/40 flex-shrink-0 hover:scale-110 active:scale-95 transition-all duration-300 relative group cursor-pointer bg-[#000317] flex items-center justify-center p-0.5" title="Aurora Pathshala">
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((prev) => !prev)}
+              title="Click to expand sidebar"
+              aria-label="Expand sidebar"
+              className="w-10 h-10 rounded-2xl overflow-hidden shadow-xl ring-2 ring-emerald-400/40 flex-shrink-0 hover:scale-110 active:scale-95 transition-all duration-300 relative group cursor-pointer bg-[#000317] flex items-center justify-center p-0.5 focus:outline-none focus:ring-2 focus:ring-cyan-400/60"
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/icon.png"
                 alt="Aurora Pathshala"
                 className="w-full h-full object-contain filter drop-shadow-[0_2px_10px_rgba(15,150,156,0.6)]"
               />
-            </div>
+            </button>
           )}
         </div>
 

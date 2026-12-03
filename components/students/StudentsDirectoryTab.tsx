@@ -9,6 +9,7 @@ import {
   Edit3,
   MessageSquare,
   Download,
+  FileSpreadsheet,
   LayoutGrid,
   List,
   Printer,
@@ -19,6 +20,7 @@ import { GlassSelect } from '@/components/ui/GlassSelect';
 import { formatBDPhoneForWhatsApp } from '@/components/fees/fees-store';
 import {
   computeStudentAcademicStats,
+  exportStudentsToExcel,
   getStatusPillStyle,
 } from '@/components/students/students-store';
 
@@ -40,7 +42,7 @@ export const StudentsDirectoryTab: React.FC<Props> = ({
   onCollectFee,
   onPrintIdCards,
 }) => {
-  const { students, schoolSettings } = useAcademic();
+  const { students, schoolSettings, currentSession } = useAcademic();
 
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
@@ -102,13 +104,17 @@ export const StudentsDirectoryTab: React.FC<Props> = ({
       s.status,
     ]);
     const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `students-directory-${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleExportExcel = () => {
+    exportStudentsToExcel(filteredStudents, schoolSettings.schoolName, currentSession);
   };
 
   const handleWhatsApp = (s: Student) => {
@@ -231,9 +237,20 @@ export const StudentsDirectoryTab: React.FC<Props> = ({
               type="button"
               onClick={handleExportCsv}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-sky-500/15 border border-sky-400/35 text-sky-400 hover:bg-sky-500 hover:text-white transition-all"
+              title="Download filtered students as CSV"
             >
               <Download className="w-3.5 h-3.5" />
               <span>CSV</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-emerald-500/15 border border-emerald-400/35 text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all"
+              title="Download formatted Microsoft Excel workbook (.xls)"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Excel</span>
             </button>
           </div>
         </div>
