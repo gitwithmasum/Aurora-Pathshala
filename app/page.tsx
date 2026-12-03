@@ -1,8 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import dynamic from 'next/dynamic';
-import { useAcademic } from '@/lib/academic-context';
+import { useAcademic, useSidebarState } from '@/lib/academic-context';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
@@ -51,8 +51,82 @@ const NoticeBoardView = dynamic(
   { loading: () => <ModuleSkeleton /> }
 );
 
+const ActiveModuleView = React.memo(({ activeView }: { activeView: string }) => {
+  switch (activeView) {
+    case 'dashboard':
+      return <AdministrativeDashboard />;
+    case 'student-profile':
+    case 'all-students':
+    case 'new-admission':
+    case 'admission-enquiry':
+    case 'passed-out':
+    case 'promotion':
+    case 'session-report':
+      return <AllStudentsView />;
+    case 'fee-structure':
+    case 'fee-collection':
+    case 'quick-fee-collect':
+    case 'whatsapp-reminder':
+    case 'fee-deletion-log':
+      return <FeeManagementView />;
+    case 'attendance':
+    case 'attendance-report':
+    case 'exams':
+    case 'marks-entry':
+    case 'class-result':
+    case 'subjects':
+    case 'class-subject-map':
+    case 'exam-schedule':
+      return <AcademicsView />;
+    case 'staff-management':
+    case 'salary-management':
+    case 'salary-report':
+      return <StaffManagementView />;
+    case 'expenses':
+    case 'financial-reports':
+    case 'income-vs-expense':
+      return <FinanceView />;
+    case 'notices':
+      return <NoticeBoardView />;
+    case 'admin-settings':
+    case 'system-settings':
+    case 'my-profile':
+    case 'password-change':
+      return <SchoolSettingsView />;
+    default:
+      return <AdministrativeDashboard />;
+  }
+});
+ActiveModuleView.displayName = 'ActiveModuleView';
+
 export default function Home() {
-  const { activeView, sidebarCollapsed, selectedStudent } = useAcademic();
+  const { activeView } = useAcademic();
+  const { sidebarCollapsed } = useSidebarState();
+
+  // Silently prefetch all secondary modules during browser idle time for 0ms instant tab switching
+  useEffect(() => {
+    const prefetchModules = () => {
+      void import('@/components/students/AllStudentsView');
+      void import('@/components/fees/FeeManagementView');
+      void import('@/components/academics/AcademicsView');
+      void import('@/components/finance/FinanceView');
+      void import('@/components/staff/StaffManagementView');
+      void import('@/components/notices/NoticeBoardView');
+      void import('@/components/settings/SchoolSettingsView');
+    };
+
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(prefetchModules, { timeout: 2200 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prefetchModules, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const getViewTitleAndSubtitle = () => {
     switch (activeView) {
@@ -128,53 +202,6 @@ export default function Home() {
 
   const { title, subtitle } = getViewTitleAndSubtitle();
 
-  const renderCurrentView = () => {
-    switch (activeView) {
-      case 'dashboard':
-        return <AdministrativeDashboard />;
-      case 'student-profile':
-      case 'all-students':
-      case 'new-admission':
-      case 'admission-enquiry':
-      case 'passed-out':
-      case 'promotion':
-      case 'session-report':
-        return <AllStudentsView />;
-      case 'fee-structure':
-      case 'fee-collection':
-      case 'quick-fee-collect':
-      case 'whatsapp-reminder':
-      case 'fee-deletion-log':
-        return <FeeManagementView />;
-      case 'attendance':
-      case 'attendance-report':
-      case 'exams':
-      case 'marks-entry':
-      case 'class-result':
-      case 'subjects':
-      case 'class-subject-map':
-      case 'exam-schedule':
-        return <AcademicsView />;
-      case 'staff-management':
-      case 'salary-management':
-      case 'salary-report':
-        return <StaffManagementView />;
-      case 'expenses':
-      case 'financial-reports':
-      case 'income-vs-expense':
-        return <FinanceView />;
-      case 'notices':
-        return <NoticeBoardView />;
-      case 'admin-settings':
-      case 'system-settings':
-      case 'my-profile':
-      case 'password-change':
-        return <SchoolSettingsView />;
-      default:
-        return <AdministrativeDashboard />;
-    }
-  };
-
   return (
     <div className="min-h-screen relative flex overflow-x-clip">
       {/* Background Ambience for Dark Themes */}
@@ -192,7 +219,7 @@ export default function Home() {
         <Header pageTitle={title} pageSubtitle={subtitle} />
 
         <main className="flex-1 px-3 pt-2.5 pb-28 sm:p-6 sm:pb-28 lg:p-8 max-w-[1600px] w-full mx-auto min-w-0">
-          {renderCurrentView()}
+          <ActiveModuleView activeView={activeView} />
         </main>
       </div>
 

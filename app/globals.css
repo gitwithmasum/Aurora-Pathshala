@@ -291,6 +291,12 @@ body {
   will-change: transform, opacity;
 }
 
+/* Skip off-screen paint work on long tables & lists for instant mobile scrolling */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
 /* Print styles for Report Cards, ID Cards and Receipts */
 @media print {
   body {

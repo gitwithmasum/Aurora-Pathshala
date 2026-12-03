@@ -273,7 +273,7 @@ export const GlassDatePicker: React.FC<GlassDatePickerProps> = ({
               transform: coords.openUp ? 'translateY(-100%)' : 'none',
               zIndex: 9999,
             }}
-            className="rounded-3xl p-4 border border-[var(--border-strong)] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.65),0_0_28px_-6px_rgba(15,150,156,0.38)] backdrop-blur-2xl animate-fade-in overflow-hidden select-none"
+            className="rounded-3xl p-4 border border-[var(--border-strong)] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.65),0_0_22px_-6px_rgba(15,150,156,0.32)] backdrop-blur-md animate-fade-in overflow-hidden select-none"
           >
             {/* Theme-matched frosted surface */}
             <div

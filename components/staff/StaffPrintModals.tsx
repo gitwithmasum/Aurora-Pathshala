@@ -95,7 +95,7 @@ export const StaffIdCardModal: React.FC<StaffIdCardModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-md animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 animate-fade-in">
       <div className="w-full max-w-md glass-floating rounded-[32px] p-6 space-y-5 border border-[var(--border-strong)] shadow-2xl">
         <div className="flex items-center justify-between">
           <div>
@@ -292,7 +292,7 @@ export const StaffPayslipModal: React.FC<StaffPayslipModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/65 backdrop-blur-md animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/65 animate-fade-in">
       <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto ios-scroll glass-floating rounded-[32px] p-6 sm:p-7 space-y-5 border border-[var(--border-strong)] shadow-2xl">
         <div className="flex items-center justify-between gap-3">
           <div>

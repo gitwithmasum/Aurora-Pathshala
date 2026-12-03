@@ -17,7 +17,7 @@ export const FeeSlipModal: React.FC<Props> = ({ student, isOpen, onClose }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 animate-fade-in">
       <div className="glass-panel w-full max-w-lg rounded-3xl p-6 shadow-2xl border border-[var(--border-subtle)] relative">
         <button
           onClick={onClose}

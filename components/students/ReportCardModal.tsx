@@ -21,7 +21,7 @@ export const ReportCardModal: React.FC<Props> = ({ student, isOpen, onClose }) =
   const overallPercentage = Math.round((totalObt / totalMax) * 100);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 animate-fade-in">
       <div className="glass-panel w-full max-w-2xl rounded-3xl p-6 sm:p-8 shadow-2xl border border-[var(--border-subtle)] relative max-h-[90vh] overflow-y-auto">
         <button
           onClick={onClose}

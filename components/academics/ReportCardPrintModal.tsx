@@ -278,7 +278,7 @@ export const ReportCardPrintModal: React.FC<ReportCardPrintModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/70 backdrop-blur-md animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/70 animate-fade-in">
       <div className="w-full max-w-4xl max-h-[92vh] overflow-y-auto ios-scroll glass-floating rounded-[32px] p-5 sm:p-7 space-y-5 border border-[var(--border-strong)] shadow-2xl">
         {/* Modal Top Controls */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

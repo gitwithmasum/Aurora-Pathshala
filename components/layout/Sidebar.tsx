@@ -37,7 +37,7 @@ import {
   UserCheck,
   ExternalLink,
 } from 'lucide-react';
-import { useAcademic } from '@/lib/academic-context';
+import { useAcademic, useSidebarState } from '@/lib/academic-context';
 
 interface BentoModule {
   id: string;
@@ -54,11 +54,10 @@ export const Sidebar: React.FC = () => {
   const {
     activeView,
     setActiveView,
-    sidebarCollapsed,
-    setSidebarCollapsed,
     schoolSettings,
     unreadNoticeCount,
   } = useAcademic();
+  const { sidebarCollapsed, setSidebarCollapsed } = useSidebarState();
 
   const [sidebarMode, setSidebarMode] = useState<'pods' | 'grid'>('pods');
   const [showFilterInput, setShowFilterInput] = useState(false);
@@ -632,7 +631,7 @@ export const Sidebar: React.FC = () => {
             {!sidebarCollapsed && (
               <div className="flex items-center justify-between px-2 pt-0.5 pb-1">
                 <div className="flex items-center space-x-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
                   <span className="text-[10px] font-black tracking-widest text-[var(--sidebar-muted)] uppercase">
                     MODULES // BENTO GRID
                   </span>
@@ -674,7 +673,7 @@ export const Sidebar: React.FC = () => {
                           </span>
                         )}
                         {isActive && !mod.badge && (
-                          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]" />
+                          <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
                         )}
                       </div>
 
@@ -755,7 +754,7 @@ export const Sidebar: React.FC = () => {
             {/* Campus & Web Portal row */}
             <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-white/10 text-[9px]">
               <div className="flex items-center space-x-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_6px_#34d399]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
                 <span className="font-bold text-emerald-300">Main Campus, Dhaka</span>
               </div>
               <a
@@ -797,7 +796,7 @@ export const Sidebar: React.FC = () => {
             ) : (
               <span className="text-base">🎓</span>
             )}
-            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#05161A] animate-pulse" />
+            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#05161A]" />
           </div>
         </div>
       )}

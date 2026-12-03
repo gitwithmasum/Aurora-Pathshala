@@ -415,7 +415,7 @@ export const AdministrativeDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveView('admin-settings')}
-              className="px-3 py-1.5 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-xl border border-white/20 text-[10.5px] font-bold text-white/90 hover:text-white flex items-center gap-1.5 transition-all shadow-lg"
+              className="px-3 py-1.5 rounded-full bg-black/45 hover:bg-black/65 border border-white/20 text-[10.5px] font-bold text-white/90 hover:text-white flex items-center gap-1.5 transition-colors shadow-lg"
               title="Edit School Name, Logo & Hero Banner in Settings"
             >
               <Sliders className="w-3 h-3 text-emerald-300" />
@@ -427,7 +427,7 @@ export const AdministrativeDashboard: React.FC = () => {
           <div className="relative z-10 w-full px-5 sm:px-8 py-6 flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-6">
             {/* Circular School Logo Pod */}
             <div className="relative flex-shrink-0">
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full p-1.5 bg-white/15 backdrop-blur-2xl ring-2 ring-cyan-300/45 shadow-[0_14px_38px_rgba(0,0,0,0.5)] flex items-center justify-center overflow-hidden transition-transform duration-300 group-hover:scale-105">
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full p-1.5 bg-white/15 backdrop-blur-sm ring-2 ring-cyan-300/45 shadow-[0_14px_38px_rgba(0,0,0,0.5)] flex items-center justify-center overflow-hidden transition-transform duration-200 group-hover:scale-105">
                 {schoolSettings.schoolLogoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -456,21 +456,21 @@ export const AdministrativeDashboard: React.FC = () => {
             {/* Institutional Text & Live Telemetry Strip */}
             <div className="min-w-0 flex-1 text-white space-y-2 sm:pr-44">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/35 backdrop-blur-md text-[10px] font-bold text-emerald-200">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/35 text-[10px] font-bold text-emerald-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 shadow-[0_0_6px_#6ee7b7]" />
                   <span>CAMPUS OS LIVE</span>
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-cyan-400/15 border border-cyan-300/30 backdrop-blur-md text-[10px] font-bold text-cyan-200">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-cyan-400/15 border border-cyan-300/30 text-[10px] font-bold text-cyan-200">
                   <Calendar className="w-3 h-3" />
                   <span>Session {currentSession}</span>
                 </span>
                 {schoolSettings.eiin && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/20 backdrop-blur-md text-[10px] font-mono font-bold text-white/90">
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/20 text-[10px] font-mono font-bold text-white/90">
                     EIIN: {schoolSettings.eiin}
                   </span>
                 )}
                 {schoolSettings.board && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/20 backdrop-blur-md text-[10px] font-semibold text-white/85">
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/20 text-[10px] font-semibold text-white/85">
                     {schoolSettings.board}
                   </span>
                 )}

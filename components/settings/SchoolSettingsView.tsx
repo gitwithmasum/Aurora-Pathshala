@@ -427,8 +427,13 @@ export const SchoolSettingsView: React.FC = () => {
                 </>
               ) : (
                 <div className="absolute inset-0 bg-gradient-to-br from-[#06292B] via-[#0B4F55] to-[#05161A]">
-                  <div className="absolute -top-12 -right-12 w-48 h-48 rounded-full bg-emerald-400/20 blur-2xl" />
-                  <div className="absolute -bottom-12 left-1/3 w-44 h-44 rounded-full bg-cyan-400/15 blur-2xl" />
+                  <div
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      background:
+                        'radial-gradient(circle 180px at 85% 15%, rgba(16,185,129,0.25), transparent 70%), radial-gradient(circle 180px at 32% 95%, rgba(34,211,238,0.2), transparent 70%)',
+                    }}
+                  />
                 </div>
               )}
 

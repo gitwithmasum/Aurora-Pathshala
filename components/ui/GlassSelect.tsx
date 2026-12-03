@@ -160,7 +160,7 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
               transform: coords.openUp ? 'translateY(-100%)' : 'none',
               zIndex: 9999,
             }}
-            className="rounded-2xl p-1.5 border border-[var(--border-strong)] shadow-[0_22px_55px_-12px_rgba(0,0,0,0.6),0_0_24px_-6px_rgba(15,150,156,0.35)] backdrop-blur-2xl animate-fade-in overflow-hidden"
+            className="rounded-2xl p-1.5 border border-[var(--border-strong)] shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6),0_0_20px_-6px_rgba(15,150,156,0.3)] backdrop-blur-md animate-fade-in overflow-hidden"
           >
             {/* Translucent frosted background layer matched to active theme */}
             <div

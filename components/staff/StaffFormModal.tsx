@@ -174,7 +174,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-md animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/65 animate-fade-in">
       <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto ios-scroll glass-floating rounded-[32px] p-6 sm:p-8 space-y-6 border border-[var(--border-strong)] shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">

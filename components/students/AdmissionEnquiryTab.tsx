@@ -291,7 +291,7 @@ export const AdmissionEnquiryTab: React.FC<Props> = ({
 
       {/* Add Enquiry Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-md animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 animate-fade-in">
           <div className="glass-panel w-full max-w-lg rounded-3xl p-6 border border-[var(--border-subtle)] shadow-2xl space-y-5 relative overflow-hidden">
             <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
 

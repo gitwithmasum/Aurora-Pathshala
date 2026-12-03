@@ -22,7 +22,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { useTheme } from '@/lib/theme-context';
-import { useAcademic } from '@/lib/academic-context';
+import { useAcademic, useSidebarState } from '@/lib/academic-context';
 
 interface HeaderProps {
   pageTitle?: string;
@@ -46,11 +46,10 @@ export const Header: React.FC<HeaderProps> = ({
     globalSearch,
     setGlobalSearch,
     currentUser,
-    sidebarCollapsed,
-    setSidebarCollapsed,
     setActiveView,
     activeView,
   } = useAcademic();
+  const { sidebarCollapsed, setSidebarCollapsed } = useSidebarState();
 
   const [showSessionMenu, setShowSessionMenu] = useState(false);
   const [showNotificationMenu, setShowNotificationMenu] = useState(false);
@@ -168,8 +167,8 @@ export const Header: React.FC<HeaderProps> = ({
               {pageTitle}
             </h1>
 
-            {/* Pulsing Active Status Dot */}
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_6px_#34d399] flex-shrink-0" />
+            {/* Active Status Dot (Static crisp glow — zero idle GPU wakeups) */}
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399] flex-shrink-0" />
           </div>
         </div>
 
@@ -312,7 +311,7 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Bell className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               {unreadNoticeCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-gradient-to-tr from-rose-500 to-red-400 text-white text-[9px] font-black rounded-full flex items-center justify-center shadow-lg shadow-rose-500/50 animate-pulse">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-gradient-to-tr from-rose-500 to-red-400 text-white text-[9px] font-black rounded-full flex items-center justify-center shadow-lg shadow-rose-500/50">
                   {unreadNoticeCount}
                 </span>
               )}

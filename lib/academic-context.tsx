@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { Student, SchoolSettings, UserProfile, NoticeItem } from '@/types';
 import {
   initialSchoolSettings,
@@ -103,11 +103,15 @@ interface AcademicContextType {
   setLanguage: (lang: 'en' | 'bn') => void;
   globalSearch: string;
   setGlobalSearch: (search: string) => void;
+}
+
+interface SidebarContextType {
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (collapsed: boolean | ((prev: boolean) => boolean)) => void;
 }
 
 const AcademicContext = createContext<AcademicContextType | undefined>(undefined);
+const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
 
 export function AcademicProvider({ children }: { children: React.ReactNode }) {
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings>(initialSchoolSettings);
@@ -294,81 +298,90 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
     return visible;
   }, [allSessions, autoDetectedSession]);
 
-  const setCurrentSession = (session: string) => {
+  const setCurrentSession = useCallback((session: string) => {
     setCurrentSessionState(session);
     // Unarchive if user explicitly selects an archived session
     setArchivedSessions((prev) => prev.filter((s) => s !== session));
-  };
+  }, []);
 
-  const setSessionStartMonth = (mode: SessionStartMonth) => {
+  const setSessionStartMonth = useCallback((mode: SessionStartMonth) => {
     setSessionStartMonthState(mode);
     const nextAutoCurrent = formatSessionLabel(getCurrentAcademicStartYear(mode), mode);
     setCurrentSessionState(nextAutoCurrent);
-  };
+  }, []);
 
-  const addCustomSession = (rawInput: string): { ok: boolean; error?: string } => {
-    const cleaned = rawInput.trim();
-    if (!cleaned) {
-      return { ok: false, error: 'Please enter a session (e.g. 2029-30 or 2029).' };
-    }
-    const validPattern = /^(\d{4}-\d{2}|\d{4}|\d{4}-\d{4})$/;
-    if (!validPattern.test(cleaned)) {
-      return { ok: false, error: 'Use format YYYY-YY (e.g. 2029-30) or YYYY (e.g. 2029).' };
-    }
-    const exists = allSessions.some((s) => s.id.toLowerCase() === cleaned.toLowerCase());
-    if (exists) {
-      // If archived, restore it cleanly
-      if (archivedSessions.includes(cleaned)) {
-        setArchivedSessions((prev) => prev.filter((s) => s !== cleaned));
-        return { ok: true };
+  const addCustomSession = useCallback(
+    (rawInput: string): { ok: boolean; error?: string } => {
+      const cleaned = rawInput.trim();
+      if (!cleaned) {
+        return { ok: false, error: 'Please enter a session (e.g. 2029-30 or 2029).' };
       }
-      return { ok: false, error: `Session "${cleaned}" already exists.` };
-    }
-    setCustomSessions((prev) => [cleaned, ...prev]);
-    return { ok: true };
-  };
+      const validPattern = /^(\d{4}-\d{2}|\d{4}|\d{4}-\d{4})$/;
+      if (!validPattern.test(cleaned)) {
+        return { ok: false, error: 'Use format YYYY-YY (e.g. 2029-30) or YYYY (e.g. 2029).' };
+      }
+      const exists = allSessions.some((s) => s.id.toLowerCase() === cleaned.toLowerCase());
+      if (exists) {
+        if (archivedSessions.includes(cleaned)) {
+          setArchivedSessions((prev) => prev.filter((s) => s !== cleaned));
+          return { ok: true };
+        }
+        return { ok: false, error: `Session "${cleaned}" already exists.` };
+      }
+      setCustomSessions((prev) => [cleaned, ...prev]);
+      return { ok: true };
+    },
+    [allSessions, archivedSessions]
+  );
 
-  const removeCustomSession = (session: string) => {
-    setCustomSessions((prev) => prev.filter((s) => s !== session));
-    setPinnedSessions((prev) => prev.filter((s) => s !== session));
-    setArchivedSessions((prev) => prev.filter((s) => s !== session));
-    if (currentSession === session) {
-      setCurrentSessionState(autoDetectedSession);
-    }
-  };
+  const removeCustomSession = useCallback(
+    (session: string) => {
+      setCustomSessions((prev) => prev.filter((s) => s !== session));
+      setPinnedSessions((prev) => prev.filter((s) => s !== session));
+      setArchivedSessions((prev) => prev.filter((s) => s !== session));
+      if (currentSession === session) {
+        setCurrentSessionState(autoDetectedSession);
+      }
+    },
+    [currentSession, autoDetectedSession]
+  );
 
-  const togglePinSession = (session: string) => {
+  const togglePinSession = useCallback((session: string) => {
     setPinnedSessions((prev) =>
       prev.includes(session) ? prev.filter((s) => s !== session) : [...prev, session]
     );
-  };
+  }, []);
 
-  const toggleArchiveSession = (session: string) => {
-    setArchivedSessions((prev) => {
-      const isCurrentlyArchived = prev.includes(session);
-      if (isCurrentlyArchived) {
-        return prev.filter((s) => s !== session);
-      }
-      // Don't allow archiving the only remaining visible session
-      if (sessions.length <= 1 && sessions.includes(session)) {
-        return prev;
-      }
-      const next = [...prev, session];
-      if (currentSession === session) {
-        const fallback = sessions.find((s) => s !== session) || autoDetectedSession;
-        setCurrentSessionState(fallback);
-      }
-      return next;
-    });
-  };
+  const toggleArchiveSession = useCallback(
+    (session: string) => {
+      setArchivedSessions((prev) => {
+        const isCurrentlyArchived = prev.includes(session);
+        if (isCurrentlyArchived) {
+          return prev.filter((s) => s !== session);
+        }
+        if (sessions.length <= 1 && sessions.includes(session)) {
+          return prev;
+        }
+        const next = [...prev, session];
+        if (currentSession === session) {
+          const fallback = sessions.find((s) => s !== session) || autoDetectedSession;
+          setCurrentSessionState(fallback);
+        }
+        return next;
+      });
+    },
+    [sessions, currentSession, autoDetectedSession]
+  );
 
-  const resetSessionsToAuto = () => {
+  const resetSessionsToAuto = useCallback(() => {
     setAutoGenerateSessions(true);
     setCustomSessions([]);
     setPinnedSessions([]);
     setArchivedSessions([]);
-    setCurrentSessionState(formatSessionLabel(getCurrentAcademicStartYear(sessionStartMonth), sessionStartMonth));
-  };
+    setCurrentSessionState(
+      formatSessionLabel(getCurrentAcademicStartYear(sessionStartMonth), sessionStartMonth)
+    );
+  }, [sessionStartMonth]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -381,7 +394,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const updateSchoolSettings = (settings: Partial<SchoolSettings>) => {
+  const updateSchoolSettings = useCallback((settings: Partial<SchoolSettings>) => {
     setSchoolSettings((prev) => {
       const next = { ...prev, ...settings };
       try {
@@ -391,146 +404,215 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
       }
       return next;
     });
-  };
+  }, []);
 
-  const persistNotices = (next: NoticeItem[]) => {
+  const persistNotices = useCallback((next: NoticeItem[]) => {
     try {
       localStorage.setItem(NOTICES_STORAGE_KEY, JSON.stringify(next));
     } catch {
       // Ignore storage quota errors
     }
-  };
+  }, []);
 
   const unreadNoticeCount = useMemo(
     () => notices.filter((n) => !n.isArchived && !n.isRead).length,
     [notices]
   );
 
-  const addNotice = (notice: NoticeItem) => {
-    setNotices((prev) => {
-      const next = [notice, ...prev];
-      persistNotices(next);
-      return next;
-    });
-  };
-
-  const updateNotice = (updated: NoticeItem) => {
-    setNotices((prev) => {
-      const next = prev.map((n) => (n.id === updated.id ? updated : n));
-      persistNotices(next);
-      return next;
-    });
-  };
-
-  const deleteNotice = (id: string) => {
-    setNotices((prev) => {
-      const next = prev.filter((n) => n.id !== id);
-      persistNotices(next);
-      return next;
-    });
-  };
-
-  const togglePinNotice = (id: string) => {
-    setNotices((prev) => {
-      const next = prev.map((n) => (n.id === id ? { ...n, isPinned: !n.isPinned } : n));
-      persistNotices(next);
-      return next;
-    });
-  };
-
-  const toggleArchiveNotice = (id: string) => {
-    setNotices((prev) => {
-      const next = prev.map((n) =>
-        n.id === id ? { ...n, isArchived: !n.isArchived, isPinned: n.isArchived ? n.isPinned : false } : n
-      );
-      persistNotices(next);
-      return next;
-    });
-  };
-
-  const markNoticeRead = (id: string) => {
-    setNotices((prev) => {
-      let changed = false;
-      const next = prev.map((n) => {
-        if (n.id === id && !n.isRead) {
-          changed = true;
-          return { ...n, isRead: true, views: (n.views || 0) + 1 };
-        }
-        return n;
+  const addNotice = useCallback(
+    (notice: NoticeItem) => {
+      setNotices((prev) => {
+        const next = [notice, ...prev];
+        persistNotices(next);
+        return next;
       });
-      if (changed) persistNotices(next);
-      return next;
-    });
-  };
+    },
+    [persistNotices]
+  );
 
-  const markAllNoticesRead = () => {
+  const updateNotice = useCallback(
+    (updated: NoticeItem) => {
+      setNotices((prev) => {
+        const next = prev.map((n) => (n.id === updated.id ? updated : n));
+        persistNotices(next);
+        return next;
+      });
+    },
+    [persistNotices]
+  );
+
+  const deleteNotice = useCallback(
+    (id: string) => {
+      setNotices((prev) => {
+        const next = prev.filter((n) => n.id !== id);
+        persistNotices(next);
+        return next;
+      });
+    },
+    [persistNotices]
+  );
+
+  const togglePinNotice = useCallback(
+    (id: string) => {
+      setNotices((prev) => {
+        const next = prev.map((n) => (n.id === id ? { ...n, isPinned: !n.isPinned } : n));
+        persistNotices(next);
+        return next;
+      });
+    },
+    [persistNotices]
+  );
+
+  const toggleArchiveNotice = useCallback(
+    (id: string) => {
+      setNotices((prev) => {
+        const next = prev.map((n) =>
+          n.id === id
+            ? { ...n, isArchived: !n.isArchived, isPinned: n.isArchived ? n.isPinned : false }
+            : n
+        );
+        persistNotices(next);
+        return next;
+      });
+    },
+    [persistNotices]
+  );
+
+  const markNoticeRead = useCallback(
+    (id: string) => {
+      setNotices((prev) => {
+        let changed = false;
+        const next = prev.map((n) => {
+          if (n.id === id && !n.isRead) {
+            changed = true;
+            return { ...n, isRead: true, views: (n.views || 0) + 1 };
+          }
+          return n;
+        });
+        if (changed) persistNotices(next);
+        return next;
+      });
+    },
+    [persistNotices]
+  );
+
+  const markAllNoticesRead = useCallback(() => {
     setNotices((prev) => {
       const next = prev.map((n) => ({ ...n, isRead: true }));
       persistNotices(next);
       return next;
     });
-  };
+  }, [persistNotices]);
 
-  const addNewStudent = (newStd: Student) => {
+  const addNewStudent = useCallback((newStd: Student) => {
     setStudents((prev) => [newStd, ...prev]);
     setSelectedStudent(newStd);
-  };
+  }, []);
 
-  const updateStudent = (updated: Student) => {
+  const updateStudent = useCallback((updated: Student) => {
     setStudents((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
-    if (selectedStudent.id === updated.id) {
-      setSelectedStudent(updated);
-    }
-  };
+    setSelectedStudent((prev) => (prev.id === updated.id ? updated : prev));
+  }, []);
+
+  const academicValue = useMemo<AcademicContextType>(
+    () => ({
+      schoolSettings,
+      updateSchoolSettings,
+      currentUser,
+      currentSession,
+      setCurrentSession,
+      sessions,
+      allSessions,
+      autoDetectedSession,
+      sessionStartMonth,
+      setSessionStartMonth,
+      autoGenerateSessions,
+      setAutoGenerateSessions,
+      pinnedSessions,
+      addCustomSession,
+      removeCustomSession,
+      togglePinSession,
+      toggleArchiveSession,
+      resetSessionsToAuto,
+      notices,
+      unreadNoticeCount,
+      addNotice,
+      updateNotice,
+      deleteNotice,
+      togglePinNotice,
+      toggleArchiveNotice,
+      markNoticeRead,
+      markAllNoticesRead,
+      students,
+      selectedStudent,
+      setSelectedStudent,
+      addNewStudent,
+      updateStudent,
+      activeView,
+      setActiveView,
+      language,
+      setLanguage,
+      globalSearch,
+      setGlobalSearch,
+    }),
+    [
+      schoolSettings,
+      updateSchoolSettings,
+      currentUser,
+      currentSession,
+      setCurrentSession,
+      sessions,
+      allSessions,
+      autoDetectedSession,
+      sessionStartMonth,
+      setSessionStartMonth,
+      autoGenerateSessions,
+      pinnedSessions,
+      addCustomSession,
+      removeCustomSession,
+      togglePinSession,
+      toggleArchiveSession,
+      resetSessionsToAuto,
+      notices,
+      unreadNoticeCount,
+      addNotice,
+      updateNotice,
+      deleteNotice,
+      togglePinNotice,
+      toggleArchiveNotice,
+      markNoticeRead,
+      markAllNoticesRead,
+      students,
+      selectedStudent,
+      addNewStudent,
+      updateStudent,
+      activeView,
+      language,
+      globalSearch,
+    ]
+  );
+
+  const sidebarValue = useMemo<SidebarContextType>(
+    () => ({
+      sidebarCollapsed,
+      setSidebarCollapsed,
+    }),
+    [sidebarCollapsed]
+  );
 
   return (
-    <AcademicContext.Provider
-      value={{
-        schoolSettings,
-        updateSchoolSettings,
-        currentUser,
-        currentSession,
-        setCurrentSession,
-        sessions,
-        allSessions,
-        autoDetectedSession,
-        sessionStartMonth,
-        setSessionStartMonth,
-        autoGenerateSessions,
-        setAutoGenerateSessions,
-        pinnedSessions,
-        addCustomSession,
-        removeCustomSession,
-        togglePinSession,
-        toggleArchiveSession,
-        resetSessionsToAuto,
-        notices,
-        unreadNoticeCount,
-        addNotice,
-        updateNotice,
-        deleteNotice,
-        togglePinNotice,
-        toggleArchiveNotice,
-        markNoticeRead,
-        markAllNoticesRead,
-        students,
-        selectedStudent,
-        setSelectedStudent,
-        addNewStudent,
-        updateStudent,
-        activeView,
-        setActiveView,
-        language,
-        setLanguage,
-        globalSearch,
-        setGlobalSearch,
-        sidebarCollapsed,
-        setSidebarCollapsed,
-      }}
-    >
-      {children}
+    <AcademicContext.Provider value={academicValue}>
+      <SidebarContext.Provider value={sidebarValue}>{children}</SidebarContext.Provider>
     </AcademicContext.Provider>
   );
+}
+
+export function useSidebarState() {
+  const ctx = useContext(SidebarContext);
+  if (!ctx) {
+    throw new Error('useSidebarState must be used within an AcademicProvider');
+  }
+  return ctx;
 }
 
 export function useAcademic() {
