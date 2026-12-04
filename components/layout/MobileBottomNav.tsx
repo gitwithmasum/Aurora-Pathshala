@@ -26,7 +26,6 @@ import {
   X,
   Sparkles,
   UserCircle2,
-  KeyRound,
 } from 'lucide-react';
 import { useAcademic } from '@/lib/academic-context';
 
@@ -218,7 +217,7 @@ export const MobileBottomNav: React.FC = React.memo(() => {
       ],
     },
     {
-      title: 'Account & Aurora Annex',
+      title: 'Account & Profile',
       accentText: 'text-cyan-400',
       dotColor: 'bg-cyan-400',
       cardIdle:
@@ -228,7 +227,6 @@ export const MobileBottomNav: React.FC = React.memo(() => {
       iconGrad: 'bg-gradient-to-tr from-cyan-500 to-emerald-400 text-white shadow-sm shadow-cyan-500/30',
       items: [
         { id: 'my-profile', label: 'Aurora Annex', icon: UserCircle2 },
-        { id: 'password-change', label: 'Password & PIN', icon: KeyRound },
       ],
     },
   ];

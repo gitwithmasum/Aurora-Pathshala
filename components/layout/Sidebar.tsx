@@ -24,8 +24,6 @@ import {
   Briefcase,
   Sliders,
   ShieldCheck,
-  KeyRound,
-  LogOut,
   Sparkles,
   Check,
   Rows3,
@@ -60,20 +58,16 @@ export const Sidebar: React.FC = () => {
     unreadNoticeCount,
   } = useAcademic();
   const { sidebarCollapsed, setSidebarCollapsed } = useSidebarState();
-  const { signOut, activeSchool, syncStatus } = useAuth();
+  const { activeSchool, syncStatus } = useAuth();
 
   const [sidebarMode, setSidebarMode] = useState<'pods' | 'grid'>('pods');
   const [showFilterInput, setShowFilterInput] = useState(false);
   const [filterQuery, setFilterQuery] = useState('');
 
   const handleNavClick = (id: string) => {
-    if (id === 'logout') {
-      void signOut();
-    } else {
-      setActiveView(id);
-      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-        setSidebarCollapsed(true);
-      }
+    setActiveView(id);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setSidebarCollapsed(true);
     }
   };
 
@@ -324,8 +318,6 @@ export const Sidebar: React.FC = () => {
       group: 'ACCOUNT',
       items: [
         { id: 'my-profile', label: 'Aurora Annex', icon: UserCircle2 },
-        { id: 'password-change', label: 'Password Change', icon: KeyRound },
-        { id: 'logout', label: 'Logout', icon: LogOut, isDanger: true },
       ],
     },
   ];
@@ -601,8 +593,6 @@ export const Sidebar: React.FC = () => {
                           className={`w-full flex items-center px-3.5 py-1.5 rounded-xl text-xs transition-[background-color,border-color,color] duration-150 group ${
                             isActive
                               ? 'bg-[var(--sidebar-active)] text-white font-bold shadow-md border border-white/20'
-                              : item.isDanger
-                              ? 'text-red-400 hover:bg-red-500/15 border border-transparent'
                               : 'text-[var(--sidebar-text)] hover:bg-white/10 border border-transparent'
                           }`}
                           title={item.label}
