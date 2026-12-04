@@ -17,7 +17,7 @@ const AuroraScholarWorkspace = dynamic(
       <div className="min-h-screen relative flex items-center justify-center p-6 overflow-x-clip">
         <AuroraBackground />
         <div className="relative z-10 glass-panel rounded-[28px] px-7 py-6 text-center max-w-xs w-full space-y-2">
-          <p className="text-sm font-black text-[var(--text-main)]">Aurora Scholar Portal</p>
+          <p className="text-sm font-black text-[var(--text-main)]">Aurora Annex</p>
           <p className="text-[11px] text-[var(--text-muted)]">Loading your personal campus...</p>
         </div>
       </div>
@@ -57,9 +57,9 @@ function StudentPortalGate() {
             />
           </div>
           <div>
-            <p className="text-sm font-black text-[var(--text-main)]">Student &amp; Parent Portal</p>
+            <p className="text-sm font-black text-[var(--text-main)]">Aurora Annex</p>
             <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-              Connecting secure scholar session...
+              Connecting secure student session...
             </p>
           </div>
         </div>

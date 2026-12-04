@@ -133,7 +133,7 @@ export const StudentPortalLoginView: React.FC<StudentPortalLoginViewProps> = ({
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/35">
                 <GraduationCap className="w-3.5 h-3.5" />
-                <span>Exclusive Student &amp; Parent Portal</span>
+                <span>Aurora Annex • Student &amp; Parent</span>
               </div>
               <p className="text-[11.5px] text-[var(--text-muted)]">
                 Access your Attendance, Results, Fee Receipts &amp; Digital Smart ID
@@ -256,10 +256,10 @@ export const StudentPortalLoginView: React.FC<StudentPortalLoginViewProps> = ({
             >
               <span>
                 {busy
-                  ? 'Verifying Scholar Access...'
+                  ? 'Entering Aurora Annex...'
                   : roleView === 'parent'
-                  ? 'Enter Parent Portal'
-                  : 'Enter Student Portal'}
+                  ? 'Enter Aurora Annex (Parent)'
+                  : 'Enter Aurora Annex'}
               </span>
               <ArrowRight className="w-4 h-4" />
             </button>

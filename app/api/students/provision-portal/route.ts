@@ -69,7 +69,7 @@ function buildWelcomeEmailHtml(params: {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>${sName} — Student Portal Access Pass</title>
+    <title>${sName} — Aurora Annex Access Pass</title>
   </head>
   <body style="margin:0;padding:28px 14px;background-color:#030d14;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,sans-serif;color:#e2f4ff;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;border-collapse:collapse;">
@@ -84,7 +84,7 @@ function buildWelcomeEmailHtml(params: {
             <div style="padding:28px 28px 20px;text-align:center;border-bottom:1px solid rgba(56,189,248,0.16);">
               <img src="${brandLogoUrl}" alt="Aurora Pathshala" style="height:46px;width:auto;display:inline-block;margin-bottom:14px;" />
               <div style="display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.35);font-size:10px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:#7dd3fc;">
-                DIGITAL SCHOLAR ACCESS PASS
+                AURORA ANNEX • ACCESS PASS
               </div>
               <h1 style="margin:12px 0 4px;font-size:22px;font-weight:900;letter-spacing:-0.3px;color:#ffffff;">
                 ${sName}
@@ -97,7 +97,7 @@ function buildWelcomeEmailHtml(params: {
             <!-- Body & Neon Credential Matrix -->
             <div style="padding:24px 28px 28px;">
               <p style="margin:0 0 18px;font-size:13.5px;line-height:1.65;color:#cbd5e1;text-align:center;">
-                Your private <strong style="color:#ffffff;">Student &amp; Parent Portal</strong> is now live. Sign in anytime to view your <span style="color:#34d399;font-weight:600;">Attendance</span>, <span style="color:#38bdf8;font-weight:600;">Exam Results &amp; GPA</span>, <span style="color:#fbbf24;font-weight:600;">Fee Receipts</span>, and <span style="color:#a78bfa;font-weight:600;">Smart Digital ID Card</span>.
+                Your private <strong style="color:#ffffff;">Aurora Annex</strong> portal is now live. Sign in anytime to view your <span style="color:#34d399;font-weight:600;">Attendance</span>, <span style="color:#38bdf8;font-weight:600;">Exam Results &amp; GPA</span>, <span style="color:#fbbf24;font-weight:600;">Fee Receipts</span>, and <span style="color:#a78bfa;font-weight:600;">Smart Digital ID Card</span>.
               </p>
 
               <!-- 3-Row Futuristic Access Card -->
@@ -130,7 +130,7 @@ function buildWelcomeEmailHtml(params: {
               <!-- Futuristic Primary CTA Button -->
               <div style="text-align:center;margin:0 0 18px;">
                 <a href="${safeStudentUrl}" style="display:inline-block;background:linear-gradient(135deg,#0ea5e9 0%,#10b981 100%);color:#ffffff;text-decoration:none;font-weight:800;font-size:14px;letter-spacing:0.2px;padding:14px 32px;border-radius:999px;box-shadow:0 10px 26px rgba(14,165,233,0.35);">
-                  Launch Student Portal &rarr;
+                  Launch Aurora Annex &rarr;
                 </a>
               </div>
 
@@ -366,7 +366,7 @@ export async function POST(req: NextRequest) {
             body: JSON.stringify({
               from: resendFrom,
               to: [studentEmail],
-              subject: `${schoolName} — Your Student Portal Login Details (${admissionNo})`,
+              subject: `${schoolName} — Your Aurora Annex Login Details (${admissionNo})`,
               html: buildWelcomeEmailHtml({
                 schoolName,
                 studentName,

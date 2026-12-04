@@ -503,17 +503,17 @@ export const StudentAdmissionModal: React.FC<Props> = ({
     const stuCls = creds.studentClass || studentClass;
     const stuSec = creds.section || section;
     return [
-      `✨ ${sName.toUpperCase()} — DIGITAL SCHOLAR ACCESS PASS ✨`,
+      `✨ ${sName.toUpperCase()} — AURORA ANNEX ACCESS PASS ✨`,
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
-      `🎓 Scholar: ${stuName}`,
+      `🎓 Student: ${stuName}`,
       `📚 Class: Class ${stuCls} • Section ${stuSec}`,
       ``,
-      `🔐 STUDENT PORTAL CREDENTIALS`,
+      `🔐 AURORA ANNEX CREDENTIALS`,
       `• School Code     : ${creds.schoolCode}`,
       `• Student ID      : ${creds.admissionNo}`,
       `• Portal Code/PIN : ${creds.portalPin}`,
       ``,
-      `🚀 Direct Student Portal Link (1-Tap Auto-Fill):`,
+      `🚀 Direct Aurora Annex Link (1-Tap Auto-Fill):`,
       `${creds.portalUrl}`,
       ``,
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
@@ -536,7 +536,7 @@ export const StudentAdmissionModal: React.FC<Props> = ({
     if (!creds) return;
     const sName = activeSchool?.schoolName || schoolSettings.schoolName;
     const subject = encodeURIComponent(
-      `${sName} — Student Portal Login Details (${creds.admissionNo})`
+      `${sName} — Aurora Annex Login Details (${creds.admissionNo})`
     );
     const body = encodeURIComponent(buildCredentialShareText());
     window.open(`mailto:${encodeURIComponent(creds.studentEmail || '')}?subject=${subject}&body=${body}`, '_blank');

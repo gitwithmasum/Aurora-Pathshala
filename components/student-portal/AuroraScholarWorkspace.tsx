@@ -216,7 +216,7 @@ export const AuroraScholarWorkspace: React.FC = () => {
   }[] = [
     {
       id: 'home',
-      label: 'Scholar Home',
+      label: 'Aurora Annex',
       short: 'Home',
       icon: LayoutDashboard,
       accent: 'from-sky-500 to-cyan-400',
@@ -244,8 +244,8 @@ export const AuroraScholarWorkspace: React.FC = () => {
     },
     {
       id: 'annex',
-      label: 'Notices & Annex',
-      short: 'Annex',
+      label: 'Notices & Profile',
+      short: 'Profile',
       icon: UserCircle2,
       accent: 'from-cyan-500 to-emerald-400',
       badge: unreadScholarNotices,
@@ -314,7 +314,7 @@ export const AuroraScholarWorkspace: React.FC = () => {
         <nav className="flex-1 overflow-y-auto ios-scroll p-3 space-y-1.5">
           <p className="px-3 pb-1 text-[9.5px] font-black uppercase tracking-widest text-[var(--sidebar-muted)] flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-            <span>SCHOLAR PORTAL</span>
+            <span>AURORA ANNEX</span>
           </p>
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -361,7 +361,7 @@ export const AuroraScholarWorkspace: React.FC = () => {
             <p className="text-[9.5px] font-mono text-emerald-300 flex items-center gap-1.5 mt-0.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
               <span>
-                {syncStatus === 'synced' ? 'Cloud Live' : 'Scholar Session'} • {currentSession}
+                {syncStatus === 'synced' ? 'Cloud Live' : 'Aurora Annex'} • {currentSession}
               </span>
             </p>
           </div>
@@ -663,7 +663,7 @@ export const AuroraScholarWorkspace: React.FC = () => {
                 <div className="glass-panel rounded-3xl p-5 space-y-3.5">
                   <h2 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
                     <GraduationCap className="w-4 h-4 text-[var(--primary)]" />
-                    <span>Quick Scholar Dock</span>
+                    <span>Aurora Annex Quick Dock</span>
                   </h2>
                   <div className="grid grid-cols-2 gap-2.5 text-xs">
                     {[
