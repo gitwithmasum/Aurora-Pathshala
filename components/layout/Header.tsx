@@ -20,10 +20,6 @@ import {
   ShieldCheck,
   Star,
   SlidersHorizontal,
-  Cloud,
-  CloudOff,
-  RefreshCw,
-  Building2,
   LogIn,
   LogOut,
   Check,
@@ -476,126 +472,115 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
 
             {showUserMenu && (
-              <div className="absolute right-0 mt-2 w-64 rounded-2xl glass-floating py-2 z-50 shadow-2xl border border-[var(--border-subtle)] text-xs text-[var(--text-main)] animate-fade-in">
-                <div className="px-3.5 py-2 border-b border-[var(--border-subtle)]">
+              <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-[var(--bg-card-solid)] z-50 shadow-2xl border border-[var(--border-subtle)] text-xs text-[var(--text-main)] animate-fade-in overflow-hidden">
+                {/* Ultra-Minimal Identity Header */}
+                <div className="px-3.5 py-2.5 border-b border-[var(--border-subtle)]">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-bold truncate">{currentUser.name}</p>
-                    <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-[var(--primary)]/15 text-[var(--primary)] flex-shrink-0">
-                      {displayRole}
-                    </span>
+                    <p className="font-bold text-xs truncate">{currentUser.name}</p>
+                    <span
+                      className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                        syncStatus === 'synced'
+                          ? 'bg-emerald-400 shadow-[0_0_6px_#34d399]'
+                          : syncStatus === 'syncing' || syncStatus === 'connecting'
+                          ? 'bg-cyan-400 shadow-[0_0_6px_#22d3ee]'
+                          : 'bg-amber-400'
+                      }`}
+                      title={
+                        syncStatus === 'synced'
+                          ? 'Cloud Live • Instant Sync'
+                          : syncStatus === 'demo'
+                          ? 'Interactive Demo Mode'
+                          : 'Syncing'
+                      }
+                    />
                   </div>
                   <p className="text-[10px] text-[var(--text-muted)] truncate mt-0.5">
                     {currentUser.email}
                   </p>
-                  {/* Live Cloud Sync Status Pill */}
-                  <div className="mt-2 flex items-center gap-1.5 text-[10px] font-bold px-2 py-1 rounded-xl bg-black/5 dark:bg-white/5 border border-[var(--border-subtle)]">
-                    {syncStatus === 'synced' ? (
-                      <>
-                        <Cloud className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
-                        <span className="text-emerald-400">Cloud Live • Instant Sync</span>
-                      </>
-                    ) : syncStatus === 'syncing' || syncStatus === 'connecting' ? (
-                      <>
-                        <RefreshCw className="w-3.5 h-3.5 text-cyan-400 animate-spin flex-shrink-0" />
-                        <span className="text-cyan-400">Syncing Cloud Workspace...</span>
-                      </>
-                    ) : syncStatus === 'demo' ? (
-                      <>
-                        <Cloud className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
-                        <span className="text-amber-400">Interactive Demo Mode</span>
-                      </>
-                    ) : (
-                      <>
-                        <CloudOff className="w-3.5 h-3.5 text-[var(--text-muted)] flex-shrink-0" />
-                        <span className="text-[var(--text-muted)]">Offline Local Cache</span>
-                      </>
-                    )}
-                  </div>
+                  {activeSchool && (
+                    <p className="text-[10px] text-[var(--primary)] font-semibold truncate mt-1">
+                      {activeSchool.schoolName} • {displayRole}
+                    </p>
+                  )}
                 </div>
 
-                {/* Active School & Multi-School Switcher */}
-                {activeSchoolsList.length > 0 && (
-                  <div className="px-2 py-2 border-b border-[var(--border-subtle)]">
-                    <p className="px-1.5 pb-1 text-[9px] font-black uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1">
-                      <Building2 className="w-3 h-3" />
-                      <span>School Workspace ({activeSchoolsList.length})</span>
-                    </p>
-                    <div className="space-y-1 max-h-36 overflow-y-auto ios-scroll">
-                      {activeSchoolsList.map((school) => {
-                        const isSelected = activeSchool?.schoolId === school.schoolId;
-                        return (
-                          <button
-                            key={school.membershipId}
-                            type="button"
-                            onClick={() => {
-                              switchSchool(school.schoolId);
-                              setShowUserMenu(false);
-                            }}
-                            className={`w-full px-2 py-1.5 rounded-xl text-left flex items-center justify-between gap-2 transition-colors ${
-                              isSelected
-                                ? 'bg-[var(--primary)]/15 text-[var(--primary)] font-bold'
-                                : 'hover:bg-black/5 dark:hover:bg-white/10 text-[var(--text-main)]'
-                            }`}
-                          >
-                            <div className="min-w-0">
-                              <p className="text-[11px] truncate leading-tight">
-                                {school.schoolName}
-                              </p>
-                              <p className="text-[9px] font-mono text-[var(--text-muted)] truncate">
-                                {school.schoolCode} • {roleLabelMap[school.role] || school.role}
-                              </p>
-                            </div>
-                            {isSelected && <Check className="w-3.5 h-3.5 flex-shrink-0" />}
-                          </button>
-                        );
-                      })}
-                    </div>
+                {/* Show Multi-School Switcher ONLY when user belongs to 2+ schools */}
+                {activeSchoolsList.length > 1 && (
+                  <div className="p-1.5 border-b border-[var(--border-subtle)] space-y-0.5 max-h-32 overflow-y-auto ios-scroll">
+                    {activeSchoolsList.map((school) => {
+                      const isSelected = activeSchool?.schoolId === school.schoolId;
+                      return (
+                        <button
+                          key={school.membershipId}
+                          type="button"
+                          onClick={() => {
+                            switchSchool(school.schoolId);
+                            setShowUserMenu(false);
+                          }}
+                          className={`w-full px-2.5 py-1.5 rounded-xl text-left flex items-center justify-between gap-2 transition-colors text-[11px] ${
+                            isSelected
+                              ? 'bg-[var(--primary)]/15 text-[var(--primary)] font-bold'
+                              : 'hover:bg-black/5 dark:hover:bg-white/10 text-[var(--text-main)]'
+                          }`}
+                        >
+                          <span className="truncate">{school.schoolName}</span>
+                          {isSelected && <Check className="w-3 h-3 flex-shrink-0" />}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveView('admin-settings');
-                    setShowUserMenu(false);
-                  }}
-                  className="w-full px-3.5 py-2 text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors font-medium flex items-center gap-2"
-                >
-                  School Settings
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveView('my-profile');
-                    setShowUserMenu(false);
-                  }}
-                  className="w-full px-3.5 py-2 text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors font-semibold flex items-center gap-2"
-                >
-                  <UserCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" />
-                  <span>Aurora Annex</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowUserMenu(false);
-                    openLoginPortal();
-                  }}
-                  className="w-full px-3.5 py-2 text-left text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors font-bold flex items-center gap-2"
-                >
-                  <LogIn className="w-3.5 h-3.5" />
-                  <span>{isDemoMode ? 'Cloud Login Portal' : 'Switch / Join School'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowUserMenu(false);
-                    void signOut();
-                  }}
-                  className="w-full px-3.5 py-2 text-left text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 font-bold flex items-center gap-2 transition-colors border-t border-[var(--border-subtle)] mt-1"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Sign Out</span>
-                </button>
+                {/* Minimalist Action Stack */}
+                <div className="p-1.5 space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveView('my-profile');
+                      setShowUserMenu(false);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-xl text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors font-semibold flex items-center gap-2"
+                  >
+                    <UserCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" />
+                    <span>Aurora Annex</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveView('admin-settings');
+                      setShowUserMenu(false);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-xl text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors font-medium flex items-center gap-2"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                    <span>Settings</span>
+                  </button>
+                  {isDemoMode && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowUserMenu(false);
+                        openLoginPortal();
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-xl text-left text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors font-semibold flex items-center gap-2"
+                    >
+                      <LogIn className="w-3.5 h-3.5" />
+                      <span>Cloud Sign In</span>
+                    </button>
+                  )}
+                  <div className="my-1 border-t border-[var(--border-subtle)]" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowUserMenu(false);
+                      void signOut();
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-xl text-left text-rose-500 hover:bg-rose-500/10 font-semibold flex items-center gap-2 transition-colors"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
