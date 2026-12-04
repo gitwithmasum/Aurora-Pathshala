@@ -63,6 +63,9 @@ interface ProvisionResponseData {
     portalPin: string;
     portalUrl: string;
     studentEmail: string;
+    studentName?: string;
+    studentClass?: string;
+    section?: string;
   };
 }
 
@@ -413,16 +416,22 @@ export const StudentAdmissionModal: React.FC<Props> = ({
     if (createPortalAccount) {
       setProvisioning(true);
       const schoolCodeValue = (activeSchool?.schoolCode || 'DVPS').trim().toUpperCase();
-      const portalUrl =
+      const baseOrigin =
         typeof window !== 'undefined'
           ? window.location.origin
           : 'https://aurora-pathshala.vercel.app';
+      const studentPortalLink = `${baseOrigin}/student?code=${encodeURIComponent(
+        schoolCodeValue
+      )}&id=${encodeURIComponent(savedStudent.admissionNo.toUpperCase())}`;
       const fallbackCreds = {
         schoolCode: schoolCodeValue,
         admissionNo: savedStudent.admissionNo.toUpperCase(),
         portalPin: portalPin.trim(),
-        portalUrl,
+        portalUrl: studentPortalLink,
         studentEmail: savedStudent.email || '',
+        studentName: savedStudent.name,
+        studentClass: savedStudent.class,
+        section: savedStudent.section,
       };
 
       try {
@@ -447,13 +456,19 @@ export const StudentAdmissionModal: React.FC<Props> = ({
             studentEmail: savedStudent.email || '',
             portalPin: portalPin.trim(),
             sendEmail: sendWelcomeEmail,
-            portalUrl,
+            portalUrl: baseOrigin,
           }),
         });
         const data = (await res.json()) as ProvisionResponseData;
         setProvisionResult({
           ...data,
-          credentials: data.credentials || fallbackCreds,
+          credentials: {
+            ...fallbackCreds,
+            ...(data.credentials || {}),
+            studentName: data.credentials?.studentName || savedStudent.name,
+            studentClass: data.credentials?.studentClass || savedStudent.class,
+            section: data.credentials?.section || savedStudent.section,
+          },
         });
       } catch {
         setProvisionResult({
@@ -484,17 +499,26 @@ export const StudentAdmissionModal: React.FC<Props> = ({
     const creds = provisionResult?.credentials;
     if (!creds) return '';
     const sName = activeSchool?.schoolName || schoolSettings.schoolName;
+    const stuName = creds.studentName || name || 'Student';
+    const stuCls = creds.studentClass || studentClass;
+    const stuSec = creds.section || section;
     return [
-      `${sName} — Student Portal Login Details`,
-      `Student: ${name} (Class ${studentClass} - ${section})`,
+      `✨ ${sName.toUpperCase()} — DIGITAL SCHOLAR ACCESS PASS ✨`,
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+      `🎓 Scholar: ${stuName}`,
+      `📚 Class: Class ${stuCls} • Section ${stuSec}`,
       ``,
-      `Portal Link: ${creds.portalUrl}`,
-      `Login Tab: Student / Parent`,
-      `School Code: ${creds.schoolCode}`,
-      `Student ID: ${creds.admissionNo}`,
-      `Portal Code / PIN: ${creds.portalPin}`,
+      `🔐 STUDENT PORTAL CREDENTIALS`,
+      `• School Code     : ${creds.schoolCode}`,
+      `• Student ID      : ${creds.admissionNo}`,
+      `• Portal Code/PIN : ${creds.portalPin}`,
       ``,
-      `Keep your Portal Code private. You can sign in anytime using these details.`,
+      `🚀 Direct Student Portal Link (1-Tap Auto-Fill):`,
+      `${creds.portalUrl}`,
+      ``,
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+      `Sign in anytime to view Attendance, Exam Results, Fee Receipts & Digital Smart ID Card.`,
+      `Keep your Portal Code / PIN private. — Powered by Aurora Pathshala OS`,
     ].join('\n');
   };
 

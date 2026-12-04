@@ -247,7 +247,10 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({ initialTab }) 
   const [passBusy, setPassBusy] = useState(false);
   const [passMsg, setPassMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Student / Parent Active Child State
+  // Student / Parent Active Child State (Strict isolation for real student/parent logins)
+  const isRealStudentLogin =
+    !canPreviewRoles && (currentUser.role === 'student' || currentUser.role === 'parent');
+
   const linkedStudentDefault = useMemo(() => {
     if (activeSchool?.linkedAdmissionNo) {
       const match = students.find(
@@ -255,8 +258,54 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({ initialTab }) 
       );
       if (match) return match;
     }
+    if (isRealStudentLogin) {
+      return {
+        id: currentUser.id || 'scholar-self',
+        admissionNo: activeSchool?.linkedAdmissionNo || 'SCHOLAR',
+        name: currentUser.name || 'Student Scholar',
+        photoUrl:
+          currentUser.avatarUrl ||
+          'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80',
+        fatherName: 'Registered Guardian',
+        motherName: 'Registered Guardian',
+        guardianName: 'Registered Guardian',
+        contact: 'Listed at School Office',
+        email: currentUser.email,
+        dateOfBirth: 'On File',
+        gender: 'Other' as const,
+        bloodGroup: 'On File',
+        address: schoolSettings.address || 'Campus Records',
+        status: 'Active' as const,
+        academicSession: currentSession,
+        medium: 'Standard',
+        shift: 'Morning' as const,
+        class: '—',
+        section: '—',
+        roll: '—',
+        admissionDate: new Date().toISOString().split('T')[0],
+        fees: {
+          totalFee: 0,
+          paidAmount: 0,
+          balance: 0,
+          admissionFee: 0,
+          tuitionFee: 0,
+          others: 0,
+          currency: '৳',
+        },
+        assignedSubjects: [],
+        feeTransactions: [],
+        attendanceMonthly: [],
+      };
+    }
     return students[0];
-  }, [activeSchool?.linkedAdmissionNo, students]);
+  }, [
+    activeSchool?.linkedAdmissionNo,
+    students,
+    isRealStudentLogin,
+    currentUser,
+    schoolSettings.address,
+    currentSession,
+  ]);
 
   const [selectedChildId, setSelectedChildId] = useState<string>(linkedStudentDefault?.id || '');
   useEffect(() => {
@@ -265,10 +314,10 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({ initialTab }) 
     }
   }, [students, selectedChildId, linkedStudentDefault]);
 
-  const activeStudent = useMemo(
-    () => students.find((s) => s.id === selectedChildId) || students[0],
-    [students, selectedChildId]
-  );
+  const activeStudent = useMemo(() => {
+    if (isRealStudentLogin) return linkedStudentDefault;
+    return students.find((s) => s.id === selectedChildId) || linkedStudentDefault;
+  }, [isRealStudentLogin, linkedStudentDefault, students, selectedChildId]);
 
   // Student Editable Contact + Correction Request
   const [stuContactDraft, setStuContactDraft] = useState(activeStudent?.contact || '');

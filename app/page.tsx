@@ -56,6 +56,13 @@ const AuroraAnnexView = dynamic(
   () => import('@/components/profile/AuroraAnnexView').then((m) => m.AuroraAnnexView),
   { loading: () => <ModuleSkeleton /> }
 );
+const AuroraScholarWorkspace = dynamic(
+  () =>
+    import('@/components/student-portal/AuroraScholarWorkspace').then(
+      (m) => m.AuroraScholarWorkspace
+    ),
+  { loading: () => <ModuleSkeleton /> }
+);
 
 const ActiveModuleView = React.memo(({ activeView }: { activeView: string }) => {
   switch (activeView) {
@@ -179,6 +186,15 @@ export default function Home() {
         <AuthPortalView />
       </div>
     );
+  }
+
+  // Strict Role Isolation: Authenticated Students & Parents ALWAYS receive the exclusive Aurora Scholar Workspace
+  if (
+    !isDemoMode &&
+    activeSchool &&
+    (activeSchool.role === 'student' || activeSchool.role === 'parent')
+  ) {
+    return <AuroraScholarWorkspace />;
   }
 
   const getViewTitleAndSubtitle = () => {

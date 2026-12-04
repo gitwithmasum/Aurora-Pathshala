@@ -53,53 +53,101 @@ function buildWelcomeEmailHtml(params: {
 }): string {
   const sName = escapeHtml(params.schoolName);
   const stuName = escapeHtml(params.studentName);
-  const cls = escapeHtml(`Class ${params.studentClass} (${params.section})`);
+  const cls = escapeHtml(`Class ${params.studentClass} • Section ${params.section}`);
   const sCode = escapeHtml(params.schoolCode);
   const admNo = escapeHtml(params.admissionNo);
   const pin = escapeHtml(params.portalPin);
-  const url = escapeHtml(params.portalUrl);
+  const baseOrigin = params.portalUrl.replace(/\/+$/, '').replace(/\/student.*$/i, '');
+  const studentPortalUrl = `${baseOrigin}/student?code=${encodeURIComponent(
+    params.schoolCode
+  )}&id=${encodeURIComponent(params.admissionNo)}`;
+  const safeStudentUrl = escapeHtml(studentPortalUrl);
+  const brandLogoUrl = escapeHtml(`${baseOrigin}/logos/aurora_pathshala_brand.png`);
 
   return `<!doctype html>
-<html>
-  <body style="margin:0;padding:24px;background:#f3f8fc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;">
-    <div style="max-width:540px;margin:0 auto;background:#ffffff;border-radius:20px;overflow:hidden;border:1px solid #dbe7f0;box-shadow:0 12px 32px rgba(4,27,34,0.08);">
-      <div style="background:linear-gradient(135deg,#041b22 0%,#084b54 100%);padding:26px 28px;color:#ffffff;">
-        <div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#67e8f9;font-weight:700;">Aurora Pathshala • Student Portal</div>
-        <h1 style="margin:6px 0 0;font-size:21px;font-weight:800;">Welcome to ${sName}</h1>
-        <p style="margin:6px 0 0;font-size:13px;color:#cbd5e1;">Your Student Portal account is active and ready to sign in anytime.</p>
-      </div>
-      <div style="padding:26px 28px;">
-        <p style="margin:0 0 14px;font-size:14px;line-height:1.6;">
-          Dear <strong>${stuName}</strong> (${cls}),<br/>
-          Congratulations on your admission! Use the credentials below on the <strong>Student / Parent</strong> tab to access your Attendance, Exam Results, Digital Smart ID Card, and Fee Ledger:
-        </p>
-        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:14px;padding:16px 18px;margin:18px 0;">
-          <table style="width:100%;border-collapse:collapse;font-size:13px;">
-            <tr>
-              <td style="padding:6px 0;color:#475569;font-weight:600;">School Code</td>
-              <td style="padding:6px 0;text-align:right;font-family:monospace;font-size:15px;font-weight:800;color:#0369a1;">${sCode}</td>
-            </tr>
-            <tr>
-              <td style="padding:6px 0;color:#475569;font-weight:600;border-top:1px solid #e0f2fe;">Student ID (Admission No)</td>
-              <td style="padding:6px 0;text-align:right;font-family:monospace;font-size:15px;font-weight:800;color:#0f766e;border-top:1px solid #e0f2fe;">${admNo}</td>
-            </tr>
-            <tr>
-              <td style="padding:6px 0;color:#475569;font-weight:600;border-top:1px solid #e0f2fe;">Portal Code / PIN</td>
-              <td style="padding:6px 0;text-align:right;font-family:monospace;font-size:15px;font-weight:800;color:#b45309;border-top:1px solid #e0f2fe;">${pin}</td>
-            </tr>
-          </table>
-        </div>
-        <div style="text-align:center;margin:22px 0 12px;">
-          <a href="${url}" style="display:inline-block;background:#0284c7;color:#ffffff;text-decoration:none;font-weight:700;font-size:13px;padding:12px 26px;border-radius:999px;">
-            Open Student Portal →
-          </a>
-        </div>
-        <p style="margin:14px 0 0;font-size:12px;color:#64748b;line-height:1.5;">
-          Portal Link: <a href="${url}" style="color:#0284c7;">${url}</a><br/>
-          Keep your Portal Code / PIN private. You can update your PIN anytime inside <strong>Aurora Annex → PIN &amp; Preferences</strong>.
-        </p>
-      </div>
-    </div>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>${sName} — Student Portal Access Pass</title>
+  </head>
+  <body style="margin:0;padding:28px 14px;background-color:#030d14;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,sans-serif;color:#e2f4ff;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;border-collapse:collapse;">
+      <tr>
+        <td>
+          <!-- Outer Futuristic Glass Frame -->
+          <div style="background:linear-gradient(160deg,#061c28 0%,#04131d 55%,#071f2c 100%);border-radius:28px;overflow:hidden;border:1px solid #164e63;box-shadow:0 24px 60px rgba(0,0,0,0.55);">
+            <!-- Neon Aurora Top Hairline -->
+            <div style="height:4px;background:linear-gradient(90deg,#38bdf8 0%,#10b981 50%,#f59e0b 100%);"></div>
+
+            <!-- Brand Crest & Header -->
+            <div style="padding:28px 28px 20px;text-align:center;border-bottom:1px solid rgba(56,189,248,0.16);">
+              <img src="${brandLogoUrl}" alt="Aurora Pathshala" style="height:46px;width:auto;display:inline-block;margin-bottom:14px;" />
+              <div style="display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.35);font-size:10px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:#7dd3fc;">
+                DIGITAL SCHOLAR ACCESS PASS
+              </div>
+              <h1 style="margin:12px 0 4px;font-size:22px;font-weight:900;letter-spacing:-0.3px;color:#ffffff;">
+                ${sName}
+              </h1>
+              <p style="margin:0;font-size:13px;color:#94a3b8;">
+                Welcome aboard, <strong style="color:#f8fafc;">${stuName}</strong> • <span style="color:#38bdf8;font-weight:700;">${cls}</span>
+              </p>
+            </div>
+
+            <!-- Body & Neon Credential Matrix -->
+            <div style="padding:24px 28px 28px;">
+              <p style="margin:0 0 18px;font-size:13.5px;line-height:1.65;color:#cbd5e1;text-align:center;">
+                Your private <strong style="color:#ffffff;">Student &amp; Parent Portal</strong> is now live. Sign in anytime to view your <span style="color:#34d399;font-weight:600;">Attendance</span>, <span style="color:#38bdf8;font-weight:600;">Exam Results &amp; GPA</span>, <span style="color:#fbbf24;font-weight:600;">Fee Receipts</span>, and <span style="color:#a78bfa;font-weight:600;">Smart Digital ID Card</span>.
+              </p>
+
+              <!-- 3-Row Futuristic Access Card -->
+              <div style="background:rgba(2,14,22,0.85);border:1px solid rgba(56,189,248,0.28);border-radius:20px;padding:18px 20px;margin:0 0 22px;">
+                <div style="font-size:10px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#64748b;margin-bottom:10px;">
+                  ENCRYPTED PORTAL CREDENTIALS
+                </div>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+                  <tr>
+                    <td style="padding:10px 0;font-size:12px;color:#94a3b8;font-weight:600;">School Code</td>
+                    <td style="padding:10px 0;text-align:right;">
+                      <span style="display:inline-block;padding:5px 12px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.35);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:15px;font-weight:900;letter-spacing:1px;color:#38bdf8;">${sCode}</span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:10px 0;font-size:12px;color:#94a3b8;font-weight:600;border-top:1px solid rgba(148,163,184,0.14);">Student ID</td>
+                    <td style="padding:10px 0;text-align:right;border-top:1px solid rgba(148,163,184,0.14);">
+                      <span style="display:inline-block;padding:5px 12px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:15px;font-weight:900;letter-spacing:1px;color:#34d399;">${admNo}</span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:10px 0;font-size:12px;color:#94a3b8;font-weight:600;border-top:1px solid rgba(148,163,184,0.14);">Portal Code / PIN</td>
+                    <td style="padding:10px 0;text-align:right;border-top:1px solid rgba(148,163,184,0.14);">
+                      <span style="display:inline-block;padding:5px 12px;border-radius:999px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.4);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:15px;font-weight:900;letter-spacing:1px;color:#fbbf24;">${pin}</span>
+                    </td>
+                  </tr>
+                </table>
+              </div>
+
+              <!-- Futuristic Primary CTA Button -->
+              <div style="text-align:center;margin:0 0 18px;">
+                <a href="${safeStudentUrl}" style="display:inline-block;background:linear-gradient(135deg,#0ea5e9 0%,#10b981 100%);color:#ffffff;text-decoration:none;font-weight:800;font-size:14px;letter-spacing:0.2px;padding:14px 32px;border-radius:999px;box-shadow:0 10px 26px rgba(14,165,233,0.35);">
+                  Launch Student Portal &rarr;
+                </a>
+              </div>
+
+              <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(148,163,184,0.12);border-radius:14px;padding:12px 14px;font-size:11.5px;color:#94a3b8;line-height:1.55;text-align:center;">
+                <strong style="color:#e2e8f0;">1-Tap Quick Entry:</strong> Opening the button above automatically fills your School Code &amp; Student ID — simply enter your Portal Code / PIN to sign in.<br/>
+                <span style="color:#64748b;font-size:10.5px;">Direct Link: <a href="${safeStudentUrl}" style="color:#38bdf8;text-decoration:none;">${safeStudentUrl}</a></span>
+              </div>
+            </div>
+
+            <!-- Footer -->
+            <div style="padding:14px 24px;background:rgba(0,0,0,0.28);border-top:1px solid rgba(148,163,184,0.12);text-align:center;font-size:10.5px;color:#64748b;">
+              Keep your Portal Code / PIN confidential • Powered by <strong style="color:#cbd5e1;">Aurora Pathshala OS</strong>
+            </div>
+          </div>
+        </td>
+      </tr>
+    </table>
   </body>
 </html>`;
 }
@@ -129,12 +177,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const baseOrigin = portalUrl.replace(/\/+$/, '').replace(/\/student.*$/i, '');
+    const studentPortalLink = `${baseOrigin}/student?code=${encodeURIComponent(
+      schoolCode
+    )}&id=${encodeURIComponent(admissionNo)}`;
+
     const credentials = {
       schoolCode,
       admissionNo,
       portalPin,
-      portalUrl,
+      portalUrl: studentPortalLink,
       studentEmail,
+      studentName,
+      studentClass,
+      section,
     };
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
