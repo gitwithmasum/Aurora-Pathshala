@@ -6,6 +6,7 @@ import {
   Search,
   Calendar,
   ChevronDown,
+  ChevronUp,
   Sun,
   Moon,
   Sparkles,
@@ -65,11 +66,58 @@ export const Header: React.FC<HeaderProps> = ({
     signOut,
   } = useAuth();
 
+  const [hudOpen, setHudOpen] = useState(true);
   const [showSessionMenu, setShowSessionMenu] = useState(false);
   const [showNotificationMenu, setShowNotificationMenu] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const sessionMenuRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      const savedHud = localStorage.getItem('aurora-pathshala-top-hud-open');
+      if (savedHud === 'false') setHudOpen(false);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleHud = () => {
+    setShowSessionMenu(false);
+    setShowNotificationMenu(false);
+    setShowUserMenu(false);
+    setHudOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('aurora-pathshala-top-hud-open', String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey && e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        setShowSessionMenu(false);
+        setShowNotificationMenu(false);
+        setShowUserMenu(false);
+        setHudOpen((prev) => {
+          const next = !prev;
+          try {
+            localStorage.setItem('aurora-pathshala-top-hud-open', String(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -162,9 +210,48 @@ export const Header: React.FC<HeaderProps> = ({
     else setTheme('white');
   };
 
+  if (!hudOpen) {
+    return (
+      <div className="sticky top-0 z-30 pt-2 pb-1 px-3 flex justify-center pointer-events-none w-full no-print">
+        <button
+          type="button"
+          onClick={toggleHud}
+          className="pointer-events-auto glass-island-header rounded-full pl-2 pr-3 py-1.5 flex items-center gap-2 shadow-xl hover:border-[var(--primary)] active:scale-95 transition-all animate-hud-in group"
+          title="Expand Top HUD Bar (Alt + H)"
+          aria-label="Expand Top HUD Bar"
+          aria-expanded={false}
+        >
+          <span className="w-5 h-5 rounded-full bg-gradient-to-tr from-[var(--primary)] to-[var(--secondary)] text-white flex items-center justify-center shadow-sm flex-shrink-0">
+            <PageIcon className="w-3 h-3" />
+          </span>
+          <span className="text-[11px] font-black tracking-tight text-[var(--text-main)] max-w-[140px] truncate">
+            {pageTitle}
+          </span>
+          <span
+            className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+              syncStatus === 'synced'
+                ? 'bg-emerald-400 shadow-[0_0_6px_#34d399]'
+                : 'bg-amber-400'
+            }`}
+          />
+          {unreadNoticeCount > 0 && (
+            <span className="min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">
+              {unreadNoticeCount}
+            </span>
+          )}
+          <span className="h-3.5 w-[1px] bg-[var(--border-subtle)]" />
+          <span className="inline-flex items-center gap-0.5 text-[10px] font-black tracking-wider uppercase text-[var(--primary)]">
+            <span>HUD</span>
+            <ChevronDown className="w-3.5 h-3.5 group-hover:translate-y-0.5 transition-transform" />
+          </span>
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className="sticky top-0 z-30 px-2.5 sm:px-6 pt-2.5 sm:pt-3 pb-2 transition-all duration-300 w-full max-w-full">
-      <header className="glass-island-header rounded-full sm:rounded-3xl flex items-center justify-between gap-1.5 sm:gap-3 px-2.5 sm:px-5 py-2 sm:py-2.5 transition-all duration-300 shadow-xl w-full min-w-0">
+    <div className="sticky top-0 z-30 px-2.5 sm:px-6 pt-2.5 sm:pt-3 pb-2 transition-all duration-300 w-full max-w-full no-print">
+      <header className="glass-island-header rounded-full sm:rounded-3xl flex items-center justify-between gap-1.5 sm:gap-3 px-2.5 sm:px-5 py-2 sm:py-2.5 transition-all duration-300 shadow-xl w-full min-w-0 animate-hud-in">
         {/* Left: iOS-inspired Circular Sidebar Toggle & Minimalist Page Pod */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 sm:flex-initial">
           {/* Mobile Only (< lg): Aurora Pathshala Brand Logo Pod (replaces hamburger menu since Bottom Navbar is active) */}
@@ -584,6 +671,19 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             )}
           </div>
+
+          {/* HUD Collapse Button */}
+          <button
+            type="button"
+            onClick={toggleHud}
+            className="glass-pill h-8 px-2 sm:px-2.5 rounded-full flex items-center gap-1 text-[10px] font-black tracking-wider uppercase text-[var(--text-muted)] hover:text-[var(--primary)] hover:border-[var(--primary)] active:scale-95 transition-all flex-shrink-0"
+            title="Collapse Top HUD (Alt + H)"
+            aria-label="Collapse Top HUD"
+            aria-expanded={true}
+          >
+            <span className="hidden md:inline">HUD</span>
+            <ChevronUp className="w-3.5 h-3.5" />
+          </button>
         </div>
       </header>
     </div>
