@@ -38,6 +38,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { useAcademic, useSidebarState } from '@/lib/academic-context';
+import { useAuth } from '@/lib/auth-context';
 
 interface BentoModule {
   id: string;
@@ -58,6 +59,7 @@ export const Sidebar: React.FC = () => {
     unreadNoticeCount,
   } = useAcademic();
   const { sidebarCollapsed, setSidebarCollapsed } = useSidebarState();
+  const { signOut, activeSchool, syncStatus } = useAuth();
 
   const [sidebarMode, setSidebarMode] = useState<'pods' | 'grid'>('pods');
   const [showFilterInput, setShowFilterInput] = useState(false);
@@ -65,7 +67,7 @@ export const Sidebar: React.FC = () => {
 
   const handleNavClick = (id: string) => {
     if (id === 'logout') {
-      alert('Logged out safely (Demo mode)');
+      void signOut();
     } else {
       setActiveView(id);
       if (typeof window !== 'undefined' && window.innerWidth < 1024) {
@@ -751,17 +753,31 @@ export const Sidebar: React.FC = () => {
               </div>
             </div>
 
-            {/* Campus & Web Portal row */}
+            {/* Campus & Cloud Sync Status row */}
             <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-white/10 text-[9px]">
-              <div className="flex items-center space-x-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
-                <span className="font-bold text-emerald-300">Main Campus, Dhaka</span>
+              <div className="flex items-center space-x-1.5 min-w-0">
+                <span
+                  className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                    syncStatus === 'synced'
+                      ? 'bg-emerald-400 shadow-[0_0_6px_#34d399]'
+                      : syncStatus === 'syncing' || syncStatus === 'connecting'
+                      ? 'bg-cyan-400 shadow-[0_0_6px_#22d3ee]'
+                      : 'bg-amber-400 shadow-[0_0_6px_#fbbf24]'
+                  }`}
+                />
+                <span className="font-bold text-emerald-300 truncate">
+                  {syncStatus === 'synced'
+                    ? `Cloud Live • ${activeSchool?.schoolCode || 'Synced'}`
+                    : syncStatus === 'syncing' || syncStatus === 'connecting'
+                    ? 'Cloud Syncing...'
+                    : activeSchool?.schoolCode || 'Main Campus, Dhaka'}
+                </span>
               </div>
               <a
                 href={schoolSettings.website || '#'}
                 target="_blank"
                 rel="noreferrer"
-                className="px-1.5 py-0.5 rounded-md bg-amber-400/10 hover:bg-amber-400/20 border border-amber-400/30 text-amber-300 font-bold flex items-center space-x-0.5 transition-colors"
+                className="px-1.5 py-0.5 rounded-md bg-amber-400/10 hover:bg-amber-400/20 border border-amber-400/30 text-amber-300 font-bold flex items-center space-x-0.5 transition-colors flex-shrink-0"
                 title="Open School Public Portal"
               >
                 <span>Portal</span>

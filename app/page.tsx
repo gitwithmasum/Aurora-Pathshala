@@ -3,6 +3,8 @@
 import React, { useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { useAcademic, useSidebarState } from '@/lib/academic-context';
+import { useAuth } from '@/lib/auth-context';
+import { AuthPortalView } from '@/components/auth/AuthPortalView';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
@@ -102,6 +104,14 @@ ActiveModuleView.displayName = 'ActiveModuleView';
 export default function Home() {
   const { activeView } = useAcademic();
   const { sidebarCollapsed } = useSidebarState();
+  const {
+    authReady,
+    showLoginScreen,
+    isCloudConfigured,
+    isDemoMode,
+    user,
+    activeSchool,
+  } = useAuth();
 
   // Silently prefetch all secondary modules during browser idle time for 0ms instant tab switching
   useEffect(() => {
@@ -127,6 +137,42 @@ export default function Home() {
     const timer = window.setTimeout(prefetchModules, 1200);
     return () => window.clearTimeout(timer);
   }, []);
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen relative flex items-center justify-center p-6 overflow-x-clip">
+        <AuroraBackground />
+        <div className="relative z-10 glass-panel rounded-[28px] px-7 py-6 flex flex-col items-center gap-3 text-center max-w-xs w-full">
+          <div className="w-12 h-12 rounded-full overflow-hidden ring-2 ring-cyan-400/50 bg-[#000317] shadow-lg">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icon.png"
+              alt="Aurora Pathshala"
+              className="w-full h-full object-cover scale-110"
+            />
+          </div>
+          <div>
+            <p className="text-sm font-black text-[var(--text-main)]">Aurora Pathshala OS</p>
+            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+              Connecting cloud session...
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const requiresAuthPortal =
+    showLoginScreen || (isCloudConfigured && !isDemoMode && (!user || !activeSchool));
+
+  if (requiresAuthPortal) {
+    return (
+      <div className="min-h-screen relative overflow-x-clip">
+        <AuroraBackground />
+        <AuthPortalView />
+      </div>
+    );
+  }
 
   const getViewTitleAndSubtitle = () => {
     switch (activeView) {
@@ -219,7 +265,7 @@ export default function Home() {
         <Header pageTitle={title} pageSubtitle={subtitle} />
 
         <main className="flex-1 px-3 pt-2.5 pb-28 sm:p-6 sm:pb-28 lg:p-8 max-w-[1600px] w-full mx-auto min-w-0">
-          <ActiveModuleView activeView={activeView} />
+          <ActiveModuleView key={activeSchool?.schoolId || 'demo'} activeView={activeView} />
         </main>
       </div>
 

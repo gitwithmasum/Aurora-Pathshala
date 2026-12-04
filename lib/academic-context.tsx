@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Student, SchoolSettings, UserProfile, NoticeItem } from '@/types';
 import {
   initialSchoolSettings,
@@ -9,6 +9,7 @@ import {
   sampleStudentsList,
   sampleNotices,
 } from '@/lib/data/initial-data';
+import { useAuth } from '@/lib/auth-context';
 
 export type SessionStartMonth = 'jul' | 'jan';
 
@@ -114,8 +115,30 @@ const AcademicContext = createContext<AcademicContextType | undefined>(undefined
 const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
 
 export function AcademicProvider({ children }: { children: React.ReactNode }) {
+  const {
+    user: authUser,
+    activeSchool,
+    pushCloudModule,
+    lastRemoteSyncAt,
+    isDemoMode,
+  } = useAuth();
+
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings>(initialSchoolSettings);
-  const [currentUser] = useState<UserProfile>(initialCurrentUser);
+  const currentUser = useMemo<UserProfile>(() => {
+    if (!authUser) return initialCurrentUser;
+    return {
+      ...initialCurrentUser,
+      id: authUser.id,
+      name: authUser.fullName || initialCurrentUser.name,
+      email: authUser.email || initialCurrentUser.email,
+      role: activeSchool?.role || initialCurrentUser.role,
+      avatarUrl: authUser.avatarUrl || initialCurrentUser.avatarUrl,
+      status: 'online',
+    };
+  }, [authUser, activeSchool?.role]);
+
+  const skipSessionPushRef = useRef<boolean>(false);
+  const skipStudentsPushRef = useRef<boolean>(false);
 
   const [sessionStartMonth, setSessionStartMonthState] = useState<SessionStartMonth>('jul');
   const [autoGenerateSessions, setAutoGenerateSessions] = useState<boolean>(true);
@@ -141,10 +164,10 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
   const [globalSearch, setGlobalSearch] = useState<string>('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
 
-  // Load persisted session & school settings on client mount
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      setSidebarCollapsed(true);
+  const hydrateFromLocalCache = useCallback((isRemoteSync = false) => {
+    if (isRemoteSync) {
+      skipSessionPushRef.current = true;
+      skipStudentsPushRef.current = true;
     }
 
     try {
@@ -177,7 +200,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         const parsedStudents = JSON.parse(rawStudents);
         if (Array.isArray(parsedStudents) && parsedStudents.length > 0) {
           setStudents(parsedStudents);
-          setSelectedStudent(parsedStudents[0]);
+          setSelectedStudent((prev) => parsedStudents.find((s: Student) => s.id === prev.id) || parsedStudents[0]);
         }
       }
     } catch {
@@ -210,10 +233,34 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {
       // Ignore storage read errors
-    } finally {
-      setHydrated(true);
     }
   }, []);
+
+  // Load persisted session & school settings on client mount
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setSidebarCollapsed(true);
+    }
+    hydrateFromLocalCache(false);
+    setHydrated(true);
+  }, [hydrateFromLocalCache]);
+
+  // Live <300ms Realtime Cloud Sync: re-hydrate when another device pushes updates or school switches
+  useEffect(() => {
+    if (!hydrated || lastRemoteSyncAt === 0) return;
+    hydrateFromLocalCache(true);
+  }, [hydrated, lastRemoteSyncAt, hydrateFromLocalCache]);
+
+  // Keep active cloud school's display name synced in workspace header & sidebar
+  useEffect(() => {
+    if (!isDemoMode && activeSchool?.schoolName) {
+      setSchoolSettings((prev) =>
+        prev.schoolName === activeSchool.schoolName
+          ? prev
+          : { ...prev, schoolName: activeSchool.schoolName }
+      );
+    }
+  }, [isDemoMode, activeSchool?.schoolName]);
 
   // Persist session settings whenever they change after hydration
   useEffect(() => {
@@ -228,6 +275,11 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         archivedSessions,
       };
       localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+      if (skipSessionPushRef.current) {
+        skipSessionPushRef.current = false;
+      } else {
+        pushCloudModule('session_config', payload);
+      }
     } catch {
       // Ignore storage write errors
     }
@@ -239,6 +291,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
     customSessions,
     pinnedSessions,
     archivedSessions,
+    pushCloudModule,
   ]);
 
   // Persist students whenever they change after hydration
@@ -246,10 +299,15 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
     if (!hydrated) return;
     try {
       localStorage.setItem(STUDENTS_STORAGE_KEY, JSON.stringify(students));
+      if (skipStudentsPushRef.current) {
+        skipStudentsPushRef.current = false;
+      } else {
+        pushCloudModule('students', students);
+      }
     } catch {
       // Ignore storage write errors
     }
-  }, [hydrated, students]);
+  }, [hydrated, students, pushCloudModule]);
 
   const autoSessions = useMemo(
     () => (autoGenerateSessions ? buildAutoSessions(sessionStartMonth, 2, 5) : []),
@@ -394,25 +452,33 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const updateSchoolSettings = useCallback((settings: Partial<SchoolSettings>) => {
-    setSchoolSettings((prev) => {
-      const next = { ...prev, ...settings };
+  const updateSchoolSettings = useCallback(
+    (settings: Partial<SchoolSettings>) => {
+      setSchoolSettings((prev) => {
+        const next = { ...prev, ...settings };
+        try {
+          localStorage.setItem(SCHOOL_SETTINGS_STORAGE_KEY, JSON.stringify(next));
+          pushCloudModule('school_settings', next);
+        } catch {
+          // Ignore storage quota errors
+        }
+        return next;
+      });
+    },
+    [pushCloudModule]
+  );
+
+  const persistNotices = useCallback(
+    (next: NoticeItem[]) => {
       try {
-        localStorage.setItem(SCHOOL_SETTINGS_STORAGE_KEY, JSON.stringify(next));
+        localStorage.setItem(NOTICES_STORAGE_KEY, JSON.stringify(next));
+        pushCloudModule('notices', next);
       } catch {
         // Ignore storage quota errors
       }
-      return next;
-    });
-  }, []);
-
-  const persistNotices = useCallback((next: NoticeItem[]) => {
-    try {
-      localStorage.setItem(NOTICES_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, []);
+    },
+    [pushCloudModule]
+  );
 
   const unreadNoticeCount = useMemo(
     () => notices.filter((n) => !n.isArchived && !n.isRead).length,

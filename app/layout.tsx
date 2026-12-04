@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { ThemeProvider } from '@/lib/theme-context';
+import { AuthProvider } from '@/lib/auth-context';
 import { AcademicProvider } from '@/lib/academic-context';
 import { ServiceWorkerRegister } from '@/components/pwa/ServiceWorkerRegister';
 
@@ -68,7 +69,9 @@ export default function RootLayout({
       <body className="antialiased selection:bg-teal-500 selection:text-white">
         <ServiceWorkerRegister />
         <ThemeProvider>
-          <AcademicProvider>{children}</AcademicProvider>
+          <AuthProvider>
+            <AcademicProvider>{children}</AcademicProvider>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>
