@@ -181,39 +181,41 @@ export const AuthPortalView: React.FC = () => {
 
   return (
     <div className="min-h-screen w-full relative flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-      <div className="w-full max-w-md space-y-5 relative z-10 animate-fade-in">
-        {/* Brand Header */}
-        <div className="text-center space-y-2.5">
-          <div className="inline-flex items-center justify-center px-6 py-2.5 rounded-[22px] bg-[#041B22] border border-cyan-400/30 shadow-[0_14px_32px_-8px_rgba(4,27,34,0.45)]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logos/aurora_pathshala_brand.png"
-              alt="Aurora Pathshala"
-              className="h-14 sm:h-16 w-auto object-contain filter drop-shadow-[0_4px_14px_rgba(245,158,11,0.35)]"
+      <div className="w-full max-w-md space-y-4 relative z-10 animate-fade-in">
+        {/* Cloud Status Pill */}
+        <div className="text-center">
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-bold border bg-teal-50 dark:bg-cyan-500/15 border-teal-300/80 dark:border-cyan-400/35 text-teal-800 dark:text-cyan-200 shadow-sm">
+            <span
+              className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                isCloudConfigured
+                  ? 'bg-emerald-500 shadow-[0_0_6px_#10b981]'
+                  : 'bg-amber-500'
+              }`}
             />
-          </div>
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-bold border bg-teal-50 dark:bg-cyan-500/15 border-teal-300/80 dark:border-cyan-400/35 text-teal-800 dark:text-cyan-200 shadow-sm">
-              <span
-                className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-                  isCloudConfigured
-                    ? 'bg-emerald-500 shadow-[0_0_6px_#10b981]'
-                    : 'bg-amber-500'
-                }`}
-              />
-              <Cloud className="w-3.5 h-3.5 flex-shrink-0" />
-              <span>
-                {isCloudConfigured
-                  ? 'Supabase Multi-School Cloud Active'
-                  : 'Cloud Ready • Local Demo Mode Available'}
-              </span>
-            </div>
+            <Cloud className="w-3.5 h-3.5 flex-shrink-0" />
+            <span>
+              {isCloudConfigured
+                ? 'Supabase Multi-School Cloud Active'
+                : 'Cloud Ready • Local Demo Mode Available'}
+            </span>
           </div>
         </div>
 
         {/* Main Frosted Glass Card */}
         <div className="glass-panel rounded-[32px] p-6 sm:p-7 space-y-5 relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-cyan-400/60 to-transparent pointer-events-none" />
+
+          {/* Brand Logo Pod Inside Card (Replaces Multi-School Cloud Sign In Title Block) */}
+          <div className="text-center">
+            <div className="inline-flex items-center justify-center px-6 py-2.5 rounded-[22px] bg-[#041B22] border border-cyan-400/30 shadow-[0_14px_32px_-8px_rgba(4,27,34,0.45)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logos/aurora_pathshala_brand.png"
+                alt="Aurora Pathshala"
+                className="h-14 sm:h-16 w-auto object-contain filter drop-shadow-[0_4px_14px_rgba(245,158,11,0.35)]"
+              />
+            </div>
+          </div>
 
           {/* Feedback Alert */}
           {feedback && (
@@ -455,15 +457,6 @@ export const AuthPortalView: React.FC = () => {
           {/* ==================== VIEW 3: MAIN LOGIN PORTAL ==================== */}
           {!isWaitingApproval && !isOnboarding && (
             <div className="space-y-5">
-              <div className="text-center space-y-1">
-                <h1 className="text-lg font-black text-[var(--text-main)] tracking-tight">
-                  Multi-School Cloud Sign In
-                </h1>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Real-time synced campus portal for Principals, Teachers, Accountants &amp; Students
-                </p>
-              </div>
-
               {/* Dual Portal Segmented Switch: Staff (Google/Email) vs Student/Parent (ID+PIN) */}
               <div className="flex items-center p-1 rounded-full bg-slate-200/75 dark:bg-white/[0.05] border border-[var(--border-subtle)] text-xs font-bold">
                 <button
