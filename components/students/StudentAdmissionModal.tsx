@@ -10,9 +10,20 @@ import {
   Users,
   HeartPulse,
   GraduationCap,
+  KeyRound,
+  Mail,
+  RefreshCw,
+  Copy,
+  Check,
+  Send,
+  MessageCircle,
+  ShieldCheck,
+  AlertCircle,
 } from 'lucide-react';
 import { Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
+import { useAuth } from '@/lib/auth-context';
+import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { loadAdminConfig } from '@/components/settings/admin-store';
 import { GlassSelect } from '@/components/ui/GlassSelect';
 import { GlassDatePicker } from '@/components/ui/GlassDatePicker';
@@ -37,6 +48,29 @@ const PILL_INPUT_CLASS =
 
 type FormStep = 'identity' | 'family' | 'campus';
 
+interface ProvisionResponseData {
+  ok: boolean;
+  accountCreated?: boolean;
+  accountNote?: string;
+  needsServiceRoleKey?: boolean;
+  emailSent?: boolean;
+  emailMode?: 'resend' | 'manual_fallback' | 'skipped';
+  emailNote?: string;
+  error?: string;
+  credentials?: {
+    schoolCode: string;
+    admissionNo: string;
+    portalPin: string;
+    portalUrl: string;
+    studentEmail: string;
+  };
+}
+
+function generateStudentPortalPin(): string {
+  const digits = Math.floor(100000 + Math.random() * 900000);
+  return `AP-${digits}`;
+}
+
 export const StudentAdmissionModal: React.FC<Props> = ({
   isOpen,
   onClose,
@@ -44,12 +78,21 @@ export const StudentAdmissionModal: React.FC<Props> = ({
   prefillEnquiry,
   onSaved,
 }) => {
-  const { addNewStudent, updateStudent, currentSession, students } = useAcademic();
+  const { addNewStudent, updateStudent, currentSession, students, schoolSettings } = useAcademic();
+  const { activeSchool } = useAuth();
   const adminConfig = useMemo(() => loadAdminConfig(), []);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [step, setStep] = useState<FormStep>('identity');
   const [savedSuccess, setSavedSuccess] = useState(false);
+
+  // Instant Student Portal Provisioning State
+  const [createPortalAccount, setCreatePortalAccount] = useState<boolean>(true);
+  const [portalPin, setPortalPin] = useState<string>(() => generateStudentPortalPin());
+  const [sendWelcomeEmail, setSendWelcomeEmail] = useState<boolean>(true);
+  const [provisioning, setProvisioning] = useState<boolean>(false);
+  const [provisionResult, setProvisionResult] = useState<ProvisionResponseData | null>(null);
+  const [copiedCreds, setCopiedCreds] = useState<boolean>(false);
 
   // Core Identity & Academic
   const [name, setName] = useState('');
@@ -121,9 +164,17 @@ export const StudentAdmissionModal: React.FC<Props> = ({
   useEffect(() => {
     if (!isOpen) {
       setSavedSuccess(false);
+      setProvisioning(false);
+      setProvisionResult(null);
+      setCopiedCreds(false);
       setStep('identity');
       return;
     }
+
+    setPortalPin(generateStudentPortalPin());
+    setCreatePortalAccount(!studentToEdit);
+    setSendWelcomeEmail(true);
+    setProvisionResult(null);
 
     if (studentToEdit) {
       setName(studentToEdit.name);
@@ -223,7 +274,7 @@ export const StudentAdmissionModal: React.FC<Props> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
       setStep('identity');
@@ -231,7 +282,14 @@ export const StudentAdmissionModal: React.FC<Props> = ({
       return;
     }
 
+    if (createPortalAccount && portalPin.trim().length < 6) {
+      setStep('campus');
+      alert('Portal Code / PIN must be at least 6 characters.');
+      return;
+    }
+
     const totalFee = Math.max(0, admissionFee + tuitionFee + othersFee);
+    let savedStudent: Student;
 
     if (studentToEdit) {
       const updatedTotalFee = Math.max(totalFee, studentToEdit.fees.paidAmount);
@@ -283,6 +341,7 @@ export const StudentAdmissionModal: React.FC<Props> = ({
       };
       updateStudent(updatedStudent);
       onSaved?.(updatedStudent);
+      savedStudent = updatedStudent;
     } else {
       const newStudent: Student = {
         id: `std-${Date.now()}`,
@@ -348,6 +407,68 @@ export const StudentAdmissionModal: React.FC<Props> = ({
       };
       addNewStudent(newStudent);
       onSaved?.(newStudent);
+      savedStudent = newStudent;
+    }
+
+    if (createPortalAccount) {
+      setProvisioning(true);
+      const schoolCodeValue = (activeSchool?.schoolCode || 'DVPS').trim().toUpperCase();
+      const portalUrl =
+        typeof window !== 'undefined'
+          ? window.location.origin
+          : 'https://aurora-pathshala.vercel.app';
+      const fallbackCreds = {
+        schoolCode: schoolCodeValue,
+        admissionNo: savedStudent.admissionNo.toUpperCase(),
+        portalPin: portalPin.trim(),
+        portalUrl,
+        studentEmail: savedStudent.email || '',
+      };
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const sessionRes = supabase ? await supabase.auth.getSession() : null;
+        const accessToken = sessionRes?.data?.session?.access_token || '';
+
+        const res = await fetch('/api/students/provision-portal', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
+          body: JSON.stringify({
+            schoolId: activeSchool?.schoolId || '',
+            schoolCode: schoolCodeValue,
+            schoolName: activeSchool?.schoolName || schoolSettings.schoolName,
+            studentName: savedStudent.name,
+            admissionNo: savedStudent.admissionNo,
+            studentClass: savedStudent.class,
+            section: savedStudent.section,
+            studentEmail: savedStudent.email || '',
+            portalPin: portalPin.trim(),
+            sendEmail: sendWelcomeEmail,
+            portalUrl,
+          }),
+        });
+        const data = (await res.json()) as ProvisionResponseData;
+        setProvisionResult({
+          ...data,
+          credentials: data.credentials || fallbackCreds,
+        });
+      } catch {
+        setProvisionResult({
+          ok: true,
+          accountCreated: false,
+          accountNote: 'Saved student record. Copy or email portal credentials below.',
+          emailSent: false,
+          emailMode: 'manual_fallback',
+          credentials: fallbackCreds,
+        });
+      } finally {
+        setProvisioning(false);
+        setSavedSuccess(true);
+      }
+      return;
     }
 
     setSavedSuccess(true);
@@ -355,6 +476,56 @@ export const StudentAdmissionModal: React.FC<Props> = ({
       setSavedSuccess(false);
       onClose();
     }, 850);
+  };
+
+  const activeSchoolCodeDisplay = (activeSchool?.schoolCode || 'DVPS').trim().toUpperCase();
+
+  const buildCredentialShareText = () => {
+    const creds = provisionResult?.credentials;
+    if (!creds) return '';
+    const sName = activeSchool?.schoolName || schoolSettings.schoolName;
+    return [
+      `${sName} — Student Portal Login Details`,
+      `Student: ${name} (Class ${studentClass} - ${section})`,
+      ``,
+      `Portal Link: ${creds.portalUrl}`,
+      `Login Tab: Student / Parent`,
+      `School Code: ${creds.schoolCode}`,
+      `Student ID: ${creds.admissionNo}`,
+      `Portal Code / PIN: ${creds.portalPin}`,
+      ``,
+      `Keep your Portal Code private. You can sign in anytime using these details.`,
+    ].join('\n');
+  };
+
+  const handleCopyCredentials = () => {
+    const text = buildCredentialShareText();
+    if (text && typeof navigator !== 'undefined' && navigator.clipboard) {
+      void navigator.clipboard.writeText(text);
+      setCopiedCreds(true);
+      window.setTimeout(() => setCopiedCreds(false), 2000);
+    }
+  };
+
+  const handleOpenMailto = () => {
+    const creds = provisionResult?.credentials;
+    if (!creds) return;
+    const sName = activeSchool?.schoolName || schoolSettings.schoolName;
+    const subject = encodeURIComponent(
+      `${sName} — Student Portal Login Details (${creds.admissionNo})`
+    );
+    const body = encodeURIComponent(buildCredentialShareText());
+    window.open(`mailto:${encodeURIComponent(creds.studentEmail || '')}?subject=${subject}&body=${body}`, '_blank');
+  };
+
+  const handleOpenWhatsApp = () => {
+    const text = encodeURIComponent(buildCredentialShareText());
+    const cleanedPhone = (contact || fatherPhone || '').replace(/\D/g, '');
+    const bdPhone = cleanedPhone.startsWith('0') ? `88${cleanedPhone}` : cleanedPhone;
+    const url = bdPhone
+      ? `https://wa.me/${bdPhone}?text=${text}`
+      : `https://wa.me/?text=${text}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -425,16 +596,145 @@ export const StudentAdmissionModal: React.FC<Props> = ({
         )}
 
         {savedSuccess ? (
-          <div className="p-10 text-center space-y-3">
-            <div className="w-16 h-16 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-400 flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-8 h-8" />
+          <div className="p-6 sm:p-8 overflow-y-auto ios-scroll space-y-5">
+            <div className="text-center space-y-2">
+              <div className="w-14 h-14 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-500 flex items-center justify-center mx-auto">
+                <CheckCircle2 className="w-7 h-7" />
+              </div>
+              <h3 className="text-lg font-black text-[var(--text-main)]">
+                {studentToEdit ? 'Student Profile Updated!' : 'Student Admitted Successfully!'}
+              </h3>
+              <p className="text-xs text-[var(--text-muted)]">
+                Full 360° profile has been synced across Directory, Academics &amp; Fee Ledger.
+              </p>
             </div>
-            <h3 className="text-lg font-black text-[var(--text-main)]">
-              {studentToEdit ? 'Student Profile Updated!' : 'Student Admitted Successfully!'}
-            </h3>
-            <p className="text-xs text-[var(--text-muted)]">
-              Full 360° profile has been synced across Directory, Academics &amp; Fee Ledger.
-            </p>
+
+            {/* Instant Student Portal Access Pass */}
+            {provisionResult?.credentials && (
+              <div className="rounded-3xl border border-sky-400/35 bg-sky-500/[0.06] p-5 space-y-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-sky-500" />
+                    <span className="font-black text-[var(--text-main)]">
+                      Student Portal Login Pass
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                        provisionResult.accountCreated
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-400/40'
+                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-400/40'
+                      }`}
+                    >
+                      {provisionResult.accountCreated
+                        ? 'Cloud Account Active'
+                        : 'Pending Service Key'}
+                    </span>
+                    {provisionResult.emailSent && (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/40">
+                        Welcome Email Sent
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* 3-Box Credentials Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="p-3 rounded-2xl bg-[var(--bg-card-solid)] border border-[var(--border-subtle)] text-center">
+                    <p className="text-[10px] font-bold uppercase text-[var(--text-muted)]">
+                      School Code
+                    </p>
+                    <p className="text-sm font-mono font-black text-sky-600 dark:text-sky-300 mt-0.5">
+                      {provisionResult.credentials.schoolCode}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-[var(--bg-card-solid)] border border-[var(--border-subtle)] text-center">
+                    <p className="text-[10px] font-bold uppercase text-[var(--text-muted)]">
+                      Student ID
+                    </p>
+                    <p className="text-sm font-mono font-black text-emerald-600 dark:text-emerald-300 mt-0.5">
+                      {provisionResult.credentials.admissionNo}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-[var(--bg-card-solid)] border border-[var(--border-subtle)] text-center">
+                    <p className="text-[10px] font-bold uppercase text-[var(--text-muted)]">
+                      Portal Code / PIN
+                    </p>
+                    <p className="text-sm font-mono font-black text-amber-600 dark:text-amber-300 mt-0.5">
+                      {provisionResult.credentials.portalPin}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Status / Error Notes */}
+                {(provisionResult.error ||
+                  provisionResult.accountNote ||
+                  provisionResult.emailNote) && (
+                  <div className="p-3 rounded-2xl bg-black/[0.04] dark:bg-white/[0.04] border border-[var(--border-subtle)] space-y-1 text-[11px] text-[var(--text-muted)]">
+                    {provisionResult.error && (
+                      <p className="text-rose-500 font-bold flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                        <span>{provisionResult.error}</span>
+                      </p>
+                    )}
+                    {provisionResult.accountNote && <p>• {provisionResult.accountNote}</p>}
+                    {provisionResult.emailNote && <p>• {provisionResult.emailNote}</p>}
+                  </div>
+                )}
+
+                {/* 1-Click Share & Send Actions */}
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleCopyCredentials}
+                    className="flex-1 min-w-[130px] py-2 px-3.5 rounded-full font-bold bg-[var(--bg-card-solid)] border border-[var(--border-subtle)] text-[var(--text-main)] hover:border-[var(--primary)] flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    {copiedCreds ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-500" />
+                        <span>Copied!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy Details</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenMailto}
+                    className="flex-1 min-w-[130px] py-2 px-3.5 rounded-full font-bold bg-sky-500/15 border border-sky-400/40 text-sky-700 dark:text-sky-300 hover:bg-sky-500 hover:text-white flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Email Student</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenWhatsApp}
+                    className="flex-1 min-w-[130px] py-2 px-3.5 rounded-full font-bold bg-emerald-500/15 border border-emerald-400/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500 hover:text-white flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>WhatsApp</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-center pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setSavedSuccess(false);
+                  setProvisionResult(null);
+                  onClose();
+                }}
+                className="px-7 py-2.5 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-md"
+              >
+                Done
+              </button>
+            </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
@@ -740,12 +1040,14 @@ export const StudentAdmissionModal: React.FC<Props> = ({
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block font-bold text-[var(--text-muted)] mb-1.5">Email Address (Optional)</label>
+                    <label className="block font-bold text-[var(--text-muted)] mb-1.5">
+                      Student / Parent Email (for Instant Portal Login Details)
+                    </label>
                     <input
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="student@dreamvalley.edu.bd"
+                      placeholder="student@gmail.com"
                       className={PILL_INPUT_CLASS}
                     />
                   </div>
@@ -865,6 +1167,110 @@ export const StudentAdmissionModal: React.FC<Props> = ({
                     </div>
                   </div>
 
+                  {/* Instant Student Portal Account & Automated Welcome Email */}
+                  <div className="p-4 rounded-2xl bg-sky-500/[0.06] border border-sky-400/30 space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-8 h-8 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-500 flex items-center justify-center flex-shrink-0">
+                          <KeyRound className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-black text-[var(--text-main)] leading-tight">
+                            {studentToEdit
+                              ? 'Create / Reset Student Portal Account'
+                              : 'Instant Student Portal Account'}
+                          </p>
+                          <p className="text-[10.5px] text-[var(--text-muted)]">
+                            Creates instant login access &amp; emails School Code, Student ID &amp; Portal Code
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={createPortalAccount}
+                        onClick={() => setCreatePortalAccount((prev) => !prev)}
+                        className={`w-11 h-6 rounded-full p-0.5 transition-colors flex-shrink-0 ${
+                          createPortalAccount ? 'bg-sky-500' : 'bg-slate-400/50'
+                        }`}
+                      >
+                        <span
+                          className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                            createPortalAccount ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {createPortalAccount && (
+                      <div className="space-y-3 pt-2 border-t border-sky-400/20">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
+                              Student / Parent Email
+                            </label>
+                            <div className="relative">
+                              <Mail className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                              <input
+                                type="email"
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                placeholder="student@gmail.com"
+                                className={`${PILL_INPUT_CLASS} pl-9`}
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
+                              Portal Code / PIN (min 6 chars)
+                            </label>
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                value={portalPin}
+                                onChange={(e) => setPortalPin(e.target.value)}
+                                className={`${PILL_INPUT_CLASS} font-mono font-bold`}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setPortalPin(generateStudentPortalPin())}
+                                className="w-9 h-9 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-sky-500 flex items-center justify-center flex-shrink-0 transition-colors"
+                                title="Generate new Portal Code"
+                              >
+                                <RefreshCw className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        <label className="flex items-center gap-2 text-[11px] font-semibold text-[var(--text-main)] cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={sendWelcomeEmail}
+                            onChange={(e) => setSendWelcomeEmail(e.target.checked)}
+                            className="rounded border-[var(--border-strong)] accent-sky-500"
+                          />
+                          <span>
+                            Send welcome email automatically with School Code, Student ID &amp; Portal Code
+                          </span>
+                        </label>
+
+                        {/* Live Credentials Preview Bar */}
+                        <div className="flex flex-wrap items-center gap-2 text-[10.5px] font-mono">
+                          <span className="px-2.5 py-1 rounded-full bg-[var(--bg-card-solid)] border border-[var(--border-subtle)] text-sky-600 dark:text-sky-300 font-bold">
+                            School Code: {activeSchoolCodeDisplay}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-full bg-[var(--bg-card-solid)] border border-[var(--border-subtle)] text-emerald-600 dark:text-emerald-300 font-bold">
+                            Student ID: {admissionNo || 'AUTO'}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-full bg-[var(--bg-card-solid)] border border-[var(--border-subtle)] text-amber-600 dark:text-amber-300 font-bold">
+                            Portal Code: {portalPin}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   <div>
                     <label className="block font-bold text-[var(--text-muted)] mb-1.5">General Remarks / Notes</label>
                     <textarea
@@ -912,9 +1318,18 @@ export const StudentAdmissionModal: React.FC<Props> = ({
                 ) : (
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-lg transition-all"
+                    disabled={provisioning}
+                    className="px-5 py-2 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-lg transition-all disabled:opacity-60"
                   >
-                    {studentToEdit ? 'Save Profile Changes' : 'Confirm & Enroll Student'}
+                    {provisioning
+                      ? 'Creating Portal Account...'
+                      : studentToEdit
+                      ? createPortalAccount
+                        ? 'Save & Issue Portal Access'
+                        : 'Save Profile Changes'
+                      : createPortalAccount
+                      ? 'Enroll & Create Portal Account'
+                      : 'Confirm & Enroll Student'}
                   </button>
                 )}
               </div>

@@ -14,7 +14,6 @@ import {
   LogOut,
   CheckCircle2,
   AlertCircle,
-  Cloud,
   ArrowRight,
   Clock,
 } from 'lucide-react';
@@ -74,8 +73,8 @@ export const AuthPortalView: React.FC = () => {
   const [password, setPassword] = useState('');
 
   // Student Portal Login State
-  const [stuSchoolCode, setStuSchoolCode] = useState('DVPS');
-  const [stuAdmissionNo, setStuAdmissionNo] = useState('ADM002');
+  const [stuSchoolCode, setStuSchoolCode] = useState('');
+  const [stuAdmissionNo, setStuAdmissionNo] = useState('');
   const [stuPin, setStuPin] = useState('');
 
   // Multi-School Onboarding State (shown after cloud login when user has no active school yet)
@@ -182,25 +181,6 @@ export const AuthPortalView: React.FC = () => {
   return (
     <div className="min-h-screen w-full relative flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
       <div className="w-full max-w-md space-y-4 relative z-10 animate-fade-in">
-        {/* Cloud Status Pill */}
-        <div className="text-center">
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-bold border bg-teal-50 dark:bg-cyan-500/15 border-teal-300/80 dark:border-cyan-400/35 text-teal-800 dark:text-cyan-200 shadow-sm">
-            <span
-              className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-                isCloudConfigured
-                  ? 'bg-emerald-500 shadow-[0_0_6px_#10b981]'
-                  : 'bg-amber-500'
-              }`}
-            />
-            <Cloud className="w-3.5 h-3.5 flex-shrink-0" />
-            <span>
-              {isCloudConfigured
-                ? 'Supabase Multi-School Cloud Active'
-                : 'Cloud Ready • Local Demo Mode Available'}
-            </span>
-          </div>
-        </div>
-
         {/* Main Frosted Glass Card */}
         <div className="glass-panel rounded-[32px] p-6 sm:p-7 space-y-5 relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-cyan-400/60 to-transparent pointer-events-none" />
@@ -577,8 +557,8 @@ export const AuthPortalView: React.FC = () => {
               ) : (
                 <form onSubmit={handleStudentSubmit} className="space-y-3 text-xs">
                   <div className="p-3 rounded-2xl bg-sky-50 dark:bg-sky-500/[0.1] border border-sky-200 dark:border-sky-400/30 text-[11px] font-medium text-sky-800 dark:text-sky-200">
-                    No Gmail needed! Students &amp; guardians can sign in using their School Code,
-                    Admission ID, and Portal PIN.
+                    Sign in anytime using the <strong>School Code</strong>, <strong>Student ID</strong>,
+                    and <strong>Portal Code / PIN</strong> sent to your admission email.
                   </div>
                   <div className="relative">
                     <Building2 className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -587,7 +567,7 @@ export const AuthPortalView: React.FC = () => {
                       required
                       value={stuSchoolCode}
                       onChange={(e) => setStuSchoolCode(e.target.value.toUpperCase())}
-                      placeholder="School Code (e.g. DVPS)"
+                      placeholder="School Code (e.g. 237652)"
                       className={`${PILL_INPUT_CLASS} font-mono uppercase`}
                     />
                   </div>
@@ -598,7 +578,7 @@ export const AuthPortalView: React.FC = () => {
                       required
                       value={stuAdmissionNo}
                       onChange={(e) => setStuAdmissionNo(e.target.value.toUpperCase())}
-                      placeholder="Admission ID (e.g. ADM002)"
+                      placeholder="Student ID (e.g. ADM004)"
                       className={`${PILL_INPUT_CLASS} font-mono uppercase`}
                     />
                   </div>
@@ -609,7 +589,7 @@ export const AuthPortalView: React.FC = () => {
                       required
                       value={stuPin}
                       onChange={(e) => setStuPin(e.target.value)}
-                      placeholder="Student Portal PIN / Password"
+                      placeholder="Portal Code / PIN (e.g. AP-648291)"
                       className={PILL_INPUT_CLASS}
                     />
                   </div>
