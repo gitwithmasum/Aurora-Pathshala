@@ -183,22 +183,31 @@ export const AuthPortalView: React.FC = () => {
     <div className="min-h-screen w-full relative flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
       <div className="w-full max-w-md space-y-5 relative z-10 animate-fade-in">
         {/* Brand Header */}
-        <div className="text-center space-y-2">
-          <div className="w-52 mx-auto">
+        <div className="text-center space-y-2.5">
+          <div className="inline-flex items-center justify-center px-6 py-2.5 rounded-[22px] bg-[#041B22] border border-cyan-400/30 shadow-[0_14px_32px_-8px_rgba(4,27,34,0.45)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/logos/aurora_pathshala_brand.png"
               alt="Aurora Pathshala"
-              className="w-full h-auto max-h-20 object-contain mx-auto filter drop-shadow-[0_6px_18px_rgba(245,158,11,0.4)]"
+              className="h-14 sm:h-16 w-auto object-contain filter drop-shadow-[0_4px_14px_rgba(245,158,11,0.35)]"
             />
           </div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10.5px] font-bold border bg-black/20 border-cyan-400/30 text-cyan-300">
-            <Cloud className="w-3.5 h-3.5" />
-            <span>
-              {isCloudConfigured
-                ? 'Supabase Multi-School Cloud Active'
-                : 'Cloud Ready • Local Demo Mode Available'}
-            </span>
+          <div>
+            <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-bold border bg-teal-50 dark:bg-cyan-500/15 border-teal-300/80 dark:border-cyan-400/35 text-teal-800 dark:text-cyan-200 shadow-sm">
+              <span
+                className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                  isCloudConfigured
+                    ? 'bg-emerald-500 shadow-[0_0_6px_#10b981]'
+                    : 'bg-amber-500'
+                }`}
+              />
+              <Cloud className="w-3.5 h-3.5 flex-shrink-0" />
+              <span>
+                {isCloudConfigured
+                  ? 'Supabase Multi-School Cloud Active'
+                  : 'Cloud Ready • Local Demo Mode Available'}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -209,10 +218,10 @@ export const AuthPortalView: React.FC = () => {
           {/* Feedback Alert */}
           {feedback && (
             <div
-              className={`p-3.5 rounded-2xl border text-xs flex items-start gap-2.5 ${
+              className={`p-3.5 rounded-2xl border text-xs font-medium flex items-start gap-2.5 ${
                 feedback.type === 'error'
-                  ? 'bg-rose-500/15 border-rose-400/35 text-rose-300'
-                  : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
+                  ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-300 dark:border-rose-400/35 text-rose-700 dark:text-rose-200'
+                  : 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-300 dark:border-emerald-400/35 text-emerald-700 dark:text-emerald-200'
               }`}
             >
               {feedback.type === 'error' ? (
@@ -303,13 +312,13 @@ export const AuthPortalView: React.FC = () => {
               </div>
 
               {/* Create vs Join Segmented Toggle */}
-              <div className="flex items-center p-1 rounded-full bg-black/15 dark:bg-white/[0.04] border border-[var(--border-subtle)] text-xs font-bold">
+              <div className="flex items-center p-1 rounded-full bg-slate-200/75 dark:bg-white/[0.05] border border-[var(--border-subtle)] text-xs font-bold">
                 <button
                   type="button"
                   onClick={() => setOnboardTab('create')}
                   className={`flex-1 py-2 rounded-full border transition-all ${
                     onboardTab === 'create'
-                      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-400/40'
+                      ? 'bg-white dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-400/50 shadow-sm'
                       : 'border-transparent text-[var(--text-muted)]'
                   }`}
                 >
@@ -320,7 +329,7 @@ export const AuthPortalView: React.FC = () => {
                   onClick={() => setOnboardTab('join')}
                   className={`flex-1 py-2 rounded-full border transition-all ${
                     onboardTab === 'join'
-                      ? 'bg-sky-500/15 text-sky-400 border-sky-400/40'
+                      ? 'bg-white dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 border-sky-400/50 shadow-sm'
                       : 'border-transparent text-[var(--text-muted)]'
                   }`}
                 >
@@ -456,7 +465,7 @@ export const AuthPortalView: React.FC = () => {
               </div>
 
               {/* Dual Portal Segmented Switch: Staff (Google/Email) vs Student/Parent (ID+PIN) */}
-              <div className="flex items-center p-1 rounded-full bg-black/15 dark:bg-white/[0.04] border border-[var(--border-subtle)] text-xs font-bold">
+              <div className="flex items-center p-1 rounded-full bg-slate-200/75 dark:bg-white/[0.05] border border-[var(--border-subtle)] text-xs font-bold">
                 <button
                   type="button"
                   onClick={() => {
@@ -465,7 +474,7 @@ export const AuthPortalView: React.FC = () => {
                   }}
                   className={`flex-1 py-2 rounded-full flex items-center justify-center gap-1.5 border transition-all ${
                     portalTab === 'staff'
-                      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-400/40'
+                      ? 'bg-white dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-400/50 shadow-sm'
                       : 'border-transparent text-[var(--text-muted)]'
                   }`}
                 >
@@ -480,7 +489,7 @@ export const AuthPortalView: React.FC = () => {
                   }}
                   className={`flex-1 py-2 rounded-full flex items-center justify-center gap-1.5 border transition-all ${
                     portalTab === 'student'
-                      ? 'bg-sky-500/15 text-sky-400 border-sky-400/40'
+                      ? 'bg-white dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 border-sky-400/50 shadow-sm'
                       : 'border-transparent text-[var(--text-muted)]'
                   }`}
                 >
@@ -496,7 +505,7 @@ export const AuthPortalView: React.FC = () => {
                     type="button"
                     disabled={busy}
                     onClick={() => void handleGoogle()}
-                    className="w-full py-2.5 px-4 rounded-full bg-white text-slate-900 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-2.5 shadow-lg transition-all active:scale-[0.98] disabled:opacity-60"
+                    className="w-full py-2.5 px-4 rounded-full bg-white text-slate-900 hover:bg-slate-50 border border-slate-200/90 dark:border-transparent font-bold text-xs flex items-center justify-center gap-2.5 shadow-md transition-all active:scale-[0.98] disabled:opacity-60"
                   >
                     <GoogleIcon />
                     <span>Continue with Google</span>
@@ -574,7 +583,7 @@ export const AuthPortalView: React.FC = () => {
                 </div>
               ) : (
                 <form onSubmit={handleStudentSubmit} className="space-y-3 text-xs">
-                  <div className="p-3 rounded-2xl bg-sky-500/[0.08] border border-sky-400/25 text-[11px] text-sky-300">
+                  <div className="p-3 rounded-2xl bg-sky-50 dark:bg-sky-500/[0.1] border border-sky-200 dark:border-sky-400/30 text-[11px] font-medium text-sky-800 dark:text-sky-200">
                     No Gmail needed! Students &amp; guardians can sign in using their School Code,
                     Admission ID, and Portal PIN.
                   </div>
@@ -626,7 +635,7 @@ export const AuthPortalView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => enterDemoWorkspace('super_admin')}
-                  className="w-full py-2.5 px-4 rounded-full text-xs font-bold bg-emerald-500/15 border border-emerald-400/35 text-emerald-400 hover:bg-emerald-500 hover:text-white flex items-center justify-center gap-2 transition-all"
+                  className="w-full py-2.5 px-4 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-400/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white flex items-center justify-center gap-2 transition-all"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Continue in Interactive Demo Mode</span>
