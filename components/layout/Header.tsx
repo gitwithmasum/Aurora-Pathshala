@@ -27,6 +27,7 @@ import {
   LogIn,
   LogOut,
   Check,
+  UserCircle2,
 } from 'lucide-react';
 import { useTheme } from '@/lib/theme-context';
 import { useAcademic, useSidebarState } from '@/lib/academic-context';
@@ -148,8 +149,10 @@ export const Header: React.FC<HeaderProps> = ({
         return Bell;
       case 'admin-settings':
       case 'system-settings':
-      case 'my-profile':
         return ShieldCheck;
+      case 'my-profile':
+      case 'password-change':
+        return UserCircle2;
       default:
         return Sparkles;
     }
@@ -566,9 +569,10 @@ export const Header: React.FC<HeaderProps> = ({
                     setActiveView('my-profile');
                     setShowUserMenu(false);
                   }}
-                  className="w-full px-3.5 py-2 text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors font-medium flex items-center gap-2"
+                  className="w-full px-3.5 py-2 text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors font-semibold flex items-center gap-2"
                 >
-                  My Profile
+                  <UserCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" />
+                  <span>Aurora Annex</span>
                 </button>
                 <button
                   type="button"

@@ -35,6 +35,7 @@ import {
   Search,
   X,
   UserCheck,
+  UserCircle2,
   ExternalLink,
 } from 'lucide-react';
 import { useAcademic, useSidebarState } from '@/lib/academic-context';
@@ -247,6 +248,16 @@ export const Sidebar: React.FC = () => {
       colorClass: 'from-slate-400 to-teal-500 text-white',
       glowClass: 'shadow-slate-500/30',
     },
+    {
+      id: 'my-profile',
+      label: 'Aurora Annex',
+      shortLabel: 'Profile & Account',
+      category: 'ACCOUNT',
+      icon: UserCircle2,
+      colorClass: 'from-cyan-400 to-emerald-500 text-white',
+      glowClass: 'shadow-cyan-500/30',
+      badge: 'Profile',
+    },
   ];
 
   // Pods Navigation Groups (NAVIGATION // PODS)
@@ -312,6 +323,7 @@ export const Sidebar: React.FC = () => {
     {
       group: 'ACCOUNT',
       items: [
+        { id: 'my-profile', label: 'Aurora Annex', icon: UserCircle2 },
         { id: 'password-change', label: 'Password Change', icon: KeyRound },
         { id: 'logout', label: 'Logout', icon: LogOut, isDanger: true },
       ],

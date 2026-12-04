@@ -52,6 +52,10 @@ const NoticeBoardView = dynamic(
   () => import('@/components/notices/NoticeBoardView').then((m) => m.NoticeBoardView),
   { loading: () => <ModuleSkeleton /> }
 );
+const AuroraAnnexView = dynamic(
+  () => import('@/components/profile/AuroraAnnexView').then((m) => m.AuroraAnnexView),
+  { loading: () => <ModuleSkeleton /> }
+);
 
 const ActiveModuleView = React.memo(({ activeView }: { activeView: string }) => {
   switch (activeView) {
@@ -92,9 +96,11 @@ const ActiveModuleView = React.memo(({ activeView }: { activeView: string }) => 
       return <NoticeBoardView />;
     case 'admin-settings':
     case 'system-settings':
-    case 'my-profile':
-    case 'password-change':
       return <SchoolSettingsView />;
+    case 'my-profile':
+      return <AuroraAnnexView initialTab="profile" />;
+    case 'password-change':
+      return <AuroraAnnexView initialTab="security" />;
     default:
       return <AdministrativeDashboard />;
   }
@@ -123,6 +129,7 @@ export default function Home() {
       void import('@/components/staff/StaffManagementView');
       void import('@/components/notices/NoticeBoardView');
       void import('@/components/settings/SchoolSettingsView');
+      void import('@/components/profile/AuroraAnnexView');
     };
 
     const w = window as unknown as {
@@ -233,10 +240,15 @@ export default function Home() {
         };
       case 'admin-settings':
       case 'system-settings':
-      case 'my-profile':
         return {
           title: 'Settings',
           subtitle: 'School configurations',
+        };
+      case 'my-profile':
+      case 'password-change':
+        return {
+          title: 'Aurora Annex',
+          subtitle: 'Profile, schools & security',
         };
       default:
         return {

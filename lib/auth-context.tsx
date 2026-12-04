@@ -31,6 +31,16 @@ export interface SchoolMembershipInfo {
   linkedAdmissionNo?: string | null;
 }
 
+export interface PendingApprovalRequest {
+  membershipId: string;
+  userId: string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+  linkedAdmissionNo?: string | null;
+  requestedAt: string;
+}
+
 export type CloudSyncState = 'demo' | 'connecting' | 'synced' | 'syncing' | 'offline';
 
 interface AuthContextType {
@@ -74,6 +84,18 @@ interface AuthContextType {
   pushCloudModule: (moduleKey: CloudModuleKey, payload: unknown) => void;
   enterDemoWorkspace: (role?: UserRole) => void;
   openLoginPortal: () => void;
+  updateAccountProfile: (updates: {
+    fullName?: string;
+    avatarUrl?: string;
+    phone?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  changeAccountPassword: (newPassword: string) => Promise<{ ok: boolean; error?: string }>;
+  signOutAllDevices: () => Promise<void>;
+  fetchPendingSchoolRequests: (schoolId: string) => Promise<PendingApprovalRequest[]>;
+  resolveSchoolMembership: (
+    membershipId: string,
+    action: 'approve' | 'reject'
+  ) => Promise<{ ok: boolean; error?: string }>;
   signOut: () => Promise<void>;
 }
 
@@ -454,6 +476,141 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setShowLoginScreen(true);
   }, []);
 
+  const updateAccountProfile = useCallback(
+    async (updates: { fullName?: string; avatarUrl?: string; phone?: string }) => {
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              fullName: updates.fullName !== undefined ? updates.fullName : prev.fullName,
+              avatarUrl: updates.avatarUrl !== undefined ? updates.avatarUrl : prev.avatarUrl,
+            }
+          : prev
+      );
+
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase || isDemoMode || !user?.id) {
+        return { ok: true };
+      }
+
+      const profilePatch: Record<string, string> = {};
+      if (updates.fullName !== undefined) profilePatch.full_name = updates.fullName;
+      if (updates.avatarUrl !== undefined) profilePatch.avatar_url = updates.avatarUrl;
+      if (updates.phone !== undefined) profilePatch.phone = updates.phone;
+
+      if (Object.keys(profilePatch).length > 0) {
+        const { error: profErr } = await supabase
+          .from('profiles')
+          .update(profilePatch)
+          .eq('id', user.id);
+        if (profErr) {
+          return { ok: false, error: profErr.message };
+        }
+        await supabase.auth.updateUser({
+          data: {
+            ...(updates.fullName !== undefined ? { full_name: updates.fullName } : {}),
+            ...(updates.avatarUrl !== undefined ? { avatar_url: updates.avatarUrl } : {}),
+          },
+        });
+      }
+
+      return { ok: true };
+    },
+    [isDemoMode, user?.id]
+  );
+
+  const changeAccountPassword = useCallback(
+    async (newPassword: string) => {
+      if (newPassword.trim().length < 6) {
+        return { ok: false, error: 'Password must be at least 6 characters long.' };
+      }
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase || isDemoMode) {
+        return { ok: true };
+      }
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) return { ok: false, error: error.message };
+      return { ok: true };
+    },
+    [isDemoMode]
+  );
+
+  const signOutAllDevices = useCallback(async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (supabase && !isDemoMode) {
+      await supabase.auth.signOut({ scope: 'global' });
+    }
+    setIsDemoMode(false);
+    setShowLoginScreen(true);
+  }, [isDemoMode]);
+
+  const fetchPendingSchoolRequests = useCallback(
+    async (schoolId: string): Promise<PendingApprovalRequest[]> => {
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase || isDemoMode || !schoolId) return [];
+
+      const { data, error } = await supabase
+        .from('school_memberships')
+        .select('id, user_id, role, linked_admission_no, created_at, profiles(full_name, email)')
+        .eq('school_id', schoolId)
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false });
+
+      if (error || !Array.isArray(data)) return [];
+
+      return data.map((row) => {
+        const rec = row as unknown as {
+          id: string;
+          user_id: string;
+          role: UserRole;
+          linked_admission_no?: string | null;
+          created_at?: string;
+          profiles?: { full_name?: string | null; email?: string | null } | null;
+        };
+        return {
+          membershipId: rec.id,
+          userId: rec.user_id,
+          fullName: rec.profiles?.full_name || 'School Member',
+          email: rec.profiles?.email || 'No email listed',
+          role: rec.role,
+          linkedAdmissionNo: rec.linked_admission_no ?? null,
+          requestedAt: rec.created_at
+            ? new Date(rec.created_at).toLocaleDateString('en-GB', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+              })
+            : 'Recently',
+        };
+      });
+    },
+    [isDemoMode]
+  );
+
+  const resolveSchoolMembership = useCallback(
+    async (membershipId: string, action: 'approve' | 'reject') => {
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase || isDemoMode) {
+        return { ok: true };
+      }
+      if (action === 'approve') {
+        const { error } = await supabase
+          .from('school_memberships')
+          .update({ status: 'active' })
+          .eq('id', membershipId);
+        if (error) return { ok: false, error: error.message };
+      } else {
+        const { error } = await supabase
+          .from('school_memberships')
+          .delete()
+          .eq('id', membershipId);
+        if (error) return { ok: false, error: error.message };
+      }
+      return { ok: true };
+    },
+    [isDemoMode]
+  );
+
   const signOut = useCallback(async () => {
     const supabase = getSupabaseBrowserClient();
     if (supabase && !isDemoMode) {
@@ -487,6 +644,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       pushCloudModule,
       enterDemoWorkspace,
       openLoginPortal,
+      updateAccountProfile,
+      changeAccountPassword,
+      signOutAllDevices,
+      fetchPendingSchoolRequests,
+      resolveSchoolMembership,
       signOut,
     }),
     [
@@ -511,6 +673,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       pushCloudModule,
       enterDemoWorkspace,
       openLoginPortal,
+      updateAccountProfile,
+      changeAccountPassword,
+      signOutAllDevices,
+      fetchPendingSchoolRequests,
+      resolveSchoolMembership,
       signOut,
     ]
   );

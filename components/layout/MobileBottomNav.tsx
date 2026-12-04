@@ -25,6 +25,8 @@ import {
   LayoutGrid,
   X,
   Sparkles,
+  UserCircle2,
+  KeyRound,
 } from 'lucide-react';
 import { useAcademic } from '@/lib/academic-context';
 
@@ -213,6 +215,20 @@ export const MobileBottomNav: React.FC = React.memo(() => {
         { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { id: 'notices', label: 'Notice Board', icon: Bell, badge: unreadNoticeCount },
         { id: 'admin-settings', label: 'Admin Settings', icon: ShieldCheck },
+      ],
+    },
+    {
+      title: 'Account & Aurora Annex',
+      accentText: 'text-cyan-400',
+      dotColor: 'bg-cyan-400',
+      cardIdle:
+        'bg-gradient-to-r from-cyan-500/[0.11] via-teal-500/[0.06] to-transparent border-cyan-400/25 hover:border-cyan-400/55',
+      cardActive:
+        'bg-gradient-to-r from-cyan-500/30 via-teal-500/20 to-cyan-500/10 border-cyan-300/75 shadow-[0_0_16px_rgba(34,211,238,0.28)]',
+      iconGrad: 'bg-gradient-to-tr from-cyan-500 to-emerald-400 text-white shadow-sm shadow-cyan-500/30',
+      items: [
+        { id: 'my-profile', label: 'Aurora Annex', icon: UserCircle2 },
+        { id: 'password-change', label: 'Password & PIN', icon: KeyRound },
       ],
     },
   ];
