@@ -15,7 +15,9 @@ import {
 } from 'lucide-react';
 import { FeeTransaction, Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
+import { useAuth } from '@/lib/auth-context';
 import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
+import { insertFeeReversalRow } from '@/lib/supabase/row-sync';
 import {
   FeeReversalRecord,
   FeeStructureItem,
@@ -58,6 +60,7 @@ export const FeeManagementView: React.FC = () => {
     activeView,
     setActiveView,
   } = useAcademic();
+  const { activeSchool, isDemoMode } = useAuth();
 
   const [feesState, setFeesState] = useState<FeesModuleState>(getDefaultFeesState);
   const [hydrated, setHydrated] = useState(false);
@@ -165,6 +168,10 @@ export const FeeManagementView: React.FC = () => {
       ...prev,
       reversals: [record, ...prev.reversals],
     }));
+
+    if (!isDemoMode && activeSchool?.schoolId) {
+      void insertFeeReversalRow(activeSchool.schoolId, record);
+    }
   };
 
   const handleRecordReminder = (studentId: string) => {

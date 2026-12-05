@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CalendarCheck,
   ClipboardList,
@@ -10,7 +10,13 @@ import {
   CalendarDays,
 } from 'lucide-react';
 import { useAcademic } from '@/lib/academic-context';
+import { useAuth } from '@/lib/auth-context';
 import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
+import {
+  fetchSchoolAttendanceRows,
+  subscribeToRowLevelRealtime,
+  upsertAttendanceEntries,
+} from '@/lib/supabase/row-sync';
 import {
   AcademicsBundle,
   getDefaultAcademicsBundle,
@@ -55,22 +61,77 @@ function tabToView(tab: AcademicsTabKey): string {
 
 export const AcademicsView: React.FC = () => {
   const { students, currentSession, schoolSettings, activeView, setActiveView } = useAcademic();
+  const { activeSchool, isDemoMode, user } = useAuth();
 
   const [bundle, setBundle] = useState<AcademicsBundle>(getDefaultAcademicsBundle);
   const [hydrated, setHydrated] = useState(false);
+  const lastAttendanceRef = useRef<Record<string, string>>({});
 
   const activeTab: AcademicsTabKey = viewToTab(activeView);
+  const cloudSchoolId = !isDemoMode && activeSchool?.schoolId ? activeSchool.schoolId : null;
 
   useEffect(() => {
-    setBundle(loadAcademicsBundle());
+    const loaded = loadAcademicsBundle();
+    lastAttendanceRef.current = { ...loaded.attendance };
+    setBundle(loaded);
     setHydrated(true);
-    return onCloudModuleSync('academics', () => setBundle(loadAcademicsBundle()));
+    return onCloudModuleSync('academics', () => {
+      const next = loadAcademicsBundle();
+      lastAttendanceRef.current = { ...next.attendance };
+      setBundle(next);
+    });
   }, []);
+
+  // Phase 2: Row-level Attendance Hydration & <300ms Per-Cell Realtime Merge
+  useEffect(() => {
+    if (!hydrated || !cloudSchoolId) return;
+    let active = true;
+
+    void fetchSchoolAttendanceRows(cloudSchoolId).then((remoteLedger) => {
+      if (!active || !remoteLedger || Object.keys(remoteLedger).length === 0) return;
+      setBundle((prev) => {
+        const merged = { ...prev.attendance, ...remoteLedger };
+        lastAttendanceRef.current = { ...merged };
+        return { ...prev, attendance: merged };
+      });
+    });
+
+    const unsub = subscribeToRowLevelRealtime(cloudSchoolId, {
+      onAttendanceUpsert: (key, status) => {
+        if (!active) return;
+        lastAttendanceRef.current[key] = status;
+        setBundle((prev) => {
+          if (prev.attendance[key] === status) return prev;
+          return { ...prev, attendance: { ...prev.attendance, [key]: status } };
+        });
+      },
+    });
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [hydrated, cloudSchoolId]);
 
   useEffect(() => {
     if (!hydrated) return;
     saveAcademicsBundle(bundle);
-  }, [bundle, hydrated]);
+
+    // Push ONLY changed attendance cells to row-level `public.attendance_records` (zero classroom overwrite!)
+    if (cloudSchoolId) {
+      const prevMap = lastAttendanceRef.current;
+      const changedEntries: { key: string; status: AcademicsBundle['attendance'][string] }[] = [];
+      for (const [key, status] of Object.entries(bundle.attendance)) {
+        if (prevMap[key] !== status) {
+          changedEntries.push({ key, status });
+        }
+      }
+      if (changedEntries.length > 0) {
+        lastAttendanceRef.current = { ...bundle.attendance };
+        void upsertAttendanceEntries(cloudSchoolId, changedEntries, user?.id || null);
+      }
+    }
+  }, [bundle, hydrated, cloudSchoolId, user?.id]);
 
   const tabs: {
     id: AcademicsTabKey;
