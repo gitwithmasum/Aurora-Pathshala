@@ -77,6 +77,7 @@ export const AuthPortalView: React.FC = () => {
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
+    resendConfirmationEmail,
     sendPasswordResetEmail,
     signInWithStudentId,
     createSchoolWorkspace,
@@ -115,6 +116,7 @@ export const AuthPortalView: React.FC = () => {
   const [joinAdmissionNo, setJoinAdmissionNo] = useState('');
 
   const [busy, setBusy] = useState(false);
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
   const studentSchoolLookup = useSchoolLookup(stuSchoolCode);
@@ -156,13 +158,30 @@ export const AuthPortalView: React.FC = () => {
       const res = await signUpWithEmail(fullName || 'School Admin', email, password);
       setBusy(false);
       if (!res.ok && res.error) {
+        setPendingVerifyEmail(null);
         setFeedback({ type: 'error', text: res.error });
       } else if (res.needsVerify) {
+        setPendingVerifyEmail(email.trim());
         setFeedback({
           type: 'success',
-          text: 'Account created! Please check your email inbox to confirm your address.',
+          text: `Confirmation link sent to ${email.trim()}. Check Inbox & Spam, or tap Resend below.`,
         });
       }
+    }
+  };
+
+  const handleResendVerify = async () => {
+    if (!pendingVerifyEmail) return;
+    setBusy(true);
+    const res = await resendConfirmationEmail(pendingVerifyEmail);
+    setBusy(false);
+    if (!res.ok && res.error) {
+      setFeedback({ type: 'error', text: res.error });
+    } else {
+      setFeedback({
+        type: 'success',
+        text: `Confirmation email re-sent to ${pendingVerifyEmail}. Check your Spam folder too.`,
+      });
     }
   };
 
@@ -296,7 +315,20 @@ export const AuthPortalView: React.FC = () => {
               ) : (
                 <CheckCircle2 className="w-4 h-4 flex-shrink-0 mt-0.5" />
               )}
-              <span>{feedback.text}</span>
+              <div className="space-y-1.5 flex-1">
+                <span className="block">{feedback.text}</span>
+                {feedback.type === 'success' && pendingVerifyEmail && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleResendVerify()}
+                    className="inline-flex items-center gap-1 text-[11px] font-black underline hover:opacity-80 disabled:opacity-50"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Resend Confirmation Email</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
 

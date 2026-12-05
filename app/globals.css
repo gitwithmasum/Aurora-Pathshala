@@ -109,6 +109,15 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Prevent Chrome/Edge white autofill flash on dark Aurora & Ocean glass inputs */
+html.dark input:-webkit-autofill,
+html.dark input:-webkit-autofill:hover,
+html.dark input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f4fbf8;
+  -webkit-box-shadow: 0 0 0px 1000px #072630 inset;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
 /* =================================================== */
 /* APPLE GLASSMORPHISM & FUTURISTIC SAAS UTILITIES     */
 /* =================================================== */

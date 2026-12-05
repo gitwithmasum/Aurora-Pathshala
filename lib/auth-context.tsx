@@ -62,6 +62,7 @@ interface AuthContextType {
     email: string,
     password: string
   ) => Promise<{ ok: boolean; error?: string; needsVerify?: boolean }>;
+  resendConfirmationEmail: (email: string) => Promise<{ ok: boolean; error?: string }>;
   sendPasswordResetEmail: (email: string) => Promise<{ ok: boolean; error?: string }>;
   signInWithStudentId: (
     schoolCode: string,
@@ -387,10 +388,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
       });
       if (error) return { ok: false, error: formatFriendlyAuthError(error.message) };
+      // Supabase returns empty identities[] when an email is already registered (e.g. via Google)
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        return {
+          ok: false,
+          error:
+            'This email is already registered (possibly via Google). Please click "Continue with Google" or switch to "Sign In".',
+        };
+      }
       return { ok: true, needsVerify: !data.session };
     },
     []
   );
+
+  const resendConfirmationEmail = useCallback(async (email: string) => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      return { ok: false, error: 'Supabase Cloud is not configured.' };
+    }
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      return { ok: false, error: 'Please enter your email address first.' };
+    }
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: cleanEmail,
+      options: {
+        emailRedirectTo:
+          typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : undefined,
+      },
+    });
+    if (error) return { ok: false, error: formatFriendlyAuthError(error.message) };
+    return { ok: true };
+  }, []);
 
   const sendPasswordResetEmail = useCallback(async (email: string) => {
     const supabase = getSupabaseBrowserClient();
@@ -692,6 +722,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithGoogle,
       signInWithEmail,
       signUpWithEmail,
+      resendConfirmationEmail,
       sendPasswordResetEmail,
       signInWithStudentId,
       createSchoolWorkspace,
@@ -722,6 +753,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithGoogle,
       signInWithEmail,
       signUpWithEmail,
+      resendConfirmationEmail,
       sendPasswordResetEmail,
       signInWithStudentId,
       createSchoolWorkspace,
