@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { useAcademic, useSidebarState } from '@/lib/academic-context';
 import { useAuth } from '@/lib/auth-context';
+import { canAccessView, getRoleAccessSummary, getRoleBadgeLabel } from '@/lib/rbac';
 import { AuthPortalView } from '@/components/auth/AuthPortalView';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
@@ -115,7 +116,7 @@ const ActiveModuleView = React.memo(({ activeView }: { activeView: string }) => 
 ActiveModuleView.displayName = 'ActiveModuleView';
 
 export default function Home() {
-  const { activeView } = useAcademic();
+  const { activeView, setActiveView, currentUser } = useAcademic();
   const { sidebarCollapsed } = useSidebarState();
   const {
     authReady,
@@ -293,7 +294,30 @@ export default function Home() {
         <Header pageTitle={title} pageSubtitle={subtitle} />
 
         <main className="flex-1 px-3 pt-2.5 pb-28 sm:p-6 sm:pb-28 lg:p-8 max-w-[1600px] w-full mx-auto min-w-0">
-          <ActiveModuleView key={activeSchool?.schoolId || 'demo'} activeView={activeView} />
+          {canAccessView(currentUser.role, activeView) ? (
+            <ActiveModuleView key={activeSchool?.schoolId || 'demo'} activeView={activeView} />
+          ) : (
+            <div className="max-w-md mx-auto mt-12 glass-panel rounded-[30px] p-7 text-center space-y-4 animate-fade-in">
+              <div className="w-14 h-14 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-500 flex items-center justify-center mx-auto text-xl font-black">
+                🔒
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-base font-black text-[var(--text-main)]">
+                  Module Restricted for {getRoleBadgeLabel(currentUser.role)}
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Your current role grants access to: {getRoleAccessSummary(currentUser.role)}.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveView('dashboard')}
+                className="px-5 py-2.5 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-md transition-all"
+              >
+                Return to Dashboard
+              </button>
+            </div>
+          )}
         </main>
       </div>
 

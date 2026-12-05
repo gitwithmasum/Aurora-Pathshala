@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { useAcademic, useSidebarState } from '@/lib/academic-context';
 import { useAuth } from '@/lib/auth-context';
+import { canAccessView } from '@/lib/rbac';
 
 interface BentoModule {
   id: string;
@@ -56,6 +57,7 @@ export const Sidebar: React.FC = () => {
     setActiveView,
     schoolSettings,
     unreadNoticeCount,
+    currentUser,
   } = useAcademic();
   const { sidebarCollapsed, setSidebarCollapsed } = useSidebarState();
   const { activeSchool, syncStatus } = useAuth();
@@ -322,14 +324,15 @@ export const Sidebar: React.FC = () => {
     },
   ];
 
-  // Filtering for Bento modules
-  const filteredBentoModules = bentoModules.filter((m) =>
-    filterQuery.trim() === ''
+  // Filtering for Bento modules (RBAC + quick filter search)
+  const filteredBentoModules = bentoModules.filter((m) => {
+    if (!canAccessView(currentUser.role, m.id)) return false;
+    return filterQuery.trim() === ''
       ? true
       : m.label.toLowerCase().includes(filterQuery.toLowerCase()) ||
-        m.shortLabel.toLowerCase().includes(filterQuery.toLowerCase()) ||
-        m.category.toLowerCase().includes(filterQuery.toLowerCase())
-  );
+          m.shortLabel.toLowerCase().includes(filterQuery.toLowerCase()) ||
+          m.category.toLowerCase().includes(filterQuery.toLowerCase());
+  });
 
   return (
     <>
@@ -563,12 +566,14 @@ export const Sidebar: React.FC = () => {
               </button>
             </div>
 
-            {/* Grouped Tactile Pod Rows (Fixed Icon Rail + Smooth Label & Header Glide) */}
+            {/* Grouped Tactile Pod Rows (RBAC-filtered + Fixed Icon Rail + Smooth Label Glide) */}
             {navigationGroups.map((grp) => {
-              const filteredItems = grp.items.filter((item) =>
-                filterQuery.trim() === ''
-                  ? true
-                  : item.label.toLowerCase().includes(filterQuery.toLowerCase())
+              const filteredItems = grp.items.filter(
+                (item) =>
+                  canAccessView(currentUser.role, item.id) &&
+                  (filterQuery.trim() === ''
+                    ? true
+                    : item.label.toLowerCase().includes(filterQuery.toLowerCase()))
               );
 
               if (filteredItems.length === 0) return null;

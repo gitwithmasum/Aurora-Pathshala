@@ -28,6 +28,7 @@ import {
   UserCircle2,
 } from 'lucide-react';
 import { useAcademic } from '@/lib/academic-context';
+import { canAccessView } from '@/lib/rbac';
 
 type PrimaryTab = 'home' | 'students' | 'fees' | 'academics' | 'more';
 
@@ -85,7 +86,7 @@ interface ModuleGroup {
 }
 
 export const MobileBottomNav: React.FC = React.memo(() => {
-  const { activeView, setActiveView, unreadNoticeCount, schoolSettings, currentSession } =
+  const { activeView, setActiveView, unreadNoticeCount, schoolSettings, currentSession, currentUser } =
     useAcademic();
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -288,6 +289,25 @@ export const MobileBottomNav: React.FC = React.memo(() => {
     },
   ];
 
+  const visibleQuickApps = quickSecondaryApps.filter((app) =>
+    canAccessView(currentUser.role, app.id)
+  );
+
+  const visibleModuleGroups = allModuleGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => canAccessView(currentUser.role, item.id)),
+    }))
+    .filter((group) => group.items.length > 0);
+
+  const visibleDockItems = dockItems.filter((item) => {
+    if (item.key === 'home' || item.key === 'more') return true;
+    if (item.key === 'students') return canAccessView(currentUser.role, 'all-students');
+    if (item.key === 'fees') return canAccessView(currentUser.role, 'fee-collection');
+    if (item.key === 'academics') return canAccessView(currentUser.role, 'attendance');
+    return true;
+  });
+
   return (
     <>
       {/* VIBRANT COLORFUL FUTURISTIC ALL-MODULES SHEET (60fps, ZERO FULLSCREEN BLUR LAG) */}
@@ -339,9 +359,18 @@ export const MobileBottomNav: React.FC = React.memo(() => {
 
             {/* Scrollable Colorful Modules Content */}
             <div className="p-4 overflow-y-auto ios-scroll space-y-5">
-              {/* Top 4 Vibrant Quick App Pods */}
-              <div className="grid grid-cols-4 gap-2.5">
-                {quickSecondaryApps.map((app) => {
+              {/* Top Vibrant Quick App Pods (RBAC-filtered) */}
+              {visibleQuickApps.length > 0 && (
+                <div
+                  className={`grid gap-2.5 ${
+                    visibleQuickApps.length <= 2
+                      ? 'grid-cols-2'
+                      : visibleQuickApps.length === 3
+                      ? 'grid-cols-3'
+                      : 'grid-cols-4'
+                  }`}
+                >
+                  {visibleQuickApps.map((app) => {
                   const Icon = app.icon;
                   return (
                     <button
@@ -364,10 +393,11 @@ export const MobileBottomNav: React.FC = React.memo(() => {
                     </button>
                   );
                 })}
-              </div>
+                </div>
+              )}
 
-              {/* Every Sidebar Module with Vibrant Neon Group Colors */}
-              {allModuleGroups.map((group) => (
+              {/* Every RBAC-Authorized Sidebar Module with Vibrant Neon Group Colors */}
+              {visibleModuleGroups.map((group) => (
                 <div key={group.title} className="space-y-2">
                   <p
                     className={`text-[10px] font-black uppercase tracking-widest px-1 flex items-center gap-1.5 ${group.accentText}`}
@@ -424,7 +454,7 @@ export const MobileBottomNav: React.FC = React.memo(() => {
           {/* Colorful Aurora Specular Top Edge */}
           <div className="absolute top-0 left-5 right-5 h-[1.5px] bg-gradient-to-r from-emerald-400/55 via-cyan-400/65 via-violet-400/65 to-amber-400/55 pointer-events-none" />
 
-          {dockItems.map((item) => {
+          {visibleDockItems.map((item) => {
             const Icon = item.icon;
             const isActive =
               item.key === 'more'

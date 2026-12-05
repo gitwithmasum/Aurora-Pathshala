@@ -29,6 +29,7 @@ import {
 import { useTheme } from '@/lib/theme-context';
 import { useAcademic, useSidebarState } from '@/lib/academic-context';
 import { useAuth } from '@/lib/auth-context';
+import { canAccessView, getRoleBadgeLabel } from '@/lib/rbac';
 
 interface HeaderProps {
   pageTitle?: string;
@@ -143,15 +144,8 @@ export const Header: React.FC<HeaderProps> = ({
     .map((p) => p[0]?.toUpperCase() || '')
     .join('') || 'AP';
 
-  const roleLabelMap: Record<string, string> = {
-    super_admin: 'Super Admin',
-    principal: 'Principal',
-    accountant: 'Accountant',
-    teacher: 'Teacher',
-    student: 'Student',
-    parent: 'Guardian',
-  };
-  const displayRole = roleLabelMap[currentUser.role] || 'Admin';
+  const displayRole = getRoleBadgeLabel(currentUser.role);
+  const canOpenSettings = canAccessView(currentUser.role, 'admin-settings');
 
   // Dynamic module icon based on active view
   const getPageIcon = () => {
@@ -355,18 +349,20 @@ export const Header: React.FC<HeaderProps> = ({
                     );
                   })}
                 </div>
-                <div className="mt-1 pt-1 border-t border-[var(--border-subtle)] px-1.5">
-                  <button
-                    onClick={() => {
-                      setActiveView('admin-settings');
-                      setShowSessionMenu(false);
-                    }}
-                    className="w-full px-2 py-1 rounded-xl text-[10px] font-bold text-[var(--text-muted)] hover:text-[var(--primary)] hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center gap-1 transition-colors"
-                  >
-                    <SlidersHorizontal className="w-3 h-3" />
-                    <span>Manage in Settings</span>
-                  </button>
-                </div>
+                {canOpenSettings && (
+                  <div className="mt-1 pt-1 border-t border-[var(--border-subtle)] px-1.5">
+                    <button
+                      onClick={() => {
+                        setActiveView('admin-settings');
+                        setShowSessionMenu(false);
+                      }}
+                      className="w-full px-2 py-1 rounded-xl text-[10px] font-bold text-[var(--text-muted)] hover:text-[var(--primary)] hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center gap-1 transition-colors"
+                    >
+                      <SlidersHorizontal className="w-3 h-3" />
+                      <span>Manage in Settings</span>
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -631,17 +627,19 @@ export const Header: React.FC<HeaderProps> = ({
                     <UserCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" />
                     <span>Aurora Annex</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveView('admin-settings');
-                      setShowUserMenu(false);
-                    }}
-                    className="w-full px-2.5 py-1.5 rounded-xl text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors font-medium flex items-center gap-2"
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                    <span>Settings</span>
-                  </button>
+                  {canOpenSettings && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveView('admin-settings');
+                        setShowUserMenu(false);
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-xl text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors font-medium flex items-center gap-2"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                      <span>Settings</span>
+                    </button>
+                  )}
                   {isDemoMode && (
                     <button
                       type="button"
