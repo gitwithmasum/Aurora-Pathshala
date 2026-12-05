@@ -15,9 +15,13 @@ import {
   ArrowRight,
   ShieldCheck,
   Users,
+  HelpCircle,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useTheme } from '@/lib/theme-context';
+import { useSchoolLookup } from './useSchoolLookup';
+
+const REMEMBER_SCHOLAR_LS_KEY = 'aurora-annex-remember-scholar-v1';
 
 interface StudentPortalLoginViewProps {
   initialSchoolCode?: string;
@@ -39,11 +43,29 @@ export const StudentPortalLoginView: React.FC<StudentPortalLoginViewProps> = ({
   const [admissionNo, setAdmissionNo] = useState(initialAdmissionNo.toUpperCase());
   const [portalPin, setPortalPin] = useState('');
   const [showPin, setShowPin] = useState(false);
+  const [rememberIds, setRememberIds] = useState(true);
+  const [showForgotTip, setShowForgotTip] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const pinInputRef = useRef<HTMLInputElement>(null);
   const isAutoFilled = Boolean(initialSchoolCode && initialAdmissionNo);
+  const schoolLookup = useSchoolLookup(schoolCode);
+
+  // Hydrate remembered School Code & Student ID (NEVER stores PIN!)
+  useEffect(() => {
+    if (initialSchoolCode || initialAdmissionNo) return;
+    try {
+      const raw = localStorage.getItem(REMEMBER_SCHOLAR_LS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { schoolCode?: string; admissionNo?: string };
+        if (parsed.schoolCode) setSchoolCode(parsed.schoolCode.toUpperCase());
+        if (parsed.admissionNo) setAdmissionNo(parsed.admissionNo.toUpperCase());
+      }
+    } catch {
+      // ignore
+    }
+  }, [initialSchoolCode, initialAdmissionNo]);
 
   useEffect(() => {
     if (initialSchoolCode) setSchoolCode(initialSchoolCode.toUpperCase());
@@ -59,6 +81,21 @@ export const StudentPortalLoginView: React.FC<StudentPortalLoginViewProps> = ({
     if (!schoolCode.trim() || !admissionNo.trim() || !portalPin.trim()) {
       setErrorMsg('Please enter your School Code, Student ID, and Portal Code / PIN.');
       return;
+    }
+    try {
+      if (rememberIds) {
+        localStorage.setItem(
+          REMEMBER_SCHOLAR_LS_KEY,
+          JSON.stringify({
+            schoolCode: schoolCode.trim().toUpperCase(),
+            admissionNo: admissionNo.trim().toUpperCase(),
+          })
+        );
+      } else {
+        localStorage.removeItem(REMEMBER_SCHOLAR_LS_KEY);
+      }
+    } catch {
+      // ignore
     }
     setBusy(true);
     const res = await signInWithStudentId(schoolCode.trim(), admissionNo.trim(), portalPin.trim());
@@ -198,12 +235,22 @@ export const StudentPortalLoginView: React.FC<StudentPortalLoginViewProps> = ({
                 <input
                   type="text"
                   required
+                  autoComplete="organization"
                   value={schoolCode}
                   onChange={(e) => setSchoolCode(e.target.value.toUpperCase())}
                   placeholder="e.g. 237652"
                   className={`${PILL_INPUT_CLASS} font-mono font-bold uppercase`}
                 />
               </div>
+              {schoolLookup.status === 'found' && (
+                <p className="px-3 pt-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-300 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
+                  <span>
+                    {schoolLookup.name}
+                    {schoolLookup.board ? ` • ${schoolLookup.board}` : ''}
+                  </span>
+                </p>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -215,6 +262,7 @@ export const StudentPortalLoginView: React.FC<StudentPortalLoginViewProps> = ({
                 <input
                   type="text"
                   required
+                  autoComplete="username"
                   value={admissionNo}
                   onChange={(e) => setAdmissionNo(e.target.value.toUpperCase())}
                   placeholder="e.g. ADM005"
@@ -233,6 +281,7 @@ export const StudentPortalLoginView: React.FC<StudentPortalLoginViewProps> = ({
                   ref={pinInputRef}
                   type={showPin ? 'text' : 'password'}
                   required
+                  autoComplete="current-password"
                   value={portalPin}
                   onChange={(e) => setPortalPin(e.target.value)}
                   placeholder="e.g. AP-365009"
@@ -248,6 +297,34 @@ export const StudentPortalLoginView: React.FC<StudentPortalLoginViewProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* Remember School Code & Student ID + Forgot PIN Help */}
+            <div className="flex items-center justify-between gap-2 px-1 text-[11px]">
+              <label className="inline-flex items-center gap-1.5 text-[var(--text-muted)] cursor-pointer select-none font-medium">
+                <input
+                  type="checkbox"
+                  checked={rememberIds}
+                  onChange={(e) => setRememberIds(e.target.checked)}
+                  className="rounded border-[var(--border-strong)] accent-sky-500"
+                />
+                <span>Remember School &amp; ID</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowForgotTip((p) => !p)}
+                className="inline-flex items-center gap-1 font-bold text-[var(--primary)] hover:underline"
+              >
+                <HelpCircle className="w-3 h-3" />
+                <span>Forgot PIN?</span>
+              </button>
+            </div>
+
+            {showForgotTip && (
+              <div className="p-3 rounded-2xl bg-sky-50 dark:bg-sky-500/[0.1] border border-sky-200 dark:border-sky-400/30 text-[11px] text-sky-800 dark:text-sky-200">
+                Please contact your school office — they can instantly generate &amp; email a fresh
+                Portal Code / PIN for your Student ID.
+              </div>
+            )}
 
             <button
               type="submit"

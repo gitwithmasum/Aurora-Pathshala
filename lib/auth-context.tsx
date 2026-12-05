@@ -62,6 +62,7 @@ interface AuthContextType {
     email: string,
     password: string
   ) => Promise<{ ok: boolean; error?: string; needsVerify?: boolean }>;
+  sendPasswordResetEmail: (email: string) => Promise<{ ok: boolean; error?: string }>;
   signInWithStudentId: (
     schoolCode: string,
     admissionNo: string,
@@ -102,6 +103,30 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const ACTIVE_SCHOOL_LS_KEY = 'aurora-pathshala-active-school-id';
+
+function formatFriendlyAuthError(raw?: string | null): string {
+  if (!raw) return 'Authentication failed. Please try again.';
+  const lower = raw.toLowerCase();
+  if (lower.includes('invalid login credentials')) {
+    return 'Incorrect email or password. Double-check your details or use "Forgot Password?".';
+  }
+  if (lower.includes('email not confirmed')) {
+    return 'Please verify your email first — open the confirmation link we sent to your inbox.';
+  }
+  if (lower.includes('user already registered')) {
+    return 'An account with this email already exists. Try signing in or reset your password.';
+  }
+  if (lower.includes('rate limit') || lower.includes('too many requests')) {
+    return 'Too many attempts right now. Please wait a minute and try again.';
+  }
+  if (lower.includes('password should be at least')) {
+    return 'Password must be at least 6 characters long.';
+  }
+  if (lower.includes('network') || lower.includes('failed to fetch')) {
+    return 'Could not reach the cloud server. Check your internet connection and retry.';
+  }
+  return raw;
+}
 
 const DEMO_SCHOOLS: SchoolMembershipInfo[] = [
   {
@@ -339,7 +364,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: email.trim(),
       password,
     });
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: formatFriendlyAuthError(error.message) };
     return { ok: true };
   }, []);
 
@@ -361,11 +386,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : undefined,
         },
       });
-      if (error) return { ok: false, error: error.message };
+      if (error) return { ok: false, error: formatFriendlyAuthError(error.message) };
       return { ok: true, needsVerify: !data.session };
     },
     []
   );
+
+  const sendPasswordResetEmail = useCallback(async (email: string) => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      return {
+        ok: false,
+        error: 'Cloud Auth is not configured yet. Connect Supabase to enable password resets.',
+      };
+    }
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      return { ok: false, error: 'Please enter your registered email address first.' };
+    }
+    const redirectTo =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/auth/callback?type=recovery`
+        : undefined;
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, { redirectTo });
+    if (error) return { ok: false, error: formatFriendlyAuthError(error.message) };
+    return { ok: true };
+  }, []);
 
   const signInWithStudentId = useCallback(
     async (schoolCode: string, admissionNo: string, pin: string) => {
@@ -536,13 +582,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOutAllDevices = useCallback(async () => {
+    const wasStudentOrParent =
+      !isDemoMode && (activeSchool?.role === 'student' || activeSchool?.role === 'parent');
     const supabase = getSupabaseBrowserClient();
     if (supabase && !isDemoMode) {
       await supabase.auth.signOut({ scope: 'global' });
     }
     setIsDemoMode(false);
     setShowLoginScreen(true);
-  }, [isDemoMode]);
+    if (wasStudentOrParent && typeof window !== 'undefined' && !window.location.pathname.startsWith('/student')) {
+      window.location.assign('/student');
+    }
+  }, [isDemoMode, activeSchool?.role]);
 
   const fetchPendingSchoolRequests = useCallback(
     async (schoolId: string): Promise<PendingApprovalRequest[]> => {
@@ -612,13 +663,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    const wasStudentOrParent =
+      !isDemoMode && (activeSchool?.role === 'student' || activeSchool?.role === 'parent');
     const supabase = getSupabaseBrowserClient();
     if (supabase && !isDemoMode) {
       await supabase.auth.signOut();
     }
     setIsDemoMode(false);
     setShowLoginScreen(true);
-  }, [isDemoMode]);
+    if (wasStudentOrParent && typeof window !== 'undefined' && !window.location.pathname.startsWith('/student')) {
+      window.location.assign('/student');
+    }
+  }, [isDemoMode, activeSchool?.role]);
 
   const value = useMemo<AuthContextType>(
     () => ({
@@ -636,6 +692,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithGoogle,
       signInWithEmail,
       signUpWithEmail,
+      sendPasswordResetEmail,
       signInWithStudentId,
       createSchoolWorkspace,
       requestJoinSchool,
@@ -665,6 +722,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithGoogle,
       signInWithEmail,
       signUpWithEmail,
+      sendPasswordResetEmail,
       signInWithStudentId,
       createSchoolWorkspace,
       requestJoinSchool,
