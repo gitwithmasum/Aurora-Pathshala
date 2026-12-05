@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
+import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
 import {
   AdmissionEnquiry,
   EnquiryStatus,
@@ -76,6 +77,7 @@ export const AllStudentsView: React.FC = () => {
   useEffect(() => {
     setMeta(loadStudentsMeta());
     setHydrated(true);
+    return onCloudModuleSync('students_meta', () => setMeta(loadStudentsMeta()));
   }, []);
 
   useEffect(() => {

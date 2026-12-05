@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { FeeTransaction, Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
+import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
 import {
   FeeReversalRecord,
   FeeStructureItem,
@@ -79,6 +80,7 @@ export const FeeManagementView: React.FC = () => {
   useEffect(() => {
     setFeesState(loadFeesState());
     setHydrated(true);
+    return onCloudModuleSync('fees', () => setFeesState(loadFeesState()));
   }, []);
 
   useEffect(() => {

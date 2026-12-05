@@ -9,8 +9,11 @@ import {
 } from '@/lib/supabase/client';
 import {
   CloudModuleKey,
+  clearSchoolModuleCache,
+  flushPendingCloudSnapshots,
+  notifyLocalModuleWrite,
   pullAllSchoolSnapshots,
-  pushModuleSnapshot,
+  setActiveCloudSession,
   subscribeToSchoolRealtime,
 } from '@/lib/supabase/cloud-sync';
 
@@ -296,6 +299,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Pull cloud snapshots & subscribe to <300ms Realtime sync whenever activeSchool changes
   useEffect(() => {
+    setActiveCloudSession({
+      schoolId: !isDemoMode && activeSchool ? activeSchool.schoolId : null,
+      userId: user?.id || null,
+      isDemoMode,
+      onSyncStateChange: (nextState) => setSyncStatus(nextState),
+    });
+
     if (!isSupabaseConfigured || isDemoMode || !activeSchool) {
       if (isDemoMode) setSyncStatus('demo');
       return;
@@ -304,11 +314,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     setSyncStatus('connecting');
 
-    void pullAllSchoolSnapshots(activeSchool.schoolId).then((snapshots) => {
+    void pullAllSchoolSnapshots(activeSchool.schoolId).then(() => {
       if (!active) return;
-      if (Object.keys(snapshots).length > 0) {
-        setLastRemoteSyncAt(Date.now());
-      }
+      setLastRemoteSyncAt(Date.now());
     });
 
     const unsubscribe = subscribeToSchoolRealtime(
@@ -517,11 +525,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const switchSchool = useCallback((schoolId: string) => {
-    setActiveSchoolId(schoolId);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(ACTIVE_SCHOOL_LS_KEY, schoolId);
-    }
-  }, []);
+    if (schoolId === activeSchoolId) return;
+    void flushPendingCloudSnapshots().finally(() => {
+      clearSchoolModuleCache();
+      setActiveSchoolId(schoolId);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(ACTIVE_SCHOOL_LS_KEY, schoolId);
+      }
+    });
+  }, [activeSchoolId]);
 
   const refreshMemberships = useCallback(async () => {
     if (user?.id && isSupabaseConfigured && !isDemoMode) {
@@ -532,11 +544,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const pushCloudModule = useCallback(
     (moduleKey: CloudModuleKey, payload: unknown) => {
       if (!isSupabaseConfigured || isDemoMode || !activeSchool) return;
-      setSyncStatus('syncing');
-      pushModuleSnapshot(activeSchool.schoolId, moduleKey, payload, user?.id || null);
-      setTimeout(() => setSyncStatus('synced'), 500);
+      notifyLocalModuleWrite(moduleKey, payload);
     },
-    [activeSchool, isDemoMode, user?.id]
+    [activeSchool, isDemoMode]
   );
 
   const enterDemoWorkspace = useCallback((role: UserRole = 'super_admin') => {
@@ -614,6 +624,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOutAllDevices = useCallback(async () => {
     const wasStudentOrParent =
       !isDemoMode && (activeSchool?.role === 'student' || activeSchool?.role === 'parent');
+    await flushPendingCloudSnapshots();
+    clearSchoolModuleCache();
+    setActiveCloudSession({ schoolId: null, userId: null, isDemoMode: false });
     const supabase = getSupabaseBrowserClient();
     if (supabase && !isDemoMode) {
       await supabase.auth.signOut({ scope: 'global' });
@@ -695,6 +708,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async () => {
     const wasStudentOrParent =
       !isDemoMode && (activeSchool?.role === 'student' || activeSchool?.role === 'parent');
+    await flushPendingCloudSnapshots();
+    clearSchoolModuleCache();
+    setActiveCloudSession({ schoolId: null, userId: null, isDemoMode: false });
     const supabase = getSupabaseBrowserClient();
     if (supabase && !isDemoMode) {
       await supabase.auth.signOut();

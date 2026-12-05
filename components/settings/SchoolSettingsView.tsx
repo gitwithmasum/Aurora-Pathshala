@@ -29,6 +29,7 @@ import {
   Database,
 } from 'lucide-react';
 import { useAcademic, formatSessionLabel } from '@/lib/academic-context';
+import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
 import { useTheme } from '@/lib/theme-context';
 import {
   AdminConfigBundle,
@@ -76,10 +77,11 @@ export const SchoolSettingsView: React.FC = () => {
   const [adminConfig, setAdminConfig] = useState<AdminConfigBundle>(getDefaultAdminConfig);
   const [configHydrated, setConfigHydrated] = useState(false);
 
-  // Hydrate Admin Control Center config from localStorage on client mount
+  // Hydrate Admin Control Center config from localStorage on client mount + live Cloud sync
   useEffect(() => {
     setAdminConfig(loadAdminConfig());
     setConfigHydrated(true);
+    return onCloudModuleSync('admin_config', () => setAdminConfig(loadAdminConfig()));
   }, []);
 
   // Persist Admin Control Center config whenever updated

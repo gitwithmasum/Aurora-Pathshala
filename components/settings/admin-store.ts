@@ -1,5 +1,7 @@
 'use client';
 
+import { notifyLocalModuleWrite } from '@/lib/supabase/cloud-sync';
+
 export type AdminRoleKey = 'super_admin' | 'principal' | 'accountant' | 'teacher' | 'receptionist';
 
 export type PermissionKey =
@@ -463,6 +465,7 @@ export function saveAdminConfig(config: AdminConfigBundle): void {
   } catch {
     // Ignore storage quota errors
   }
+  notifyLocalModuleWrite('admin_config', config);
 }
 
 export function formatNowTimestamp(): string {

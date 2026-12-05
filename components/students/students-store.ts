@@ -1,6 +1,7 @@
 'use client';
 
 import { Student } from '@/types';
+import { notifyLocalModuleWrite } from '@/lib/supabase/cloud-sync';
 
 export type EnquiryStatus = 'New' | 'Follow-Up' | 'Interview' | 'Admitted' | 'Closed';
 
@@ -201,6 +202,7 @@ export function saveStudentsMeta(bundle: StudentsMetaBundle): void {
   } catch {
     // ignore storage quota errors
   }
+  notifyLocalModuleWrite('students_meta', bundle);
 }
 
 export function calculateAgeFromDob(dob: string): string {

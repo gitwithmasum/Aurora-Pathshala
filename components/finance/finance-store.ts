@@ -1,5 +1,7 @@
 'use client';
 
+import { notifyLocalModuleWrite } from '@/lib/supabase/cloud-sync';
+
 export type TxType = 'income' | 'expense';
 export type PaymentChannel = 'Bank' | 'Cash' | 'bKash' | 'Nagad';
 export type ApprovalStatus = 'Approved' | 'Pending' | 'Rejected';
@@ -171,6 +173,7 @@ export function saveFinanceTransactions(list: FinanceTransaction[]): void {
   } catch {
     // Ignore quota errors
   }
+  notifyLocalModuleWrite('finance', list);
 }
 
 export function loadCategoryBudgets(): CategoryBudget[] {
@@ -192,6 +195,7 @@ export function saveCategoryBudgets(budgets: CategoryBudget[]): void {
   } catch {
     // Ignore quota errors
   }
+  notifyLocalModuleWrite('budgets', budgets);
 }
 
 export function generateVoucherRef(type: TxType, list: FinanceTransaction[]): string {

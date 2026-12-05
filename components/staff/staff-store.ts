@@ -2,6 +2,7 @@
 
 import { StaffMember } from '@/types';
 import { sampleStaffList } from '@/lib/data/initial-data';
+import { notifyLocalModuleWrite } from '@/lib/supabase/cloud-sync';
 
 export type PaymentStatus = 'Paid' | 'Pending' | 'Partial';
 export type PayrollMode = 'Bank' | 'bKash' | 'Nagad' | 'Cash';
@@ -65,6 +66,7 @@ export function saveStaffList(list: StaffMember[]): void {
   } catch {
     // Ignore quota errors
   }
+  notifyLocalModuleWrite('staff', list);
 }
 
 export function loadPayrollLedger(): PayrollLedgerMap {
@@ -86,6 +88,7 @@ export function savePayrollLedger(ledger: PayrollLedgerMap): void {
   } catch {
     // Ignore quota errors
   }
+  notifyLocalModuleWrite('payroll', ledger);
 }
 
 export function getPayrollKey(monthLabel: string, staffId: string): string {

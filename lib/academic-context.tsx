@@ -177,6 +177,8 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         if (parsedSettings && typeof parsedSettings === 'object') {
           setSchoolSettings((prev) => ({ ...prev, ...parsedSettings }));
         }
+      } else if (isRemoteSync) {
+        setSchoolSettings(initialSchoolSettings);
       }
     } catch {
       // Ignore storage read errors
@@ -189,6 +191,8 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(parsedNotices)) {
           setNotices(parsedNotices);
         }
+      } else if (isRemoteSync) {
+        setNotices(sampleNotices);
       }
     } catch {
       // Ignore storage read errors
@@ -202,6 +206,9 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
           setStudents(parsedStudents);
           setSelectedStudent((prev) => parsedStudents.find((s: Student) => s.id === prev.id) || parsedStudents[0]);
         }
+      } else if (isRemoteSync) {
+        setStudents(sampleStudentsList);
+        setSelectedStudent(sampleStudentsList[0]);
       }
     } catch {
       // Ignore storage read errors

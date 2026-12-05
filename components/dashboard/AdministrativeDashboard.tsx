@@ -56,6 +56,7 @@ import {
 } from '@/components/students/students-store';
 import { sampleStaffList } from '@/lib/data/initial-data';
 import { StaffMember } from '@/types';
+import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
 import {
   CashflowDataPoint,
   DashboardAnalyticsChart,
@@ -136,12 +137,19 @@ export const AdministrativeDashboard: React.FC = () => {
   const [studentsMeta, setStudentsMeta] = useState<StudentsMetaBundle>(getDefaultStudentsMeta);
 
   useEffect(() => {
-    setAdminConfig(loadAdminConfig());
-    setFinanceTxs(loadFinanceTransactions());
-    setStaffList(loadStaffList());
-    setPayrollLedger(loadPayrollLedger());
-    setAcademics(loadAcademicsBundle());
-    setStudentsMeta(loadStudentsMeta());
+    const hydrateDashboardStores = () => {
+      setAdminConfig(loadAdminConfig());
+      setFinanceTxs(loadFinanceTransactions());
+      setStaffList(loadStaffList());
+      setPayrollLedger(loadPayrollLedger());
+      setAcademics(loadAcademicsBundle());
+      setStudentsMeta(loadStudentsMeta());
+    };
+    hydrateDashboardStores();
+    return onCloudModuleSync(
+      ['admin_config', 'finance', 'budgets', 'staff', 'payroll', 'academics', 'students_meta'],
+      hydrateDashboardStores
+    );
   }, []);
 
   // 1. Live Core Telemetry Metrics

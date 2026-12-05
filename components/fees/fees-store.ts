@@ -2,6 +2,7 @@
 
 import { FeePaymentMode, Student } from '@/types';
 import { loadAdminConfig } from '@/components/settings/admin-store';
+import { notifyLocalModuleWrite } from '@/lib/supabase/cloud-sync';
 
 export interface FeeStructureItem {
   id: string;
@@ -175,6 +176,7 @@ export function saveFeesState(state: FeesModuleState): void {
   } catch {
     // ignore storage quota errors
   }
+  notifyLocalModuleWrite('fees', state);
 }
 
 export function normalizeClassMatch(rawClass: string): string {

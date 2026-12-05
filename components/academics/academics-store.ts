@@ -2,6 +2,7 @@
 
 import { ExamRecord, Student } from '@/types';
 import { sampleExamsList } from '@/lib/data/initial-data';
+import { notifyLocalModuleWrite } from '@/lib/supabase/cloud-sync';
 
 export type AttendanceStatus = 'Present' | 'Absent' | 'Late' | 'Excused';
 
@@ -305,6 +306,7 @@ export function saveAcademicsBundle(bundle: AcademicsBundle): void {
   } catch {
     // Ignore storage quota errors
   }
+  notifyLocalModuleWrite('academics', bundle);
 }
 
 export function getStudentMarksForExam(

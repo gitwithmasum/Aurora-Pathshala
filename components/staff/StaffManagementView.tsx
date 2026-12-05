@@ -5,6 +5,7 @@ import { Briefcase, CreditCard, FileSpreadsheet, UserPlus } from 'lucide-react';
 import { sampleStaffList } from '@/lib/data/initial-data';
 import { StaffLeaveBalance, StaffMember } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
+import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
 import {
   MonthlyPayrollRecord,
   PAYROLL_MONTHS,
@@ -57,11 +58,15 @@ export const StaffManagementView: React.FC = () => {
 
   const activeTab: StaffTabKey = viewToTab(activeView);
 
-  // Hydrate persisted staff & payroll on client mount
+  // Hydrate persisted staff & payroll on client mount + live <300ms Cloud Realtime sync
   useEffect(() => {
     setStaffMembers(loadStaffList());
     setPayrollLedger(loadPayrollLedger());
     setHydrated(true);
+    return onCloudModuleSync(['staff', 'payroll'], () => {
+      setStaffMembers(loadStaffList());
+      setPayrollLedger(loadPayrollLedger());
+    });
   }, []);
 
   useEffect(() => {

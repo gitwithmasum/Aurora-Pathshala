@@ -10,6 +10,7 @@ import {
   CalendarDays,
 } from 'lucide-react';
 import { useAcademic } from '@/lib/academic-context';
+import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
 import {
   AcademicsBundle,
   getDefaultAcademicsBundle,
@@ -63,6 +64,7 @@ export const AcademicsView: React.FC = () => {
   useEffect(() => {
     setBundle(loadAcademicsBundle());
     setHydrated(true);
+    return onCloudModuleSync('academics', () => setBundle(loadAcademicsBundle()));
   }, []);
 
   useEffect(() => {

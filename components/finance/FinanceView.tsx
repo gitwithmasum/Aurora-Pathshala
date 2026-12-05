@@ -11,6 +11,7 @@ import {
   Receipt,
 } from 'lucide-react';
 import { useAcademic } from '@/lib/academic-context';
+import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
 import {
   CategoryBudget,
   DEFAULT_BUDGETS,
@@ -67,6 +68,10 @@ export const FinanceView: React.FC = () => {
     setTransactions(loadFinanceTransactions());
     setBudgets(loadCategoryBudgets());
     setHydrated(true);
+    return onCloudModuleSync(['finance', 'budgets'], () => {
+      setTransactions(loadFinanceTransactions());
+      setBudgets(loadCategoryBudgets());
+    });
   }, []);
 
   useEffect(() => {
