@@ -30,6 +30,7 @@ function getPasswordStrength(pw: string): { label: string; score: number; barCla
 export default function AuthCallbackPage() {
   const router = useRouter();
   const [statusText, setStatusText] = useState('Completing secure cloud sign-in...');
+  const [needsManualSignIn, setNeedsManualSignIn] = useState(false);
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -40,6 +41,8 @@ export default function AuthCallbackPage() {
   );
 
   useEffect(() => {
+    let active = true;
+
     const finalize = async () => {
       const supabase = getSupabaseBrowserClient();
       if (!supabase) {
@@ -50,14 +53,67 @@ export default function AuthCallbackPage() {
       const params = new URLSearchParams(window.location.search);
       const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
       const code = params.get('code');
-      const isRecovery =
-        params.get('type') === 'recovery' || hashParams.get('type') === 'recovery';
+      const tokenHash = params.get('token_hash');
+      const otpType = params.get('type') || hashParams.get('type') || '';
+      const isRecovery = otpType === 'recovery';
 
+      // Wait briefly for Supabase's built-in detectSessionInUrl auto-exchange to finish first
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      if (!active) return;
+
+      const { data: existing } = await supabase.auth.getSession();
+      if (existing.session) {
+        if (isRecovery) {
+          setRecoveryMode(true);
+        } else {
+          router.replace('/');
+        }
+        return;
+      }
+
+      // Support direct token_hash links (works cleanly across different browsers/devices)
+      if (tokenHash && (otpType === 'signup' || otpType === 'recovery' || otpType === 'email')) {
+        const { error: otpErr } = await supabase.auth.verifyOtp({
+          token_hash: tokenHash,
+          type: otpType as 'signup' | 'recovery' | 'email',
+        });
+        if (!active) return;
+        if (!otpErr) {
+          if (isRecovery) {
+            setRecoveryMode(true);
+          } else {
+            router.replace('/');
+          }
+          return;
+        }
+      }
+
+      // Exchange PKCE code only if auto-detect has not already established a session
       if (code) {
         const { error } = await supabase.auth.exchangeCodeForSession(code);
+        if (!active) return;
         if (error) {
-          setStatusText(`Sign-in error: ${error.message}. Redirecting...`);
-          setTimeout(() => router.replace('/'), 2200);
+          // Check once more in case an overlapping exchange succeeded cleanly
+          const { data: recheck } = await supabase.auth.getSession();
+          if (recheck.session) {
+            if (isRecovery) {
+              setRecoveryMode(true);
+            } else {
+              router.replace('/');
+            }
+            return;
+          }
+
+          if (error.message.toLowerCase().includes('code verifier')) {
+            setNeedsManualSignIn(true);
+            setStatusText(
+              'Link opened in a different browser or tab. Your email verification is ready — please sign in with your email and password.'
+            );
+            return;
+          }
+
+          setStatusText(`Sign-in note: ${error.message}. Redirecting...`);
+          setTimeout(() => router.replace('/'), 2400);
           return;
         }
       }
@@ -71,6 +127,9 @@ export default function AuthCallbackPage() {
     };
 
     void finalize();
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
@@ -205,13 +264,30 @@ export default function AuthCallbackPage() {
       <AuroraBackground />
       <div className="relative z-10 glass-panel rounded-3xl p-8 max-w-sm w-full text-center space-y-4">
         <div className="w-12 h-12 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-500 flex items-center justify-center mx-auto">
-          <ShieldCheck className="w-6 h-6" />
+          {needsManualSignIn ? (
+            <CheckCircle2 className="w-6 h-6" />
+          ) : (
+            <ShieldCheck className="w-6 h-6" />
+          )}
         </div>
-        <h1 className="text-base font-black text-[var(--text-main)]">Aurora Pathshala Cloud Auth</h1>
-        <p className="text-xs text-[var(--text-muted)] flex items-center justify-center gap-2">
-          <Loader2 className="w-4 h-4 animate-spin text-[var(--primary)]" />
+        <h1 className="text-base font-black text-[var(--text-main)]">
+          {needsManualSignIn ? 'Ready to Sign In' : 'Aurora Pathshala Cloud Auth'}
+        </h1>
+        <p className="text-xs text-[var(--text-muted)] flex items-center justify-center gap-2 leading-relaxed">
+          {!needsManualSignIn && (
+            <Loader2 className="w-4 h-4 animate-spin text-[var(--primary)] flex-shrink-0" />
+          )}
           <span>{statusText}</span>
         </p>
+        {needsManualSignIn && (
+          <button
+            type="button"
+            onClick={() => router.replace('/')}
+            className="w-full py-2.5 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-md transition-all"
+          >
+            Continue to Sign In →
+          </button>
+        )}
       </div>
     </div>
   );
