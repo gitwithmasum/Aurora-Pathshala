@@ -24,6 +24,7 @@ import { Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
 import { useAuth } from '@/lib/auth-context';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { uploadSchoolMedia } from '@/lib/supabase/media-storage';
 import { loadAdminConfig } from '@/components/settings/admin-store';
 import { GlassSelect } from '@/components/ui/GlassSelect';
 import { GlassDatePicker } from '@/components/ui/GlassDatePicker';
@@ -270,10 +271,20 @@ export const StudentAdmissionModal: React.FC<Props> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const compressed = await compressImageFileToDataUrl(file, 420);
-      setPhotoUrl(compressed);
+      const uploaded = await uploadSchoolMedia(file, {
+        schoolId: activeSchool?.schoolId,
+        folder: 'students',
+        maxDim: 420,
+        preservePng: false,
+      });
+      setPhotoUrl(uploaded.url);
     } catch {
-      alert('Could not process image file. Please select a valid PNG or JPG.');
+      try {
+        const compressed = await compressImageFileToDataUrl(file, 420);
+        setPhotoUrl(compressed);
+      } catch {
+        alert('Could not process image file. Please select a valid PNG or JPG.');
+      }
     }
   };
 

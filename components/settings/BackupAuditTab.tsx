@@ -11,9 +11,13 @@ import {
   CheckCircle2,
   AlertCircle,
   Search,
+  Cloud,
+  RefreshCw,
 } from 'lucide-react';
 import { AdminConfigBundle, AuditLogEntry } from './admin-store';
 import { SchoolSettings, Student } from '@/types';
+import { useAuth } from '@/lib/auth-context';
+import { fetchFullCloudSchoolBackup } from '@/lib/supabase/media-storage';
 
 interface BackupAuditTabProps {
   adminConfig: AdminConfigBundle;
@@ -36,9 +40,11 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
   onClearAuditLogs,
   onLogExport,
 }) => {
+  const { activeSchool, isDemoMode } = useAuth();
   const restoreInputRef = useRef<HTMLInputElement>(null);
   const [categoryFilter, setCategoryFilter] = useState<'All' | AuditLogEntry['category']>('All');
   const [searchTerm, setSearchTerm] = useState('');
+  const [cloudExporting, setCloudExporting] = useState(false);
   const [statusBanner, setStatusBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const filteredLogs = useMemo(() => {
@@ -69,6 +75,35 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  };
+
+  const handleExportCloudDatabase = async () => {
+    if (isDemoMode || !activeSchool?.schoolId || activeSchool.schoolId.startsWith('demo-')) {
+      showStatus(
+        'error',
+        'Sign in with a live Cloud School to export PostgreSQL tables (or use Local JSON Backup below).'
+      );
+      return;
+    }
+    setCloudExporting(true);
+    try {
+      const backup = await fetchFullCloudSchoolBackup(activeSchool.schoolId);
+      if (!backup) {
+        showStatus('error', 'Could not reach Supabase Cloud database. Please try again.');
+        return;
+      }
+      const today = new Date().toISOString().slice(0, 10);
+      const safeCode = (activeSchool.schoolCode || 'school').toLowerCase().replace(/[^a-z0-9-]/g, '');
+      const filename = `aurora-cloud-db-${safeCode}-${today}.json`;
+      triggerDownload(JSON.stringify(backup, null, 2), filename, 'application/json');
+      const summary = `${backup.counts.students} students, ${backup.counts.feeTransactions} fee receipts, ${backup.counts.attendanceRecords} attendance rows, ${backup.counts.notices} notices & ${backup.counts.moduleSnapshots} module snapshots`;
+      onLogExport('Full Cloud PostgreSQL Backup Exported', summary);
+      showStatus('success', `Cloud PostgreSQL backup downloaded (${summary}).`);
+    } catch {
+      showStatus('error', 'Cloud backup export failed. Check your connection.');
+    } finally {
+      setCloudExporting(false);
+    }
   };
 
   const handleExportFullJSON = () => {
@@ -210,6 +245,31 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
 
         {/* Action Cards */}
         <div className="space-y-2.5">
+          <button
+            type="button"
+            disabled={cloudExporting}
+            onClick={() => void handleExportCloudDatabase()}
+            className="w-full p-3.5 rounded-2xl border border-cyan-500/40 bg-gradient-to-r from-cyan-500/15 to-emerald-500/10 hover:from-cyan-500/20 hover:to-emerald-500/15 transition-all flex items-center justify-between gap-3 text-left disabled:opacity-60"
+          >
+            <div>
+              <p className="font-black text-cyan-600 dark:text-cyan-300 text-xs flex items-center gap-1.5">
+                <span>1-Click Full Cloud PostgreSQL Backup (.JSON)</span>
+              </p>
+              <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
+                {cloudExporting
+                  ? 'Fetching live rows from all 7 Supabase tables...'
+                  : 'Live export of students, fee receipts, reversals, attendance, notices & all 12 modules'}
+              </p>
+            </div>
+            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-cyan-500 to-emerald-500 text-white flex items-center justify-center flex-shrink-0 shadow-md">
+              {cloudExporting ? (
+                <RefreshCw className="w-4 h-4 animate-spin" />
+              ) : (
+                <Cloud className="w-4 h-4" />
+              )}
+            </div>
+          </button>
+
           <button
             type="button"
             onClick={handleExportFullJSON}

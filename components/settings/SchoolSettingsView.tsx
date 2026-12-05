@@ -29,7 +29,9 @@ import {
   Database,
 } from 'lucide-react';
 import { useAcademic, formatSessionLabel } from '@/lib/academic-context';
+import { useAuth } from '@/lib/auth-context';
 import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
+import { uploadSchoolMedia } from '@/lib/supabase/media-storage';
 import { useTheme } from '@/lib/theme-context';
 import {
   AdminConfigBundle,
@@ -72,6 +74,8 @@ export const SchoolSettingsView: React.FC = () => {
     currentUser,
   } = useAcademic();
   const { theme, setTheme } = useTheme();
+  const { activeSchool, isDemoMode } = useAuth();
+  const cloudSchoolId = !isDemoMode && activeSchool?.schoolId ? activeSchool.schoolId : null;
 
   const [activeTab, setActiveTab] = useState<AdminTabKey>('general');
   const [adminConfig, setAdminConfig] = useState<AdminConfigBundle>(getDefaultAdminConfig);
@@ -207,15 +211,22 @@ export const SchoolSettingsView: React.FC = () => {
     }
     try {
       const dataUrl = await compressImageFile(file, 320, 320, 0.9, true);
-      setFormData((prev) => ({ ...prev, schoolLogoUrl: dataUrl }));
-      updateSchoolSettings({ schoolLogoUrl: dataUrl });
+      const uploaded = await uploadSchoolMedia(dataUrl, {
+        schoolId: cloudSchoolId,
+        folder: 'branding',
+        preservePng: true,
+      });
+      setFormData((prev) => ({ ...prev, schoolLogoUrl: uploaded.url }));
+      updateSchoolSettings({ schoolLogoUrl: uploaded.url });
       setAdminConfig((prev) => ({
         ...prev,
         auditLogs: appendAudit(
           'Settings',
           'success',
           'School Logo Updated',
-          'Uploaded a new institutional circular school logo.',
+          uploaded.storedInCloud
+            ? 'Uploaded institutional school logo to Supabase Cloud Storage.'
+            : 'Uploaded a new institutional circular school logo.',
           prev.auditLogs
         ),
       }));
@@ -236,15 +247,23 @@ export const SchoolSettingsView: React.FC = () => {
     }
     try {
       const dataUrl = await compressImageFile(file, 1440, 540, 0.84, false);
-      setFormData((prev) => ({ ...prev, bannerUrl: dataUrl, showDashboardBanner: true }));
-      updateSchoolSettings({ bannerUrl: dataUrl, showDashboardBanner: true });
+      const uploaded = await uploadSchoolMedia(dataUrl, {
+        schoolId: cloudSchoolId,
+        folder: 'branding',
+        maxDim: 1440,
+        preservePng: false,
+      });
+      setFormData((prev) => ({ ...prev, bannerUrl: uploaded.url, showDashboardBanner: true }));
+      updateSchoolSettings({ bannerUrl: uploaded.url, showDashboardBanner: true });
       setAdminConfig((prev) => ({
         ...prev,
         auditLogs: appendAudit(
           'Settings',
           'success',
           'Dashboard Hero Banner Updated',
-          'Uploaded a new institutional cover banner for the Dashboard.',
+          uploaded.storedInCloud
+            ? 'Uploaded institutional cover banner to Supabase Cloud Storage.'
+            : 'Uploaded a new institutional cover banner for the Dashboard.',
           prev.auditLogs
         ),
       }));

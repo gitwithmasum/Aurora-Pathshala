@@ -42,6 +42,7 @@ import {
 import { UserRole } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
 import { PendingApprovalRequest, useAuth } from '@/lib/auth-context';
+import { uploadSchoolMedia } from '@/lib/supabase/media-storage';
 import { useTheme } from '@/lib/theme-context';
 import { GlassSelect } from '@/components/ui/GlassSelect';
 import {
@@ -345,12 +346,29 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({ initialTab }) 
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const dataUrl = await compressAnnexImage(file, 360);
-      setAvatarDraft(dataUrl);
-      await updateAccountProfile({ avatarUrl: dataUrl });
-      showToast('success', 'Profile photo updated.');
+      const uploaded = await uploadSchoolMedia(file, {
+        schoolId: !isDemoMode ? activeSchool?.schoolId : null,
+        folder: 'avatars',
+        maxDim: 360,
+        preservePng: false,
+      });
+      setAvatarDraft(uploaded.url);
+      await updateAccountProfile({ avatarUrl: uploaded.url });
+      showToast(
+        'success',
+        uploaded.storedInCloud
+          ? 'Profile photo uploaded to Cloud Storage!'
+          : 'Profile photo updated.'
+      );
     } catch {
-      showToast('error', 'Could not upload photo.');
+      try {
+        const dataUrl = await compressAnnexImage(file, 360);
+        setAvatarDraft(dataUrl);
+        await updateAccountProfile({ avatarUrl: dataUrl });
+        showToast('success', 'Profile photo updated.');
+      } catch {
+        showToast('error', 'Could not upload photo.');
+      }
     } finally {
       e.target.value = '';
     }
@@ -485,9 +503,18 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({ initialTab }) 
     const file = e.target.files?.[0];
     if (!file || !activeStudent) return;
     try {
-      const dataUrl = await compressAnnexImage(file, 360);
-      updateStudent({ ...activeStudent, photoUrl: dataUrl });
-      setStuSavedMsg('Student photo updated.');
+      const uploaded = await uploadSchoolMedia(file, {
+        schoolId: !isDemoMode ? activeSchool?.schoolId : null,
+        folder: 'students',
+        maxDim: 420,
+        preservePng: false,
+      });
+      updateStudent({ ...activeStudent, photoUrl: uploaded.url });
+      setStuSavedMsg(
+        uploaded.storedInCloud
+          ? 'Student photo uploaded to Cloud Storage.'
+          : 'Student photo updated.'
+      );
       window.setTimeout(() => setStuSavedMsg(null), 3000);
     } catch {
       // ignore

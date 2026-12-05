@@ -2,6 +2,8 @@
 
 import React, { useRef, useState } from 'react';
 import { PenTool, Upload, Trash2, CheckCircle2, RotateCcw } from 'lucide-react';
+import { useAuth } from '@/lib/auth-context';
+import { uploadSchoolMedia } from '@/lib/supabase/media-storage';
 import { compressAnnexImage } from './profile-store';
 
 interface DigitalSignaturePadProps {
@@ -13,10 +15,12 @@ export const DigitalSignaturePad: React.FC<DigitalSignaturePadProps> = ({
   signatureUrl,
   onChange,
 }) => {
+  const { activeSchool, isDemoMode } = useAuth();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [drawing, setDrawing] = useState(false);
   const [hasStroke, setHasStroke] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [mode, setMode] = useState<'preview' | 'draw'>(signatureUrl ? 'preview' : 'draw');
 
   const getPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -67,24 +71,47 @@ export const DigitalSignaturePad: React.FC<DigitalSignaturePadProps> = ({
     setHasStroke(false);
   };
 
-  const handleSaveCanvas = () => {
+  const handleSaveCanvas = async () => {
     const canvas = canvasRef.current;
     if (!canvas || !hasStroke) return;
-    const dataUrl = canvas.toDataURL('image/png');
-    onChange(dataUrl);
-    setMode('preview');
+    setUploading(true);
+    try {
+      const dataUrl = canvas.toDataURL('image/png');
+      const uploaded = await uploadSchoolMedia(dataUrl, {
+        schoolId: !isDemoMode ? activeSchool?.schoolId : null,
+        folder: 'signatures',
+        preservePng: true,
+      });
+      onChange(uploaded.url);
+      setMode('preview');
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setUploading(true);
     try {
-      const compressed = await compressAnnexImage(file, 480);
-      onChange(compressed);
+      const uploaded = await uploadSchoolMedia(file, {
+        schoolId: !isDemoMode ? activeSchool?.schoolId : null,
+        folder: 'signatures',
+        maxDim: 480,
+        preservePng: true,
+      });
+      onChange(uploaded.url);
       setMode('preview');
     } catch {
-      // ignore
+      try {
+        const compressed = await compressAnnexImage(file, 480);
+        onChange(compressed);
+        setMode('preview');
+      } catch {
+        // ignore
+      }
     } finally {
+      setUploading(false);
       e.target.value = '';
     }
   };
@@ -156,12 +183,12 @@ export const DigitalSignaturePad: React.FC<DigitalSignaturePadProps> = ({
               </button>
               <button
                 type="button"
-                disabled={!hasStroke}
-                onClick={handleSaveCanvas}
+                disabled={!hasStroke || uploading}
+                onClick={() => void handleSaveCanvas()}
                 className="px-3.5 py-1.5 rounded-full text-[11px] font-bold bg-[var(--primary)] text-white shadow-sm disabled:opacity-45 flex items-center gap-1"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Save Signature</span>
+                <span>{uploading ? 'Saving...' : 'Save Signature'}</span>
               </button>
             </div>
           </div>
