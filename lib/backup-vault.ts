@@ -91,7 +91,11 @@ export function getEnvGoogleDriveClientId(): string {
 }
 
 export function sanitizeGoogleClientId(raw: string): string {
-  return raw.trim().replace(/^["'`]+|["'`]+$/g, '').replace(/\s+/g, '');
+  return raw
+    .trim()
+    .replace(/^["'`]+|["'`]+$/g, '')
+    .replace(/\s+/g, '')
+    .replace(/^\/?clients\//i, '');
 }
 
 export function validateGoogleClientId(raw: string): { valid: boolean; cleaned: string; reason?: string } {
