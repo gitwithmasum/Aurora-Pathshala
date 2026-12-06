@@ -32,8 +32,10 @@ import {
 import { AdminConfigBundle, AuditLogEntry } from './admin-store';
 import { SchoolSettings, Student } from '@/types';
 import { useAuth } from '@/lib/auth-context';
+import { useAcademic } from '@/lib/academic-context';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { GlassSelect } from '@/components/ui/GlassSelect';
+import { exportMasterAllModulesExcel } from '@/lib/master-excel-export';
 import {
   BackupSettingsConfig,
   DEFAULT_BACKUP_CONFIG,
@@ -55,6 +57,7 @@ import {
   parseRecoveryKeyFile,
   persistSavedBackups,
   requestGoogleDriveAccessToken,
+  restoreSecondaryModulesFromBackup,
   sanitizeGoogleClientId,
   saveBackupSettings,
   saveDriveFilesCache,
@@ -114,8 +117,12 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
   onClearAuditLogs,
   onLogExport,
 }) => {
-  const { activeSchool, isDemoMode } = useAuth();
-  const schoolKey = activeSchool?.schoolId || 'demo-school';
+  const { activeSchool, isDemoMode, user } = useAuth();
+  const { notices } = useAcademic();
+  const baseSchoolKey = activeSchool?.schoolId || 'demo-school';
+  // Scope per signed-in user + school so every Google account gets its own isolated Drive & settings vault
+  const schoolKey = user?.id ? `${baseSchoolKey}__${user.id}` : baseSchoolKey;
+  const userEmail = user?.email || '';
   const schoolCode = activeSchool?.schoolCode || 'DVPS';
   const schoolName = activeSchool?.schoolName || schoolSettings.schoolName || 'Aurora Pathshala';
 
@@ -142,7 +149,7 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
 
   // Action loaders
   const [busyAction, setBusyAction] = useState<
-    null | 'download' | 'manual' | 'drive' | 'emailTest' | 'emailBackup'
+    null | 'download' | 'excel' | 'manual' | 'drive' | 'emailTest' | 'emailBackup'
   >(null);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [verifiedMap, setVerifiedMap] = useState<Record<string, 'ok' | 'fail'>>({});
@@ -215,6 +222,7 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
         schoolSettings,
         adminConfig,
         students,
+        notices,
       });
 
       const envelope = await encryptBackupPayload({
@@ -255,6 +263,7 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
       schoolSettings,
       adminConfig,
       students,
+      notices,
     ]
   );
 
@@ -292,11 +301,54 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
     let cancelled = false;
     const runAuto = async () => {
       try {
-        const { record } = await buildEncryptedSnapshot('auto');
+        const { record, envelopeJson } = await buildEncryptedSnapshot('auto');
         if (cancelled) return;
-        await appendSavedBackupRecord(record);
-        updateConfig({ lastAutoBackupAt: record.createdAt });
-        onLogExport('Automatic Encrypted Backup Created', `${record.filename} (${record.summaryText})`);
+
+        let finalRecord = record;
+
+        // If user enabled daily auto-backup to their own Google Drive, attempt silent upload (zero popup!)
+        const cidCheck = validateGoogleClientId(config.googleDriveClientId);
+        if (config.googleDriveConnected && config.googleDriveAutoDaily && cidCheck.valid) {
+          try {
+            const silentAuth = await requestGoogleDriveAccessToken(
+              cidCheck.cleaned,
+              '',
+              userEmail || undefined
+            );
+            if (silentAuth.accessToken) {
+              setDriveAccessToken(silentAuth.accessToken);
+              const uploaded = await uploadEncryptedBackupToGoogleDrive({
+                accessToken: silentAuth.accessToken,
+                filename: record.filename,
+                envelopeJson,
+                schoolFolderName: `${schoolName} (${schoolCode})`,
+              });
+              if (uploaded.ok && uploaded.file) {
+                finalRecord = {
+                  ...record,
+                  driveFileId: uploaded.file.id,
+                  driveWebLink: uploaded.file.webViewLink,
+                };
+                setDriveFiles((prev) => {
+                  const next = [uploaded.file!, ...prev.filter((f) => f.id !== uploaded.file!.id)];
+                  saveDriveFilesCache(schoolKey, next);
+                  return next;
+                });
+              }
+            }
+          } catch {
+            // Silent Drive token expired — skip quietly without interrupting user with a popup
+          }
+        }
+
+        await appendSavedBackupRecord(finalRecord);
+        updateConfig({ lastAutoBackupAt: finalRecord.createdAt });
+        onLogExport(
+          finalRecord.driveFileId
+            ? 'Automatic Backup Created & Uploaded to Google Drive'
+            : 'Automatic Encrypted Backup Created',
+          `${finalRecord.filename} (${finalRecord.summaryText})`
+        );
       } catch {
         autoBackupTriggeredInSession.delete(schoolKey);
       }
@@ -328,6 +380,35 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
     }
   };
 
+  // 1B. Master Multi-Sheet Excel Workbook (.xlsx) containing EVERY Sidebar Module
+  const handleExportMasterExcel = async () => {
+    setBusyAction('excel');
+    try {
+      const result = await exportMasterAllModulesExcel({
+        schoolCode,
+        schoolName,
+        currentSession,
+        sessions,
+        schoolSettings,
+        adminConfig,
+        students,
+        notices,
+      });
+      onLogExport(
+        'Master All-Modules Excel Exported (.xlsx)',
+        `${result.filename} (${result.sheetCount} sheets, ${result.totalRows} total records across all Sidebar modules)`
+      );
+      showStatus(
+        'success',
+        `Master Excel downloaded (${result.filename}) — ${result.sheetCount} sheets covering every Sidebar module!`
+      );
+    } catch {
+      showStatus('error', 'Could not build Master Excel workbook. Please try again.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   // Optional Plain JSON & Students CSV quick exports
   const handleExportPlainJson = async () => {
     setBusyAction('download');
@@ -342,6 +423,7 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
         schoolSettings,
         adminConfig,
         students,
+        notices,
       });
       const today = new Date().toISOString().slice(0, 10);
       const filename = `aurora-plain-${schoolCode.toLowerCase()}-${today}.json`;
@@ -471,13 +553,14 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
       }
 
       onRestoreBackup(restoredAdmin, restoredSchool);
+      const restoredModuleCount = restoreSecondaryModulesFromBackup(result.payload);
       onLogExport(
-        'Verified Backup Restored',
-        `Restored ${restoreBackupFile.name} (SHA-256 verified). Pre-restore safety copy: ${safetyRecord.filename}`
+        'Verified Full Backup Restored',
+        `Restored ${restoreBackupFile.name} (${restoredModuleCount + 2} modules, SHA-256 verified). Pre-restore safety copy: ${safetyRecord.filename}`
       );
       showStatus(
         'success',
-        `Backup restored & SHA-256 verified! Safety snapshot (${safetyRecord.filename}) was saved automatically.`
+        `All modules restored & SHA-256 verified! Safety snapshot (${safetyRecord.filename}) was saved automatically.`
       );
       setRestoreBackupFile(null);
       setRestoreKeyFile(null);
@@ -506,17 +589,31 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
 
     setBusyAction('drive');
     try {
-      const auth = await requestGoogleDriveAccessToken(check.cleaned, 'consent');
+      const auth = await requestGoogleDriveAccessToken(
+        check.cleaned,
+        'consent',
+        userEmail || undefined
+      );
       if (!auth.accessToken) {
         setShowDriveSetup(true);
         showStatus('error', auth.error || 'Google Drive sign-in was cancelled.');
         return;
       }
       setDriveAccessToken(auth.accessToken);
-      updateConfig({ googleDriveConnected: true, googleDriveClientId: check.cleaned });
+      updateConfig({
+        googleDriveConnected: true,
+        googleDriveClientId: check.cleaned,
+        googleDriveAccountEmail: userEmail || config.googleDriveAccountEmail,
+      });
       setShowDriveSetup(false);
-      onLogExport('Google Drive Cloud Backup Connected', 'Authorized Google Drive (drive.file scope).');
-      showStatus('success', 'Connected to Google Drive! Click "Upload Backup to Drive" anytime.');
+      onLogExport(
+        'Google Drive Cloud Backup Connected',
+        `Authorized personal Google Drive (${userEmail || 'active Google account'}, drive.file scope).`
+      );
+      showStatus(
+        'success',
+        `Connected to ${userEmail ? `${userEmail}'s` : 'your'} Google Drive! Click "Upload Backup to Drive" anytime.`
+      );
     } finally {
       setBusyAction(null);
     }
@@ -539,7 +636,8 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
       if (!token) {
         const auth = await requestGoogleDriveAccessToken(
           check.cleaned,
-          config.googleDriveConnected ? '' : 'consent'
+          config.googleDriveConnected ? '' : 'consent',
+          userEmail || undefined
         );
         if (!auth.accessToken) {
           setShowDriveSetup(true);
@@ -548,7 +646,11 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
         }
         token = auth.accessToken;
         setDriveAccessToken(token);
-        updateConfig({ googleDriveConnected: true, googleDriveClientId: check.cleaned });
+        updateConfig({
+          googleDriveConnected: true,
+          googleDriveClientId: check.cleaned,
+          googleDriveAccountEmail: userEmail || config.googleDriveAccountEmail,
+        });
       }
 
       const { record, envelopeJson } = await buildEncryptedSnapshot('manual');
@@ -556,6 +658,7 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
         accessToken: token,
         filename: record.filename,
         envelopeJson,
+        schoolFolderName: `${schoolName} (${schoolCode})`,
       });
 
       if (!uploaded.ok || !uploaded.file) {
@@ -969,8 +1072,9 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
             <div>
               <h3 className="text-sm font-black text-[var(--text-main)]">Download Full Backup</h3>
               <p className="text-[11.5px] text-[var(--text-muted)] mt-0.5 leading-relaxed">
-                Fresh encrypted backup of everything right now — cloud PostgreSQL database +{' '}
-                <strong>{students.length}</strong> students &amp; all settings. Keep it on a pen-drive.
+                Fresh encrypted backup of <strong>all 12 Sidebar modules</strong> (Students, Fees,
+                Academics, Exams, Marks, Staff, Payroll, Finance, Notices &amp; Settings) or download
+                a <strong>16-Sheet Master Excel (.xlsx)</strong> workbook.
               </p>
             </div>
           </div>
@@ -993,9 +1097,24 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
             <button
               type="button"
               disabled={busyAction !== null}
+              onClick={() => void handleExportMasterExcel()}
+              className="px-4 py-2.5 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-black shadow-md inline-flex items-center gap-2 transition-all disabled:opacity-60"
+              title="Download a single Excel (.xlsx) file with 16 sheets covering every Sidebar module"
+            >
+              {busyAction === 'excel' ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <FileSpreadsheet className="w-4 h-4" />
+              )}
+              <span>Master Excel (.xlsx)</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={busyAction !== null}
               onClick={() => void handleExportPlainJson()}
               className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-emerald-400/50 text-[var(--text-main)] font-bold inline-flex items-center gap-1.5 transition-all"
-              title="Download human-readable unencrypted JSON"
+              title="Download human-readable unencrypted JSON of all 12 modules"
             >
               <span>.JSON</span>
             </button>
@@ -1004,9 +1123,8 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
               type="button"
               onClick={handleExportStudentsCSV}
               className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-sky-400/50 text-sky-400 font-bold inline-flex items-center gap-1.5 transition-all"
-              title="Export Excel-ready Students CSV"
+              title="Export Students CSV"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
               <span>CSV</span>
             </button>
           </div>
@@ -1263,20 +1381,32 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
               <h3 className="text-sm sm:text-base font-black text-[var(--text-main)]">
                 Google Drive Cloud Backup
               </h3>
-              <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-black border ${
-                  config.googleDriveConnected
-                    ? 'bg-emerald-500/15 text-emerald-400 border-emerald-400/35'
-                    : 'bg-sky-500/15 text-sky-400 border-sky-400/35'
-                }`}
-              >
-                <CheckCircle2 className="w-3 h-3" />
-                <span>
-                  {config.googleDriveConnected
-                    ? 'Connected to Google Drive'
-                    : 'Ready to Connect Google Drive'}
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-black border ${
+                    config.googleDriveConnected
+                      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-400/35'
+                      : 'bg-sky-500/15 text-sky-400 border-sky-400/35'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>
+                    {config.googleDriveConnected
+                      ? 'Connected to Google Drive'
+                      : 'Ready to Connect Google Drive'}
+                  </span>
                 </span>
-              </span>
+                {(userEmail || config.googleDriveAccountEmail) && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-400 font-mono text-[10px] font-bold">
+                    Drive ID: {userEmail || config.googleDriveAccountEmail}
+                  </span>
+                )}
+              </div>
+
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Backs up <strong>all 12 Sidebar modules</strong> directly to your own Google Drive
+                folder: <code>Aurora Pathshala Backups / {schoolName}</code>
+              </p>
 
               <label className="flex items-center gap-2 pt-1 cursor-pointer font-semibold text-[var(--text-main)]">
                 <input

@@ -1,6 +1,33 @@
 'use client';
 
 import { fetchFullCloudSchoolBackup } from '@/lib/supabase/media-storage';
+import { loadFeesState, saveFeesState, FeesModuleState } from '@/components/fees/fees-store';
+import {
+  loadAcademicsBundle,
+  saveAcademicsBundle,
+  AcademicsBundle,
+} from '@/components/academics/academics-store';
+import {
+  loadCategoryBudgets,
+  loadFinanceTransactions,
+  saveCategoryBudgets,
+  saveFinanceTransactions,
+  CategoryBudget,
+  FinanceTransaction,
+} from '@/components/finance/finance-store';
+import {
+  loadPayrollLedger,
+  loadStaffList,
+  savePayrollLedger,
+  saveStaffList,
+  PayrollLedgerMap,
+} from '@/components/staff/staff-store';
+import {
+  loadStudentsMeta,
+  saveStudentsMeta,
+  StudentsMetaBundle,
+} from '@/components/students/students-store';
+import { NoticeItem, StaffMember } from '@/types';
 
 export interface BackupSettingsConfig {
   autoBackupEnabled: boolean;
@@ -540,7 +567,10 @@ export function buildBackupFilename(schoolCode: string, kind: 'auto' | 'manual' 
 }
 
 /**
- * Builds a complete live snapshot (Supabase Cloud PostgreSQL tables + local settings & modules)
+ * Builds a complete live snapshot of ALL 12 Sidebar Modules
+ * (Supabase Cloud PostgreSQL tables + every local module store:
+ * Students, Enquiries/Conduct/Docs, Fees/Structures/Reversals, Academics/Attendance/Exams/Marks/Subjects,
+ * Finance Vouchers, Category Budgets, Staff Directory, Payroll Ledger, Notices, Settings & Audit Logs).
  */
 export async function assembleLiveFullBackupPayload(params: {
   schoolId?: string | null;
@@ -552,6 +582,7 @@ export async function assembleLiveFullBackupPayload(params: {
   schoolSettings: unknown;
   adminConfig: unknown;
   students: unknown[];
+  notices?: NoticeItem[];
 }): Promise<{ payload: Record<string, unknown>; summaryText: string }> {
   let cloudBackup = null;
   if (!params.isDemoMode && params.schoolId && !params.schoolId.startsWith('demo-')) {
@@ -562,16 +593,36 @@ export async function assembleLiveFullBackupPayload(params: {
     }
   }
 
+  // Capture ALL local sidebar module stores so offline, demo & live cloud snapshots are 100% complete
+  const studentsMeta = loadStudentsMeta();
+  const fees = loadFeesState();
+  const academics = loadAcademicsBundle();
+  const finance = loadFinanceTransactions();
+  const budgets = loadCategoryBudgets();
+  const staff = loadStaffList();
+  const payroll = loadPayrollLedger();
+  const notices = params.notices || [];
+
   const counts = cloudBackup?.counts;
   const studentCount = counts ? Math.max(counts.students, params.students.length) : params.students.length;
-  const summaryText = counts
-    ? `${counts.moduleSnapshots} modules • ${studentCount} students, ${counts.feeTransactions} fee receipts, ${counts.feeReversals} reversals, ${counts.attendanceRecords} attendance rows, ${counts.notices} notices`
-    : `12 modules • ${studentCount} students, ${params.sessions.length} academic sessions & full institutional settings`;
+  const feeTxCount = counts
+    ? counts.feeTransactions
+    : (params.students as { feeTransactions?: unknown[] }[]).reduce(
+        (sum, st) => sum + (Array.isArray(st.feeTransactions) ? st.feeTransactions.length : 0),
+        0
+      );
+  const attendanceCount = Math.max(
+    counts?.attendanceRecords || 0,
+    Object.keys(academics.attendance || {}).length
+  );
+  const noticeCount = Math.max(counts?.notices || 0, notices.length);
+
+  const summaryText = `All 12 modules • ${studentCount} students, ${feeTxCount} receipts, ${attendanceCount} attendance, ${academics.exams.length} exams, ${staff.length} staff, ${finance.length} vouchers, ${noticeCount} notices`;
 
   const payload: Record<string, unknown> = {
     exportedAt: new Date().toISOString(),
     platform: 'Aurora Pathshala',
-    schemaVersion: '4.0',
+    schemaVersion: '4.2',
     schoolCode: params.schoolCode,
     schoolName: params.schoolName,
     currentSession: params.currentSession,
@@ -579,10 +630,74 @@ export async function assembleLiveFullBackupPayload(params: {
     schoolSettings: params.schoolSettings,
     adminConfig: params.adminConfig,
     students: params.students,
+    notices,
+    modules: {
+      studentsMeta,
+      fees,
+      academics,
+      finance,
+      budgets,
+      staff,
+      payroll,
+      notices,
+    },
     ...(cloudBackup ? { cloudDatabase: cloudBackup } : {}),
   };
 
   return { payload, summaryText };
+}
+
+/**
+ * Restores all bundled Sidebar module stores from a verified backup payload
+ * and automatically syncs each restored store back to Supabase Cloud.
+ */
+export function restoreSecondaryModulesFromBackup(payload: Record<string, unknown>): number {
+  const mods = (payload.modules || {}) as {
+    studentsMeta?: StudentsMetaBundle;
+    fees?: FeesModuleState;
+    academics?: AcademicsBundle;
+    finance?: FinanceTransaction[];
+    budgets?: CategoryBudget[];
+    staff?: StaffMember[];
+    payroll?: PayrollLedgerMap;
+  };
+
+  let restoredCount = 0;
+  if (mods.studentsMeta) {
+    saveStudentsMeta(mods.studentsMeta);
+    restoredCount += 1;
+  }
+  if (mods.fees) {
+    saveFeesState(mods.fees);
+    restoredCount += 1;
+  }
+  if (mods.academics) {
+    saveAcademicsBundle(mods.academics);
+    restoredCount += 1;
+  }
+  if (Array.isArray(mods.finance)) {
+    saveFinanceTransactions(mods.finance);
+    restoredCount += 1;
+  }
+  if (Array.isArray(mods.budgets)) {
+    saveCategoryBudgets(mods.budgets);
+    restoredCount += 1;
+  }
+  if (Array.isArray(mods.staff)) {
+    saveStaffList(mods.staff);
+    restoredCount += 1;
+  }
+  if (mods.payroll && typeof mods.payroll === 'object') {
+    savePayrollLedger(mods.payroll);
+    restoredCount += 1;
+  }
+
+  // Notify any mounted module views to refresh immediately
+  if (typeof window !== 'undefined' && restoredCount > 0) {
+    window.dispatchEvent(new CustomEvent('aurora-cloud-module-updated', { detail: { moduleKey: 'ALL' } }));
+  }
+
+  return restoredCount;
 }
 
 // ============================================================================
@@ -597,6 +712,7 @@ interface GoogleAccountsOAuth2 {
   initTokenClient: (config: {
     client_id: string;
     scope: string;
+    hint?: string;
     callback: (resp: { access_token?: string; error?: string; error_description?: string }) => void;
     error_callback?: (err: { type?: string; message?: string }) => void;
   }) => GoogleTokenClient;
@@ -641,7 +757,8 @@ export async function loadGoogleIdentityScript(): Promise<boolean> {
 
 export async function requestGoogleDriveAccessToken(
   rawClientId: string,
-  prompt: '' | 'consent' = 'consent'
+  prompt: '' | 'consent' | 'select_account' = 'consent',
+  loginHint?: string
 ): Promise<{ accessToken?: string; error?: string }> {
   const validation = validateGoogleClientId(rawClientId);
   if (!validation.valid) {
@@ -662,7 +779,6 @@ export async function requestGoogleDriveAccessToken(
       resolve(result);
     };
 
-    // Safety timeout so UI never stays stuck spinning if browser suppresses popup callbacks
     const timer = window.setTimeout(() => {
       finish({
         error:
@@ -671,9 +787,11 @@ export async function requestGoogleDriveAccessToken(
     }, 90000);
 
     try {
+      const cleanHint = (loginHint || '').trim();
       const client = window.google!.accounts!.oauth2!.initTokenClient({
         client_id: validation.cleaned,
         scope: 'https://www.googleapis.com/auth/drive.file',
+        ...(cleanHint ? { hint: cleanHint } : {}),
         callback: (resp) => {
           if (resp.access_token) {
             finish({ accessToken: resp.access_token });
@@ -703,9 +821,15 @@ export async function requestGoogleDriveAccessToken(
   });
 }
 
-async function ensureAuroraDriveFolder(accessToken: string): Promise<string | null> {
+async function findOrCreateDriveFolder(
+  accessToken: string,
+  folderName: string,
+  parentId?: string | null
+): Promise<string | null> {
+  const safeName = folderName.replace(/'/g, "\\'");
+  const parentClause = parentId ? ` and '${parentId}' in parents` : '';
   const q = encodeURIComponent(
-    "mimeType='application/vnd.google-apps.folder' and name='Aurora Pathshala Backups' and trashed=false"
+    `mimeType='application/vnd.google-apps.folder' and name='${safeName}' and trashed=false${parentClause}`
   );
   const searchRes = await fetch(
     `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`,
@@ -725,8 +849,9 @@ async function ensureAuroraDriveFolder(accessToken: string): Promise<string | nu
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      name: 'Aurora Pathshala Backups',
+      name: folderName,
       mimeType: 'application/vnd.google-apps.folder',
+      ...(parentId ? { parents: [parentId] } : {}),
     }),
   });
   if (!createRes.ok) return null;
@@ -738,13 +863,26 @@ export async function uploadEncryptedBackupToGoogleDrive(params: {
   accessToken: string;
   filename: string;
   envelopeJson: string;
+  schoolFolderName?: string;
 }): Promise<{ ok: boolean; file?: DriveCloudFile; error?: string }> {
   try {
-    const folderId = await ensureAuroraDriveFolder(params.accessToken);
+    const rootFolderId = await findOrCreateDriveFolder(
+      params.accessToken,
+      'Aurora Pathshala Backups'
+    );
+    const targetFolderId =
+      rootFolderId && params.schoolFolderName
+        ? (await findOrCreateDriveFolder(
+            params.accessToken,
+            params.schoolFolderName.slice(0, 60),
+            rootFolderId
+          )) || rootFolderId
+        : rootFolderId;
+
     const metadata: Record<string, unknown> = {
       name: params.filename,
       mimeType: 'application/octet-stream',
-      ...(folderId ? { parents: [folderId] } : {}),
+      ...(targetFolderId ? { parents: [targetFolderId] } : {}),
     };
 
     const boundary = `aurora_boundary_${Date.now()}`;
