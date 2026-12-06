@@ -97,10 +97,10 @@ export const FeeManagementView: React.FC = () => {
     if (mapped) {
       setActiveTab(mapped);
     }
-    if (activeView === 'quick-fee-collect') {
-      setCollectTarget({ student: selectedStudent, allowSwitch: true });
+    if (activeView === 'quick-fee-collect' && (selectedStudent || students[0])) {
+      setCollectTarget({ student: selectedStudent || students[0], allowSwitch: true });
     }
-  }, [activeView, selectedStudent]);
+  }, [activeView, selectedStudent, students]);
 
   const handleTabSwitch = (tab: FeeTabKey) => {
     setActiveTab(tab);

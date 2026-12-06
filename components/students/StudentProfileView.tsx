@@ -120,20 +120,52 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
     saveStudentsMeta(meta);
   }, [meta, metaHydrated]);
 
+  const safeSelected = selectedStudent || students[0];
+
   const currentIndex = useMemo(
-    () => Math.max(0, students.findIndex((s) => s.id === selectedStudent.id)),
-    [students, selectedStudent.id]
+    () =>
+      safeSelected
+        ? Math.max(0, students.findIndex((s) => s.id === safeSelected.id))
+        : 0,
+    [students, safeSelected]
   );
 
-  const student: Student = students[currentIndex] || selectedStudent;
-  const academicStats = useMemo(() => computeStudentAcademicStats(student), [student]);
-  const ageLabel = useMemo(() => calculateAgeFromDob(student.dateOfBirth), [student.dateOfBirth]);
+  const student: Student | undefined = students[currentIndex] || safeSelected;
+  const academicStats = useMemo(
+    () =>
+      student
+        ? computeStudentAcademicStats(student)
+        : { avgMarks: 0, gpa: '0.00', letterGrade: 'N/A', avgAttendance: 0 },
+    [student]
+  );
+  const ageLabel = useMemo(
+    () => (student ? calculateAgeFromDob(student.dateOfBirth) : ''),
+    [student]
+  );
 
-  const studentConducts: StudentConductNote[] = meta.conductLogs[student.id] || [];
+  const studentConducts: StudentConductNote[] = student ? meta.conductLogs[student.id] || [] : [];
   const studentDocs: StudentDocumentRecord[] = useMemo(
-    () => meta.documents[student.id] || createDefaultDocumentsForStudent(student.id),
-    [meta.documents, student.id]
+    () => (student ? meta.documents[student.id] || createDefaultDocumentsForStudent(student.id) : []),
+    [meta.documents, student]
   );
+
+  if (!student) {
+    return (
+      <div className="glass-panel rounded-3xl p-10 text-center space-y-3">
+        <p className="text-base font-black text-[var(--text-main)]">No Students Enrolled Yet</p>
+        <p className="text-xs text-[var(--text-muted)]">
+          Add your first student from the Directory to unlock 360° Student Profiles, Smart ID Cards &amp; Fee Ledgers.
+        </p>
+        <button
+          type="button"
+          onClick={() => setActiveView('new-admission')}
+          className="px-5 py-2.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold shadow-md transition-all"
+        >
+          + Admit First Student
+        </button>
+      </div>
+    );
+  }
 
   const verifiedDocsCount = studentDocs.filter((d) => d.verified).length;
   const feePaidPct =

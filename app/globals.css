@@ -285,7 +285,7 @@ html.dark input:-webkit-autofill:focus {
 }
 
 .animate-fade-in {
-  animation: fadeInCrisp 0.16s ease-out both;
+  animation: fadeInCrisp 0.16s ease-out backwards;
 }
 
 @keyframes slideUpSheet {

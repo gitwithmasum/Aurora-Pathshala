@@ -65,6 +65,91 @@ const AuroraScholarWorkspace = dynamic(
   { loading: () => <ModuleSkeleton /> }
 );
 
+class ModuleErrorBoundary extends React.Component<
+  { viewKey: string; onReset: () => void; children: React.ReactNode },
+  { hasError: boolean; isChunkError: boolean; message: string }
+> {
+  constructor(props: { viewKey: string; onReset: () => void; children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, isChunkError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    const msg = error?.message || 'Module failed to render';
+    const isChunkError =
+      error?.name === 'ChunkLoadError' ||
+      /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed/i.test(
+        msg
+      );
+    return { hasError: true, isChunkError, message: msg };
+  }
+
+  componentDidCatch(error: Error) {
+    const msg = error?.message || '';
+    const isChunk =
+      error?.name === 'ChunkLoadError' ||
+      /Loading chunk|Failed to fetch dynamically imported module/i.test(msg);
+    if (isChunk && typeof window !== 'undefined') {
+      const key = 'aurora_chunk_autoreload_ts';
+      const last = Number(window.sessionStorage.getItem(key) || '0');
+      if (Date.now() - last > 15000) {
+        window.sessionStorage.setItem(key, String(Date.now()));
+        window.location.reload();
+      }
+    }
+  }
+
+  componentDidUpdate(prevProps: { viewKey: string }) {
+    if (prevProps.viewKey !== this.props.viewKey && this.state.hasError) {
+      this.setState({ hasError: false, isChunkError: false, message: '' });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="max-w-md mx-auto mt-12 glass-panel rounded-[30px] p-7 text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-500 flex items-center justify-center mx-auto text-lg font-black">
+            ↻
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-base font-black text-[var(--text-main)]">
+              {this.state.isChunkError
+                ? 'New App Update Available'
+                : 'Module Temporarily Unavailable'}
+            </h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              {this.state.isChunkError
+                ? 'A fresh version of Aurora Pathshala was just deployed. Reload once to sync the latest modules.'
+                : this.state.message}
+            </p>
+          </div>
+          <div className="flex items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-5 py-2.5 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-md transition-all"
+            >
+              Reload App
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false, isChunkError: false, message: '' });
+                this.props.onReset();
+              }}
+              className="px-4 py-2.5 rounded-full text-xs font-bold border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
+            >
+              Dashboard
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const ActiveModuleView = React.memo(({ activeView }: { activeView: string }) => {
   switch (activeView) {
     case 'dashboard':
@@ -295,7 +380,12 @@ export default function Home() {
 
         <main className="flex-1 px-3 pt-2.5 pb-28 sm:p-6 sm:pb-28 lg:p-8 max-w-[1600px] w-full mx-auto min-w-0">
           {canAccessView(currentUser.role, activeView) ? (
-            <ActiveModuleView key={activeSchool?.schoolId || 'demo'} activeView={activeView} />
+            <ModuleErrorBoundary
+              viewKey={`${activeSchool?.schoolId || 'demo'}-${activeView}`}
+              onReset={() => setActiveView('dashboard')}
+            >
+              <ActiveModuleView key={activeSchool?.schoolId || 'demo'} activeView={activeView} />
+            </ModuleErrorBoundary>
           ) : (
             <div className="max-w-md mx-auto mt-12 glass-panel rounded-[30px] p-7 text-center space-y-4 animate-fade-in">
               <div className="w-14 h-14 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-500 flex items-center justify-center mx-auto text-xl font-black">

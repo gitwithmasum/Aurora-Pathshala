@@ -1,5 +1,5 @@
 // Aurora Pathshala Service Worker (Installable Android/iOS PWA + Safe Offline Fallback)
-const CACHE_NAME = 'aurora-pathshala-v2.4';
+const CACHE_NAME = 'aurora-pathshala-v2.5';
 const OFFLINE_URL = '/offline.html';
 
 const STATIC_ASSETS = [
@@ -67,19 +67,24 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Critical: NEVER intercept API routes or OAuth callback routes
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) {
+  // Critical: NEVER intercept API routes, OAuth callbacks, or Next.js dynamic JS chunks
+  // (caching dynamic chunks across Vercel deploys causes ChunkLoadError on sidebar switches!)
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/auth/') ||
+    url.pathname.startsWith('/_next/static/chunks/') ||
+    url.pathname.startsWith('/_next/data/')
+  ) {
     return;
   }
 
-  // Immutable static assets -> Cache First with background fill
+  // Immutable brand media & fonts -> Cache First with background fill
   if (
     request.destination === 'image' ||
     request.destination === 'font' ||
     url.pathname.startsWith('/icons/') ||
     url.pathname.startsWith('/logos/') ||
-    url.pathname.startsWith('/backgrounds/') ||
-    url.pathname.startsWith('/_next/static/')
+    url.pathname.startsWith('/backgrounds/')
   ) {
     event.respondWith(
       caches.match(request).then((cached) => {
