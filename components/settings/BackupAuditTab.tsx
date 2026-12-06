@@ -35,7 +35,10 @@ import { useAuth } from '@/lib/auth-context';
 import { useAcademic } from '@/lib/academic-context';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { GlassSelect } from '@/components/ui/GlassSelect';
-import { exportMasterAllModulesExcel } from '@/lib/master-excel-export';
+import {
+  exportMasterAllModulesExcel,
+  generateMasterAllModulesExcelBlob,
+} from '@/lib/master-excel-export';
 import {
   BackupSettingsConfig,
   DEFAULT_BACKUP_CONFIG,
@@ -61,6 +64,7 @@ import {
   sanitizeGoogleClientId,
   saveBackupSettings,
   saveDriveFilesCache,
+  uploadBinaryFileToGoogleDrive,
   uploadEncryptedBackupToGoogleDrive,
   validateGoogleClientId,
 } from '@/lib/backup-vault';
@@ -149,7 +153,7 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
 
   // Action loaders
   const [busyAction, setBusyAction] = useState<
-    null | 'download' | 'excel' | 'manual' | 'drive' | 'emailTest' | 'emailBackup'
+    null | 'download' | 'excel' | 'manual' | 'drive' | 'driveExcel' | 'emailTest' | 'emailBackup'
   >(null);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [verifiedMap, setVerifiedMap] = useState<Record<string, 'ok' | 'fail'>>({});
@@ -687,6 +691,85 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
       showStatus(
         'success',
         `Uploaded ${uploaded.file.name} directly to your Google Drive ("Aurora Pathshala Backups" folder)!`
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  // 5B. Upload 16-Sheet Master Excel (.xlsx) directly to the user's Google Drive (opens in Google Sheets)
+  const handleUploadMasterExcelToDrive = async () => {
+    const check = validateGoogleClientId(config.googleDriveClientId);
+    if (!check.valid) {
+      setShowDriveSetup(true);
+      showStatus(
+        'error',
+        check.reason || 'Paste a valid Google OAuth Web Client ID ending in .apps.googleusercontent.com.'
+      );
+      return;
+    }
+
+    setBusyAction('driveExcel');
+    try {
+      let token = driveAccessToken;
+      if (!token) {
+        const auth = await requestGoogleDriveAccessToken(
+          check.cleaned,
+          config.googleDriveConnected ? '' : 'consent',
+          userEmail || undefined
+        );
+        if (!auth.accessToken) {
+          setShowDriveSetup(true);
+          showStatus('error', auth.error || 'Google Drive authorization required.');
+          return;
+        }
+        token = auth.accessToken;
+        setDriveAccessToken(token);
+        updateConfig({
+          googleDriveConnected: true,
+          googleDriveClientId: check.cleaned,
+          googleDriveAccountEmail: userEmail || config.googleDriveAccountEmail,
+        });
+      }
+
+      const { blob, filename, sheetCount, totalRows } = await generateMasterAllModulesExcelBlob({
+        schoolCode,
+        schoolName,
+        currentSession,
+        sessions,
+        schoolSettings,
+        adminConfig,
+        students,
+        notices,
+      });
+
+      const uploaded = await uploadBinaryFileToGoogleDrive({
+        accessToken: token,
+        filename,
+        blob,
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        schoolFolderName: `${schoolName} (${schoolCode})`,
+      });
+
+      if (!uploaded.ok || !uploaded.file) {
+        setDriveAccessToken('');
+        showStatus('error', uploaded.error || 'Google Drive Excel upload failed.');
+        return;
+      }
+
+      setDriveFiles((prev) => {
+        const next = [uploaded.file!, ...prev.filter((f) => f.id !== uploaded.file!.id)];
+        saveDriveFilesCache(schoolKey, next);
+        return next;
+      });
+
+      onLogExport(
+        'Master Excel Uploaded to Google Drive',
+        `${uploaded.file.name} (${sheetCount} sheets, ${totalRows} rows) saved to Aurora Pathshala Backups folder.`
+      );
+      showStatus(
+        'success',
+        `Master Excel (${sheetCount} sheets) uploaded to your Google Drive! Click "Open in Drive" to view in Google Sheets.`
       );
     } finally {
       setBusyAction(null);
@@ -1420,7 +1503,7 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={busyAction !== null}
@@ -1433,6 +1516,21 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
                 <Upload className="w-4 h-4" />
               )}
               <span>Upload Backup to Drive</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => void handleUploadMasterExcelToDrive()}
+              className="px-4 py-2.5 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-black shadow-md inline-flex items-center gap-2 transition-all disabled:opacity-60"
+              title="Upload 16-Sheet Master Excel (.xlsx) directly to Google Drive / Google Sheets"
+            >
+              {busyAction === 'driveExcel' ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <FileSpreadsheet className="w-4 h-4" />
+              )}
+              <span>Upload Master Excel to Drive</span>
             </button>
 
             <button
@@ -1542,9 +1640,20 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
                   className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
                 >
                   <div className="min-w-0">
-                    <p className="font-mono font-bold text-[var(--text-main)] truncate">
-                      {file.name}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="font-mono font-bold text-[var(--text-main)] truncate">
+                        {file.name}
+                      </p>
+                      {file.name.endsWith('.xlsx') ? (
+                        <span className="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-400 text-[9.5px] font-black">
+                          Excel • 16 Sheets
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-400 text-[9.5px] font-black">
+                          AES-256 Vault
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[10.5px] text-[var(--text-muted)]">
                       {formatShortDate(file.createdTime)} • {formatBytes(file.size)}
                     </p>

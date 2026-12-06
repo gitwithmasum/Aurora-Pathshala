@@ -53,9 +53,7 @@ function autoSizeSheet(
  * containing EVERY Sidebar module in Aurora Pathshala (16 structured worksheets).
  * Dynamically imports `xlsx` on demand so initial page load has 0 KB overhead.
  */
-export async function exportMasterAllModulesExcel(
-  params: MasterExcelParams
-): Promise<{ filename: string; sheetCount: number; totalRows: number }> {
+async function buildMasterWorkbook(params: MasterExcelParams) {
   const XLSX = await import('xlsx');
 
   const fees = loadFeesState();
@@ -387,6 +385,31 @@ export async function exportMasterAllModulesExcel(
   const safeCode = (params.schoolCode || 'school').toLowerCase().replace(/[^a-z0-9]/g, '');
   const filename = `aurora-master-all-modules-${safeCode}-${today}.xlsx`;
 
+  return { XLSX, wb, filename, sheetCount: sheets.length, totalRows };
+}
+
+/**
+ * Downloads the 16-sheet Master Excel Workbook (.xlsx) directly to the device.
+ */
+export async function exportMasterAllModulesExcel(
+  params: MasterExcelParams
+): Promise<{ filename: string; sheetCount: number; totalRows: number }> {
+  const { XLSX, wb, filename, sheetCount, totalRows } = await buildMasterWorkbook(params);
   XLSX.writeFile(wb, filename);
-  return { filename, sheetCount: sheets.length, totalRows };
+  return { filename, sheetCount, totalRows };
+}
+
+/**
+ * Generates an in-memory binary .xlsx Blob of all 16 Sidebar module sheets
+ * for direct upload to Google Drive (opens seamlessly in Google Sheets / Drive Viewer).
+ */
+export async function generateMasterAllModulesExcelBlob(
+  params: MasterExcelParams
+): Promise<{ blob: Blob; filename: string; sheetCount: number; totalRows: number }> {
+  const { XLSX, wb, filename, sheetCount, totalRows } = await buildMasterWorkbook(params);
+  const arrayBuf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer;
+  const blob = new Blob([arrayBuf], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  return { blob, filename, sheetCount, totalRows };
 }

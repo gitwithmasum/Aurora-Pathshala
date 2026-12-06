@@ -941,3 +941,84 @@ export async function uploadEncryptedBackupToGoogleDrive(params: {
     };
   }
 }
+
+/**
+ * Uploads any binary file (such as the 16-sheet Master Excel .xlsx workbook) directly to
+ * the user's Google Drive inside `Aurora Pathshala Backups/<SchoolName>` using clean
+ * binary multipart FormData so it opens natively in Google Sheets / Drive Viewer.
+ */
+export async function uploadBinaryFileToGoogleDrive(params: {
+  accessToken: string;
+  filename: string;
+  blob: Blob;
+  mimeType: string;
+  schoolFolderName?: string;
+}): Promise<{ ok: boolean; file?: DriveCloudFile; error?: string }> {
+  try {
+    const rootFolderId = await findOrCreateDriveFolder(
+      params.accessToken,
+      'Aurora Pathshala Backups'
+    );
+    const targetFolderId =
+      rootFolderId && params.schoolFolderName
+        ? (await findOrCreateDriveFolder(
+            params.accessToken,
+            params.schoolFolderName.slice(0, 60),
+            rootFolderId
+          )) || rootFolderId
+        : rootFolderId;
+
+    const metadata: Record<string, unknown> = {
+      name: params.filename,
+      mimeType: params.mimeType,
+      ...(targetFolderId ? { parents: [targetFolderId] } : {}),
+    };
+
+    const form = new FormData();
+    form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+    form.append('file', params.blob, params.filename);
+
+    const res = await fetch(
+      'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,createdTime,webViewLink',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${params.accessToken}`,
+        },
+        body: form,
+      }
+    );
+
+    if (!res.ok) {
+      const text = await res.text();
+      return {
+        ok: false,
+        error: `Google Drive Excel upload failed (${res.status}): ${text.slice(0, 120)}`,
+      };
+    }
+
+    const uploaded = (await res.json()) as {
+      id: string;
+      name: string;
+      size?: string;
+      createdTime?: string;
+      webViewLink?: string;
+    };
+
+    return {
+      ok: true,
+      file: {
+        id: uploaded.id,
+        name: uploaded.name,
+        size: Number(uploaded.size || params.blob.size),
+        createdTime: uploaded.createdTime || new Date().toISOString(),
+        webViewLink: uploaded.webViewLink || `https://drive.google.com/file/d/${uploaded.id}/view`,
+      },
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Google Drive Excel upload failed.',
+    };
+  }
+}
