@@ -3,9 +3,10 @@
 @tailwind utilities;
 
 :root {
-  --bg-page: #F3F8FC;
-  --bg-card: rgba(255, 255, 255, 0.88);
-  --bg-card-hover: rgba(255, 255, 255, 0.96);
+  --bg-page: #EAF1FA;
+  --bg-canvas: #EEF4FC;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #FFFFFF;
   --bg-card-solid: #FFFFFF;
   --bg-sidebar: #063D3A;
   --sidebar-text: #E2F1E7;
@@ -13,30 +14,31 @@
   --sidebar-active: linear-gradient(135deg, #0A5C57 0%, #087E83 100%);
   --sidebar-active-text: #FFFFFF;
   --sidebar-border: rgba(255, 255, 255, 0.12);
-  --primary: #087E83;
-  --primary-hover: #076C70;
-  --secondary: #0EA5A4;
+  --primary: #0B7A88;
+  --primary-hover: #086370;
+  --secondary: #0284C7;
   --accent: #2563EB;
-  --success: #16A36A;
-  --warning: #D97706;
-  --danger: #DC2626;
-  --text-main: #172B45;
-  --text-muted: #718096;
+  --success: #047857;
+  --warning: #B45309;
+  --danger: #BE123C;
+  --text-main: #0F172A;
+  --text-muted: #475569;
   --text-inverse: #FFFFFF;
-  --border-subtle: rgba(223, 232, 238, 0.85);
-  --border-strong: rgba(200, 216, 228, 0.9);
-  --border-glass: rgba(255, 255, 255, 0.6);
-  --badge-bg: rgba(8, 126, 131, 0.1);
-  --badge-text: #087E83;
-  --card-shadow: 0 10px 30px -5px rgba(23, 43, 69, 0.08), 0 0 0 1px rgba(255, 255, 255, 0.8) inset;
-  --card-glow: 0 0 20px -3px rgba(8, 126, 131, 0.15);
-  --header-bg: rgba(255, 255, 255, 0.82);
+  --border-subtle: #D5E2F1;
+  --border-strong: #B6CCE6;
+  --border-glass: rgba(255, 255, 255, 0.9);
+  --badge-bg: #E0F2FE;
+  --badge-text: #0369A1;
+  --card-shadow: 0 6px 24px -6px rgba(15, 38, 78, 0.09), 0 2px 6px -1px rgba(15, 38, 78, 0.05);
+  --card-glow: 0 10px 28px -6px rgba(37, 99, 235, 0.14);
+  --header-bg: rgba(255, 255, 255, 0.86);
 }
 
 /* THEME 02 — HYBRID AURORA (GREEN + BLUE) — Apple Glassmorphism + Futuristic SaaS */
 html.theme-aurora,
 [data-theme='aurora'] {
   --bg-page: #05161A;
+  --bg-canvas: #041317;
   --bg-card: rgba(7, 46, 51, 0.55);
   --bg-card-hover: rgba(12, 70, 78, 0.7);
   --bg-card-solid: #072E33;
@@ -70,6 +72,7 @@ html.theme-aurora,
 html.theme-ocean,
 [data-theme='ocean'] {
   --bg-page: #041014;
+  --bg-canvas: #030E12;
   --bg-card: rgba(7, 30, 42, 0.62);
   --bg-card-hover: rgba(10, 40, 56, 0.75);
   --bg-card-solid: #0A2230;
@@ -103,6 +106,7 @@ html,
 body {
   background-color: var(--bg-page);
   color: var(--text-main);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   min-height: 100vh;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   overflow-x: clip;
@@ -320,6 +324,343 @@ html.dark input:-webkit-autofill:focus {
 .cv-auto {
   content-visibility: auto;
   contain-intrinsic-size: auto 320px;
+}
+
+/* ============================================================================
+   FUTURISTIC WHITE THEME — BODY WORKSPACE & MODALS ONLY
+   (Navbar, Sidebar, Header & Mobile Dock remain 100% untouched!)
+   Matches crisp Ice-Blue Canvas + Pure White Elevated Cards + Soft Blue Inputs
+   + Deep High-Contrast Jewel-Ink Typography & Pastel Badges
+   ============================================================================ */
+
+/* 1. Pure Luminous Elevated Cards inside Body & Modals */
+html[data-theme='white'] main .glass-panel,
+html[data-theme='white'] main .glass-card,
+html[data-theme='white'] .fixed .glass-floating {
+  background: #ffffff;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-color: #d4e1f0;
+  box-shadow: 0 6px 24px -6px rgba(15, 38, 78, 0.09), 0 2px 6px -1px rgba(15, 38, 78, 0.05);
+}
+
+html[data-theme='white'] main .glass-panel:hover {
+  border-color: #a9c6e8;
+  box-shadow: 0 10px 30px -8px rgba(37, 99, 235, 0.13), 0 3px 10px -2px rgba(15, 38, 78, 0.06);
+}
+
+html[data-theme='white'] main .glass-pill,
+html[data-theme='white'] .fixed .glass-pill {
+  background: #eff6ff;
+  border-color: #c5daf2;
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(15, 38, 78, 0.06);
+}
+
+html[data-theme='white'] main .glass-pill:hover,
+html[data-theme='white'] .fixed .glass-pill:hover {
+  background: #dbeafe;
+  border-color: #60a5fa;
+}
+
+/* 2. Signature Soft Ice-Blue Futuristic Inputs, Selects & DatePickers */
+html[data-theme='white'] main input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):not([type='color']),
+html[data-theme='white'] main textarea,
+html[data-theme='white'] main select,
+html[data-theme='white'] main .aurora-input-trigger,
+html[data-theme='white'] .fixed .glass-floating input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):not([type='color']),
+html[data-theme='white'] .fixed .glass-floating textarea,
+html[data-theme='white'] .fixed .glass-floating select,
+html[data-theme='white'] .fixed .glass-floating .aurora-input-trigger {
+  background-color: #edf4fe !important;
+  border-color: #c2d7f0 !important;
+  color: #0f172a !important;
+  box-shadow: inset 0 1px 2px rgba(15, 38, 78, 0.03);
+}
+
+html[data-theme='white'] main input::placeholder,
+html[data-theme='white'] main textarea::placeholder,
+html[data-theme='white'] .fixed .glass-floating input::placeholder,
+html[data-theme='white'] .fixed .glass-floating textarea::placeholder {
+  color: #64748b !important;
+  opacity: 1;
+}
+
+html[data-theme='white'] main input:focus,
+html[data-theme='white'] main textarea:focus,
+html[data-theme='white'] main select:focus,
+html[data-theme='white'] main .aurora-input-trigger[aria-expanded='true'],
+html[data-theme='white'] .fixed .glass-floating input:focus,
+html[data-theme='white'] .fixed .glass-floating textarea:focus,
+html[data-theme='white'] .fixed .glass-floating select:focus,
+html[data-theme='white'] .fixed .glass-floating .aurora-input-trigger[aria-expanded='true'] {
+  background-color: #ffffff !important;
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
+}
+
+/* Crisp Luminous Portal Dropdowns & DatePicker Popovers in White Theme */
+html[data-theme='white'] .aurora-portal-menu {
+  border-color: #bfd5ee !important;
+  box-shadow: 0 18px 42px -10px rgba(15, 38, 78, 0.22), 0 4px 12px -2px rgba(37, 99, 235, 0.1) !important;
+}
+
+html[data-theme='white'] .aurora-portal-menu .text-cyan-400,
+html[data-theme='white'] .aurora-portal-menu .text-cyan-300,
+html[data-theme='white'] .aurora-portal-menu .text-sky-400 {
+  color: #0369a1 !important;
+}
+
+/* 3. Replace Dull Grey Tab Tracks with Cool Ice-Blue Segmented Chrome */
+html[data-theme='white'] main .bg-black\/10,
+html[data-theme='white'] main .bg-black\/5,
+html[data-theme='white'] main .bg-black\/20,
+html[data-theme='white'] .fixed .glass-floating .bg-black\/10,
+html[data-theme='white'] .fixed .glass-floating .bg-black\/5 {
+  background-color: #ebf3fc !important;
+  border-color: #cde0f5;
+}
+
+/* 4. Vibrant Crisp Pastel Badges & Action Pills (Matching Reference Image 2) */
+html[data-theme='white'] main .bg-sky-500\/15,
+html[data-theme='white'] main .bg-sky-500\/10,
+html[data-theme='white'] main .bg-sky-500\/20,
+html[data-theme='white'] .fixed .glass-floating .bg-sky-500\/15,
+html[data-theme='white'] .fixed .glass-floating .bg-sky-500\/10 {
+  background-color: #e0f2fe !important;
+  border-color: #93c5fd !important;
+}
+
+html[data-theme='white'] main .bg-cyan-500\/15,
+html[data-theme='white'] main .bg-cyan-500\/10,
+html[data-theme='white'] main .bg-cyan-500\/20,
+html[data-theme='white'] .fixed .glass-floating .bg-cyan-500\/15,
+html[data-theme='white'] .fixed .glass-floating .bg-cyan-500\/10 {
+  background-color: #dcf7fc !important;
+  border-color: #7dd3fc !important;
+}
+
+html[data-theme='white'] main .bg-emerald-500\/15,
+html[data-theme='white'] main .bg-emerald-500\/10,
+html[data-theme='white'] main .bg-emerald-500\/20,
+html[data-theme='white'] .fixed .glass-floating .bg-emerald-500\/15,
+html[data-theme='white'] .fixed .glass-floating .bg-emerald-500\/10 {
+  background-color: #dcfce7 !important;
+  border-color: #86efac !important;
+}
+
+html[data-theme='white'] main .bg-teal-500\/15,
+html[data-theme='white'] main .bg-teal-500\/10,
+html[data-theme='white'] main .bg-teal-500\/20,
+html[data-theme='white'] .fixed .glass-floating .bg-teal-500\/15 {
+  background-color: #d1fae5 !important;
+  border-color: #5eead4 !important;
+}
+
+html[data-theme='white'] main .bg-violet-500\/15,
+html[data-theme='white'] main .bg-violet-500\/10,
+html[data-theme='white'] main .bg-violet-500\/20,
+html[data-theme='white'] main .bg-purple-500\/15,
+html[data-theme='white'] main .bg-indigo-500\/15,
+html[data-theme='white'] .fixed .glass-floating .bg-violet-500\/15,
+html[data-theme='white'] .fixed .glass-floating .bg-indigo-500\/15 {
+  background-color: #ede9fe !important;
+  border-color: #c4b5fd !important;
+}
+
+html[data-theme='white'] main .bg-amber-500\/15,
+html[data-theme='white'] main .bg-amber-500\/10,
+html[data-theme='white'] main .bg-amber-500\/20,
+html[data-theme='white'] main .bg-orange-500\/15,
+html[data-theme='white'] .fixed .glass-floating .bg-amber-500\/15,
+html[data-theme='white'] .fixed .glass-floating .bg-amber-500\/10 {
+  background-color: #fef3c7 !important;
+  border-color: #fcd34d !important;
+}
+
+html[data-theme='white'] main .bg-rose-500\/15,
+html[data-theme='white'] main .bg-rose-500\/10,
+html[data-theme='white'] main .bg-rose-500\/20,
+html[data-theme='white'] main .bg-red-500\/15,
+html[data-theme='white'] .fixed .glass-floating .bg-rose-500\/15,
+html[data-theme='white'] .fixed .glass-floating .bg-rose-500\/10 {
+  background-color: #ffe4e6 !important;
+  border-color: #fda4af !important;
+}
+
+html[data-theme='white'] main .bg-blue-500\/15,
+html[data-theme='white'] main .bg-blue-500\/10,
+html[data-theme='white'] .fixed .glass-floating .bg-blue-500\/15 {
+  background-color: #dbeafe !important;
+  border-color: #93c5fd !important;
+}
+
+/* 5. High-Contrast Deep Jewel-Ink Text Remapping (Fixes ALL unreadable washed-out neon tints on White!)
+   Explicit `.dark-card-preserve` restoration right below keeps dark holographic cards vibrant neon. */
+html[data-theme='white'] main .text-sky-400,
+html[data-theme='white'] main .text-sky-300,
+html[data-theme='white'] .fixed .glass-floating .text-sky-400,
+html[data-theme='white'] .fixed .glass-floating .text-sky-300 {
+  color: #0369a1 !important;
+}
+
+html[data-theme='white'] main .text-cyan-400,
+html[data-theme='white'] main .text-cyan-300,
+html[data-theme='white'] .fixed .glass-floating .text-cyan-400,
+html[data-theme='white'] .fixed .glass-floating .text-cyan-300 {
+  color: #0e7490 !important;
+}
+
+html[data-theme='white'] main .text-teal-400,
+html[data-theme='white'] main .text-teal-300,
+html[data-theme='white'] .fixed .glass-floating .text-teal-400,
+html[data-theme='white'] .fixed .glass-floating .text-teal-300 {
+  color: #0f766e !important;
+}
+
+html[data-theme='white'] main .text-emerald-400,
+html[data-theme='white'] main .text-emerald-300,
+html[data-theme='white'] main .text-green-400,
+html[data-theme='white'] main .text-green-300,
+html[data-theme='white'] .fixed .glass-floating .text-emerald-400,
+html[data-theme='white'] .fixed .glass-floating .text-emerald-300 {
+  color: #047857 !important;
+}
+
+html[data-theme='white'] main .text-blue-400,
+html[data-theme='white'] main .text-blue-300,
+html[data-theme='white'] .fixed .glass-floating .text-blue-400 {
+  color: #1d4ed8 !important;
+}
+
+html[data-theme='white'] main .text-indigo-400,
+html[data-theme='white'] main .text-indigo-300,
+html[data-theme='white'] .fixed .glass-floating .text-indigo-400 {
+  color: #4338ca !important;
+}
+
+html[data-theme='white'] main .text-violet-400,
+html[data-theme='white'] main .text-violet-300,
+html[data-theme='white'] main .text-purple-400,
+html[data-theme='white'] main .text-purple-300,
+html[data-theme='white'] .fixed .glass-floating .text-violet-400,
+html[data-theme='white'] .fixed .glass-floating .text-purple-400 {
+  color: #6d28d9 !important;
+}
+
+html[data-theme='white'] main .text-amber-400,
+html[data-theme='white'] main .text-amber-300,
+html[data-theme='white'] main .text-yellow-400,
+html[data-theme='white'] main .text-yellow-300,
+html[data-theme='white'] .fixed .glass-floating .text-amber-400,
+html[data-theme='white'] .fixed .glass-floating .text-amber-300 {
+  color: #b45309 !important;
+}
+
+html[data-theme='white'] main .text-orange-400,
+html[data-theme='white'] main .text-orange-300,
+html[data-theme='white'] .fixed .glass-floating .text-orange-400 {
+  color: #c2410c !important;
+}
+
+html[data-theme='white'] main .text-rose-400,
+html[data-theme='white'] main .text-rose-300,
+html[data-theme='white'] main .text-red-400,
+html[data-theme='white'] main .text-red-300,
+html[data-theme='white'] .fixed .glass-floating .text-rose-400,
+html[data-theme='white'] .fixed .glass-floating .text-rose-300 {
+  color: #be123c !important;
+}
+
+html[data-theme='white'] main .text-pink-400,
+html[data-theme='white'] main .text-pink-300,
+html[data-theme='white'] main .text-fuchsia-400,
+html[data-theme='white'] .fixed .glass-floating .text-pink-400 {
+  color: #be185d !important;
+}
+
+html[data-theme='white'] main .text-slate-300,
+html[data-theme='white'] main .text-slate-400 {
+  color: #475569 !important;
+}
+
+/* Preserve neon readability inside explicitly dark cards (Smart ID Cards, Dark Receipt Header, Tooltips) */
+html[data-theme='white'] .dark-card-preserve .text-sky-300,
+html[data-theme='white'] .dark-card-preserve .text-sky-400 { color: #7dd3fc !important; }
+html[data-theme='white'] .dark-card-preserve .text-cyan-200,
+html[data-theme='white'] .dark-card-preserve .text-cyan-300,
+html[data-theme='white'] .dark-card-preserve .text-cyan-400 { color: #67e8f9 !important; }
+html[data-theme='white'] .dark-card-preserve .text-teal-300,
+html[data-theme='white'] .dark-card-preserve .text-teal-400 { color: #5eead4 !important; }
+html[data-theme='white'] .dark-card-preserve .text-emerald-300,
+html[data-theme='white'] .dark-card-preserve .text-emerald-400 { color: #6ee7b7 !important; }
+html[data-theme='white'] .dark-card-preserve .text-amber-300,
+html[data-theme='white'] .dark-card-preserve .text-amber-400 { color: #fcd34d !important; }
+html[data-theme='white'] .dark-card-preserve .text-rose-300,
+html[data-theme='white'] .dark-card-preserve .text-rose-400 { color: #fda4af !important; }
+html[data-theme='white'] .dark-card-preserve .text-slate-300 { color: #cbd5e1 !important; }
+html[data-theme='white'] .dark-card-preserve .text-slate-400 { color: #94a3b8 !important; }
+
+/* Reference Image 2: Crisp Pastel Section Header Strips & Ice-Blue Info Tiles (White Theme Only) */
+html[data-theme='white'] .white-section-bar-sky {
+  background: linear-gradient(90deg, #dbeafe 0%, #e0f2fe 100%) !important;
+  border-bottom-color: #bfdbfe !important;
+}
+html[data-theme='white'] .white-section-bar-emerald {
+  background: linear-gradient(90deg, #dcfce7 0%, #d1fae5 100%) !important;
+  border-bottom-color: #a7f3d0 !important;
+}
+html[data-theme='white'] .white-section-bar-violet {
+  background: linear-gradient(90deg, #ede9fe 0%, #e0e7ff 100%) !important;
+  border-bottom-color: #c4b5fd !important;
+}
+html[data-theme='white'] .white-section-bar-amber {
+  background: linear-gradient(90deg, #ffedd5 0%, #fef3c7 100%) !important;
+  border-bottom-color: #fed7aa !important;
+}
+html[data-theme='white'] .white-info-tile {
+  background-color: #eef5fe !important;
+  border-color: #c6daf2 !important;
+}
+
+/* Preserve crisp white text on solid hover states (e.g. Call / WhatsApp / ID Card pills) */
+html[data-theme='white'] main .hover\:text-white:hover,
+html[data-theme='white'] .fixed .glass-floating .hover\:text-white:hover {
+  color: #ffffff !important;
+}
+html[data-theme='white'] main .hover\:bg-sky-500:hover,
+html[data-theme='white'] .fixed .glass-floating .hover\:bg-sky-500:hover {
+  background-color: #0284c7 !important;
+  border-color: #0284c7 !important;
+}
+html[data-theme='white'] main .hover\:bg-emerald-500:hover,
+html[data-theme='white'] .fixed .glass-floating .hover\:bg-emerald-500:hover {
+  background-color: #059669 !important;
+  border-color: #059669 !important;
+}
+html[data-theme='white'] main .hover\:bg-violet-500:hover,
+html[data-theme='white'] .fixed .glass-floating .hover\:bg-violet-500:hover {
+  background-color: #7c3aed !important;
+  border-color: #7c3aed !important;
+}
+html[data-theme='white'] main .hover\:bg-rose-500:hover,
+html[data-theme='white'] .fixed .glass-floating .hover\:bg-rose-500:hover {
+  background-color: #e11d48 !important;
+  border-color: #e11d48 !important;
+}
+html[data-theme='white'] main .hover\:bg-amber-500:hover,
+html[data-theme='white'] .fixed .glass-floating .hover\:bg-amber-500:hover {
+  background-color: #d97706 !important;
+  border-color: #d97706 !important;
+}
+
+/* 6. Crisp Table Header & Divider Polish inside White Body */
+html[data-theme='white'] main thead tr,
+html[data-theme='white'] .fixed .glass-floating thead tr {
+  background-color: #eef5fe;
+}
+html[data-theme='white'] main tbody tr:hover {
+  background-color: #f4f8ff;
 }
 
 /* Print styles for Report Cards, ID Cards and Receipts */

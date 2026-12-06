@@ -344,7 +344,7 @@ export const ReceiptPrintModal: React.FC<Props> = ({
         <div className="p-6 overflow-y-auto ios-scroll flex-1 space-y-5">
           <div className="rounded-3xl overflow-hidden border border-teal-500/25 bg-white text-slate-900 shadow-xl">
             {/* Futuristic Banner Header */}
-            <div className="bg-gradient-to-r from-slate-900 via-teal-800 to-sky-700 text-white p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="dark-card-preserve bg-gradient-to-r from-slate-900 via-teal-800 to-sky-700 text-white p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
                 {schoolSettings.schoolLogoUrl ? (
                   <img
@@ -447,7 +447,7 @@ export const ReceiptPrintModal: React.FC<Props> = ({
                         </td>
                       </tr>
                     )}
-                    <tr className="bg-gradient-to-r from-slate-900 to-teal-800 text-white">
+                    <tr className="dark-card-preserve bg-gradient-to-r from-slate-900 to-teal-800 text-white">
                       <td colSpan={2} className="py-3 px-4 font-extrabold uppercase tracking-wider text-[11px]">
                         Net Amount Paid
                       </td>

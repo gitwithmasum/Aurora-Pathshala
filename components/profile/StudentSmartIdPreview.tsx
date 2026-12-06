@@ -52,7 +52,7 @@ export const StudentSmartIdPreview: React.FC<StudentSmartIdPreviewProps> = ({
       </div>
 
       {/* Futuristic 3-Theme Smart ID Card */}
-      <div className="rounded-[26px] overflow-hidden border border-cyan-400/35 bg-gradient-to-br from-[#041824] via-[#072B3B] to-[#0A3A4A] text-white shadow-xl relative">
+      <div className="dark-card-preserve rounded-[26px] overflow-hidden border border-cyan-400/35 bg-gradient-to-br from-[#041824] via-[#072B3B] to-[#0A3A4A] text-white shadow-xl relative">
         <div className="h-1.5 w-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400" />
         <div className="p-4 sm:p-5 space-y-4">
           {/* Top School Crest Row */}

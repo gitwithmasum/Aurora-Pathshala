@@ -130,7 +130,7 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => !disabled && setOpen((prev) => !prev)}
-        className={`inline-flex items-center justify-between gap-2 text-left transition-all duration-200 cursor-pointer select-none ${
+        className={`aurora-input-trigger inline-flex items-center justify-between gap-2 text-left transition-all duration-200 cursor-pointer select-none ${
           open
             ? 'border-cyan-400/70 ring-2 ring-cyan-400/25 shadow-[0_0_16px_rgba(34,211,238,0.18)]'
             : 'hover:border-[var(--primary)]/70'
@@ -160,7 +160,7 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
               transform: coords.openUp ? 'translateY(-100%)' : 'none',
               zIndex: 9999,
             }}
-            className="rounded-2xl p-1.5 border border-[var(--border-strong)] shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6),0_0_20px_-6px_rgba(15,150,156,0.3)] backdrop-blur-md animate-fade-in overflow-hidden"
+            className="aurora-portal-menu rounded-2xl p-1.5 border border-[var(--border-strong)] shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6),0_0_20px_-6px_rgba(15,150,156,0.3)] backdrop-blur-md animate-fade-in overflow-hidden"
           >
             {/* Translucent frosted background layer matched to active theme */}
             <div

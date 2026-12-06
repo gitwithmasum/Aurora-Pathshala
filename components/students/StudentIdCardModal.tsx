@@ -442,7 +442,7 @@ export const StudentIdCardModal: React.FC<Props> = ({
 
         {/* Live Futuristic Card Showcase */}
         <div className="p-6 sm:p-8 overflow-y-auto ios-scroll flex-1">
-          <div className="flex flex-wrap items-stretch justify-center gap-6">
+          <div className="dark-card-preserve flex flex-wrap items-stretch justify-center gap-6">
             {/* FRONT SMART CARD */}
             <div
               className="w-full max-w-[385px] rounded-[24px] overflow-hidden text-white relative flex flex-col justify-between shadow-[0_20px_50px_rgba(2,6,23,0.55)] transition-all duration-300"

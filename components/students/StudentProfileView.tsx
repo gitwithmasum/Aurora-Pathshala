@@ -537,8 +537,8 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
       {subTab === 'bio' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-fade-in">
           {/* Personal & Identity */}
-          <div className="lg:col-span-6 glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
-            <div className="flex items-center gap-3 pb-3 border-b border-[var(--border-subtle)]">
+          <div className="lg:col-span-6 glass-panel rounded-3xl overflow-hidden">
+            <div className="white-section-bar-sky flex items-center gap-3 px-5 sm:px-6 py-4 border-b border-[var(--border-subtle)]">
               <div className="w-9 h-9 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-400 flex items-center justify-center">
                 <User className="w-4 h-4" />
               </div>
@@ -548,7 +548,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="p-5 sm:p-6 grid grid-cols-2 gap-3 text-xs">
               {[
                 { label: 'Date of Birth', value: `${student.dateOfBirth} (${ageLabel})` },
                 { label: 'Gender', value: student.gender },
@@ -563,7 +563,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
               ].map((row) => (
                 <div
                   key={row.label}
-                  className="p-3 rounded-2xl bg-[var(--bg-card)]/60 border border-[var(--border-subtle)]/70"
+                  className="white-info-tile p-3 rounded-2xl bg-[var(--bg-card)]/60 border border-[var(--border-subtle)]/70"
                 >
                   <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
                     {row.label}
@@ -577,8 +577,8 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
           </div>
 
           {/* Parents, Guardian & Address */}
-          <div className="lg:col-span-6 glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
-            <div className="flex items-center gap-3 pb-3 border-b border-[var(--border-subtle)]">
+          <div className="lg:col-span-6 glass-panel rounded-3xl overflow-hidden">
+            <div className="white-section-bar-emerald flex items-center gap-3 px-5 sm:px-6 py-4 border-b border-[var(--border-subtle)]">
               <div className="w-9 h-9 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center">
                 <MapPin className="w-4 h-4" />
               </div>
@@ -588,7 +588,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
               </div>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="p-5 sm:p-6 space-y-3 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="p-3.5 rounded-2xl bg-sky-500/[0.04] border border-sky-500/20 space-y-1">
                   <span className="text-[10px] font-bold uppercase text-sky-400">Father</span>

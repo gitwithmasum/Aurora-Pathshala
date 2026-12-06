@@ -103,7 +103,7 @@ interface CustomTooltipProps {
 const GlassChartTooltip: React.FC<CustomTooltipProps> = ({ active, payload, label }) => {
   if (!active || !payload || payload.length === 0) return null;
   return (
-    <div className="rounded-2xl px-3.5 py-2.5 bg-slate-950/90 backdrop-blur-xl border border-cyan-400/30 shadow-2xl text-xs space-y-1">
+    <div className="dark-card-preserve rounded-2xl px-3.5 py-2.5 bg-slate-950/90 backdrop-blur-xl border border-cyan-400/30 shadow-2xl text-xs space-y-1">
       <p className="font-black text-white tracking-wide">{label}</p>
       {payload.map((entry, idx) => (
         <div key={idx} className="flex items-center justify-between gap-4">

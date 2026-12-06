@@ -228,7 +228,7 @@ export const GlassDatePicker: React.FC<GlassDatePickerProps> = ({
         aria-label={ariaLabel}
         aria-expanded={open}
         onClick={() => !disabled && setOpen((prev) => !prev)}
-        className={`inline-flex items-center justify-between gap-2 text-left font-mono transition-all duration-200 cursor-pointer select-none ${
+        className={`aurora-input-trigger inline-flex items-center justify-between gap-2 text-left font-mono transition-all duration-200 cursor-pointer select-none ${
           open
             ? 'border-cyan-400/70 ring-2 ring-cyan-400/25 shadow-[0_0_16px_rgba(34,211,238,0.18)]'
             : 'hover:border-[var(--primary)]/70'
@@ -273,7 +273,7 @@ export const GlassDatePicker: React.FC<GlassDatePickerProps> = ({
               transform: coords.openUp ? 'translateY(-100%)' : 'none',
               zIndex: 9999,
             }}
-            className="rounded-3xl p-4 border border-[var(--border-strong)] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.65),0_0_22px_-6px_rgba(15,150,156,0.32)] backdrop-blur-md animate-fade-in overflow-hidden select-none"
+            className="aurora-portal-menu rounded-3xl p-4 border border-[var(--border-strong)] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.65),0_0_22px_-6px_rgba(15,150,156,0.32)] backdrop-blur-md animate-fade-in overflow-hidden select-none"
           >
             {/* Theme-matched frosted surface */}
             <div

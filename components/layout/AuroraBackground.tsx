@@ -19,7 +19,7 @@ export const AuroraBackground: React.FC = React.memo(() => {
         className="fixed inset-0 pointer-events-none z-0"
         style={{
           background:
-            'radial-gradient(ellipse 65% 55% at 8% 6%, rgba(224, 242, 254, 0.72), transparent 65%), radial-gradient(ellipse 65% 55% at 92% 94%, rgba(209, 250, 229, 0.65), transparent 65%)',
+            'radial-gradient(ellipse 70% 55% at 10% 4%, rgba(191, 219, 254, 0.55), transparent 64%), radial-gradient(ellipse 65% 55% at 92% 8%, rgba(224, 231, 255, 0.45), transparent 62%), radial-gradient(ellipse 60% 50% at 88% 96%, rgba(167, 243, 208, 0.34), transparent 65%), linear-gradient(180deg, #E8F0FA 0%, #EEF4FC 50%, #E7EFF9 100%)',
           contain: 'strict',
         }}
       />
