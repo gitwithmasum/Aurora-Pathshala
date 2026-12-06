@@ -29,7 +29,7 @@ interface SheetTheme {
 }
 
 const SHEET_THEMES: Record<string, SheetTheme> = {
-  Summary: { tabColor: '0F969C', bannerBg: '041C2C', accentBar: '0EA5E9', headerBg: '0B7A88', zebraBg: 'F0F9FF' },
+  Summary: { tabColor: '063D3A', bannerBg: '063D3A', accentBar: 'F59E0B', headerBg: '065F56', zebraBg: 'F0FDF9' },
   Students: { tabColor: '0284C7', bannerBg: '06233B', accentBar: '38BDF8', headerBg: '0284C7', zebraBg: 'F0F7FF' },
   Enquiries: { tabColor: '2563EB', bannerBg: '0B1F44', accentBar: '60A5FA', headerBg: '2563EB', zebraBg: 'EFF6FF' },
   'Fee Receipts': { tabColor: '059669', bannerBg: '052E2B', accentBar: '10B981', headerBg: '059669', zebraBg: 'ECFDF5' },
@@ -54,14 +54,63 @@ const HAIRLINE_BORDER: Partial<ExcelJS.Borders> = {
   right: { style: 'thin', color: { argb: 'CBD8EE' } },
 };
 
+const EMU_PER_PX = 9525;
+const SUMMARY_COL_WIDTH_CHARS = 22;
+const SUMMARY_COL_PX = Math.floor(SUMMARY_COL_WIDTH_CHARS * 7 + 5); // 159px at 96 DPI
+
+/** Exact user-approved Royal Emerald & Gold Summary header specification */
+const EXCEL_HEADER_SPEC = {
+  showAuroraLogo: false,
+  showSchoolLogo: true,
+  logoPosition: 'top-center' as const,
+  logoShape: 'rounded' as const,
+  logoSizePx: 90,
+  logoGapPx: 7,
+  logoOffsetXPx: 0,
+  ringWidthPx: 4,
+  ringColor: '#F59E0B',
+  nameSizePt: 21,
+  subSizePt: 9,
+  nameColor: 'FFFFFF',
+  subColor: 'FCD34D',
+  metaColor: 'D1E7E5',
+  showSubtitle: true,
+  showMeta: true,
+  bannerBg: '063D3A',
+  accentColor: 'F59E0B',
+  accentHeightPx: 6,
+  padTopPx: 22,
+  padBottomPx: 20,
+};
+
+function traceRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
 /**
  * Loads the school logo (local path, Supabase HTTPS CDN, or Data URL including WebP),
- * center-crops it into a razor-sharp transparent CIRCLE with a sleek cyan-teal border ring,
+ * center-crops it into a 3x Retina rounded-square frame with a 4px gold border ring (#F59E0B),
  * and returns an Excel-ready PNG Base64 payload.
  */
-async function loadCircularSchoolLogoPng(
+async function loadStyledSchoolLogoPng(
   src?: string | null,
-  sizePx = 180
+  displaySizePx = EXCEL_HEADER_SPEC.logoSizePx,
+  ringWidthPx = EXCEL_HEADER_SPEC.ringWidthPx,
+  ringColor = EXCEL_HEADER_SPEC.ringColor
 ): Promise<{ base64: string; size: number } | null> {
   if (!src || typeof window === 'undefined') return null;
 
@@ -76,55 +125,60 @@ async function loadCircularSchoolLogoPng(
 
     if (!img || !img.naturalWidth || !img.naturalHeight) return null;
 
+    // 3x Retina canvas for razor-sharp rendering in Excel & Google Sheets
+    const scale = 3;
+    const canvasSize = displaySizePx * scale;
+    const ring = ringWidthPx * scale;
+    const cornerRadius = Math.round(canvasSize * 0.18);
+
     const canvas = document.createElement('canvas');
-    canvas.width = sizePx;
-    canvas.height = sizePx;
+    canvas.width = canvasSize;
+    canvas.height = canvasSize;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    const cx = sizePx / 2;
-    const cy = sizePx / 2;
-    const ringWidth = Math.max(4, Math.round(sizePx * 0.032));
-    const innerRadius = cx - ringWidth - 2;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
-    // Circular clip with cover crop (centered square from source image)
+    const innerX = ring;
+    const innerY = ring;
+    const innerSize = canvasSize - ring * 2;
+    const innerRadius = Math.max(4, cornerRadius - ring * 0.65);
+
+    // Rounded-square clip with cover crop (centered square from source image)
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, innerRadius, 0, Math.PI * 2);
-    ctx.closePath();
+    traceRoundedRect(ctx, innerX, innerY, innerSize, innerSize, innerRadius);
     ctx.clip();
+
+    // Subtle dark-teal backing in case logo has transparent corners
+    ctx.fillStyle = `#${EXCEL_HEADER_SPEC.bannerBg}`;
+    ctx.fillRect(innerX, innerY, innerSize, innerSize);
 
     const minSide = Math.min(img.naturalWidth, img.naturalHeight);
     const sx = (img.naturalWidth - minSide) / 2;
     const sy = (img.naturalHeight - minSide) / 2;
-    ctx.drawImage(
-      img,
-      sx,
-      sy,
-      minSide,
-      minSide,
-      cx - innerRadius,
-      cy - innerRadius,
-      innerRadius * 2,
-      innerRadius * 2
-    );
+    ctx.drawImage(img, sx, sy, minSide, minSide, innerX, innerY, innerSize, innerSize);
     ctx.restore();
 
-    // Sleek futuristic cyan-emerald outer circle ring
-    const ringGrad = ctx.createLinearGradient(0, 0, sizePx, sizePx);
-    ringGrad.addColorStop(0, '#38BDF8');
-    ringGrad.addColorStop(0.5, '#10B981');
-    ringGrad.addColorStop(1, '#38BDF8');
-    ctx.beginPath();
-    ctx.arc(cx, cy, innerRadius + ringWidth / 2, 0, Math.PI * 2);
-    ctx.strokeStyle = ringGrad;
-    ctx.lineWidth = ringWidth;
-    ctx.stroke();
+    // Crisp 4px (scaled) Gold Rounded-Square Ring
+    if (ring > 0) {
+      traceRoundedRect(
+        ctx,
+        ring / 2,
+        ring / 2,
+        canvasSize - ring,
+        canvasSize - ring,
+        cornerRadius - ring / 2
+      );
+      ctx.strokeStyle = ringColor;
+      ctx.lineWidth = ring;
+      ctx.stroke();
+    }
 
     const dataUrl = canvas.toDataURL('image/png');
     const base64 = dataUrl.split(',')[1];
     if (!base64) return null;
-    return { base64, size: sizePx };
+    return { base64, size: displaySizePx };
   } catch {
     return null;
   }
@@ -210,10 +264,15 @@ function styleDataWorksheet(params: {
   ws.getRow(1).height = 25;
   ws.getRow(2).height = 23;
 
-  // Crisp circular School Logo neatly positioned on top-left
+  // Crisp rounded-square gold-framed School Logo neatly positioned on top-left (exact EMU offset)
   if (params.schoolImageId !== null) {
     ws.addImage(params.schoolImageId, {
-      tl: { col: 0.14, row: 0.16 },
+      tl: {
+        nativeCol: 0,
+        nativeColOff: 12 * EMU_PER_PX,
+        nativeRow: 0,
+        nativeRowOff: 10 * EMU_PER_PX,
+      } as unknown as ExcelJS.Anchor,
       ext: { width: 42, height: 42 },
       editAs: 'oneCell',
     });
@@ -348,8 +407,15 @@ async function buildStyledMasterWorkbook(params: MasterExcelParams) {
   wb.modified = new Date();
   wb.title = `${params.schoolName} — Master Institutional Workbook`;
 
-  // Load circular-cropped School Logo only (no Aurora Pathshala logo in workbook header)
-  const schoolLogoPng = await loadCircularSchoolLogoPng(params.schoolSettings.schoolLogoUrl, 200);
+  // Load 3x Retina rounded-square gold-framed School Logo only (no Aurora Pathshala logo)
+  const schoolLogoPng = EXCEL_HEADER_SPEC.showSchoolLogo
+    ? await loadStyledSchoolLogoPng(
+        params.schoolSettings.schoolLogoUrl,
+        EXCEL_HEADER_SPEC.logoSizePx,
+        EXCEL_HEADER_SPEC.ringWidthPx,
+        EXCEL_HEADER_SPEC.ringColor
+      )
+    : null;
   const schoolImageId = schoolLogoPng
     ? wb.addImage({ base64: schoolLogoPng.base64, extension: 'png' })
     : null;
@@ -606,77 +672,127 @@ async function buildStyledMasterWorkbook(params: MasterExcelParams) {
   }));
 
   // =========================================================================
-  // SHEET 1: EXECUTIVE DASHBOARD SUMMARY (CENTERED CIRCULAR SCHOOL LOGO + KPI)
+  // SHEET 1: EXECUTIVE DASHBOARD SUMMARY (ROYAL EMERALD & GOLD HEADER SPEC)
   // =========================================================================
   const summaryWs = wb.addWorksheet('Summary', {
-    properties: { tabColor: { argb: '0F969C' } },
+    properties: { tabColor: { argb: EXCEL_HEADER_SPEC.bannerBg } },
     views: [{ showGridLines: false }],
   });
 
-  // Equal balanced columns so the centered circular School Logo aligns dead-center above School Name
-  summaryWs.columns = [
-    { width: 20 },
-    { width: 22 },
-    { width: 22 },
-    { width: 22 },
-    { width: 22 },
-    { width: 20 },
-  ];
+  // 6 identical columns (width 22 = 159px each) so col boundary C|D (col 3) is dead-center of A..F
+  summaryWs.columns = Array.from({ length: 6 }, () => ({ width: SUMMARY_COL_WIDTH_CHARS }));
 
-  // Rows 1-3: Top dark navy stage holding the centered Circular School Logo
-  summaryWs.mergeCells('A1:F3');
-  summaryWs.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '041C2C' } };
-  summaryWs.getRow(1).height = 28;
-  summaryWs.getRow(2).height = 28;
-  summaryWs.getRow(3).height = 22;
+  const bannerFill: ExcelJS.Fill = {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb: EXCEL_HEADER_SPEC.bannerBg },
+  };
+  const pxToPt = (px: number) => Math.round(px * 0.75 * 100) / 100;
 
-  // Center of 6 balanced columns (total 128 chars ≈ 920px) -> 84x84 circular crest dead-center at col 2.74
+  // Row 1: Top Padding (22px = 16.5pt)
+  summaryWs.mergeCells('A1:F1');
+  summaryWs.getCell('A1').fill = bannerFill;
+  summaryWs.getRow(1).height = pxToPt(EXCEL_HEADER_SPEC.padTopPx);
+
+  // Row 2: Centered 90x90 Rounded-Square School Logo Stage (exact 90px = 67.5pt height)
+  summaryWs.mergeCells('A2:F2');
+  summaryWs.getCell('A2').fill = bannerFill;
+  summaryWs.getRow(2).height =
+    schoolImageId !== null ? pxToPt(EXCEL_HEADER_SPEC.logoSizePx) : pxToPt(8);
+
   if (schoolImageId !== null) {
+    // Exact horizontal center across 6 equal 159px columns:
+    // Center X = 3 * 159px = 477px. Left edge = 477 - 45 + offsetX = 432px.
+    // Inside Column C (nativeCol = 2, starts at 318px), offset = 114px = 1,085,850 EMUs!
+    const totalCenterPx = 3 * SUMMARY_COL_PX;
+    const logoLeftPx =
+      totalCenterPx - EXCEL_HEADER_SPEC.logoSizePx / 2 + EXCEL_HEADER_SPEC.logoOffsetXPx;
+    const nativeCol = Math.max(0, Math.floor(logoLeftPx / SUMMARY_COL_PX));
+    const offsetInColPx = Math.max(0, logoLeftPx - nativeCol * SUMMARY_COL_PX);
+
     summaryWs.addImage(schoolImageId, {
-      tl: { col: 2.74, row: 0.25 },
-      ext: { width: 84, height: 84 },
+      tl: {
+        nativeCol,
+        nativeColOff: Math.round(offsetInColPx * EMU_PER_PX),
+        nativeRow: 1, // 0-indexed Row 2 (right below exact 22px top padding)
+        nativeRowOff: 0,
+      } as unknown as ExcelJS.Anchor,
+      ext: {
+        width: EXCEL_HEADER_SPEC.logoSizePx,
+        height: EXCEL_HEADER_SPEC.logoSizePx,
+      },
       editAs: 'oneCell',
     });
   }
 
-  // Row 4: Clean visual breathing gap between Circular School Logo and School Name
+  // Row 3: Exact Gap Between Logo & School Name (7px = 5.25pt)
+  summaryWs.mergeCells('A3:F3');
+  summaryWs.getCell('A3').fill = bannerFill;
+  summaryWs.getRow(3).height =
+    schoolImageId !== null ? pxToPt(EXCEL_HEADER_SPEC.logoGapPx) : pxToPt(4);
+
+  // Row 4: Centered School Name (21pt Bold White)
   summaryWs.mergeCells('A4:F4');
-  summaryWs.getCell('A4').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '041C2C' } };
-  summaryWs.getRow(4).height = 12;
-
-  // Rows 5-7: Centered School Name + Subtitle + Institutional Metadata
-  summaryWs.mergeCells('A5:F7');
-  const heroCell = summaryWs.getCell('A5');
-  heroCell.value = {
-    richText: [
-      {
-        text: `${params.schoolName.toUpperCase()}\n`,
-        font: { name: 'Segoe UI', size: 19, bold: true, color: { argb: 'FFFFFF' } },
-      },
-      {
-        text: `MASTER INSTITUTIONAL BACKUP WORKBOOK  •  ALL 12 SIDEBAR MODULES\n`,
-        font: { name: 'Segoe UI', size: 10, bold: true, color: { argb: '38BDF8' } },
-      },
-      {
-        text: `School Code: ${params.schoolCode}  |  EIIN: ${params.schoolSettings.eiin || '134521'}  |  ${
-          params.schoolSettings.board || 'Dhaka Board'
-        }  |  Session ${params.currentSession}  |  Exported ${new Date().toLocaleString()}`,
-        font: { name: 'Segoe UI', size: 9, color: { argb: 'CBD5E1' } },
-      },
-    ],
+  const nameCell = summaryWs.getCell('A4');
+  nameCell.value = params.schoolName.toUpperCase();
+  nameCell.font = {
+    name: 'Segoe UI',
+    size: EXCEL_HEADER_SPEC.nameSizePt,
+    bold: true,
+    color: { argb: EXCEL_HEADER_SPEC.nameColor },
   };
-  heroCell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-  heroCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '041C2C' } };
-  summaryWs.getRow(5).height = 24;
-  summaryWs.getRow(6).height = 20;
-  summaryWs.getRow(7).height = 20;
+  nameCell.alignment = { vertical: 'middle', horizontal: 'center' };
+  nameCell.fill = bannerFill;
+  summaryWs.getRow(4).height = 30;
 
-  // Row 8: Neon Sky-Cyan Hairline Strip
+  // Row 5: Centered Gold Subtitle (9pt Bold #FCD34D)
+  summaryWs.mergeCells('A5:F5');
+  const subCell = summaryWs.getCell('A5');
+  subCell.value = EXCEL_HEADER_SPEC.showSubtitle
+    ? 'MASTER INSTITUTIONAL BACKUP WORKBOOK  •  POWERED BY AURORA PATHSHALA'
+    : '';
+  subCell.font = {
+    name: 'Segoe UI',
+    size: EXCEL_HEADER_SPEC.subSizePt,
+    bold: true,
+    color: { argb: EXCEL_HEADER_SPEC.subColor },
+  };
+  subCell.alignment = { vertical: 'middle', horizontal: 'center' };
+  subCell.fill = bannerFill;
+  summaryWs.getRow(5).height = EXCEL_HEADER_SPEC.showSubtitle ? 17 : 4;
+
+  // Row 6: Centered Institutional Metadata (EIIN / Board / Session / Export Timestamp)
+  summaryWs.mergeCells('A6:F6');
+  const metaCell = summaryWs.getCell('A6');
+  metaCell.value = EXCEL_HEADER_SPEC.showMeta
+    ? `School Code: ${params.schoolCode}  |  EIIN: ${params.schoolSettings.eiin || '134521'}  |  ${
+        params.schoolSettings.board || 'Dhaka Board'
+      }  |  Session ${params.currentSession}  |  Exported ${new Date().toLocaleDateString()}`
+    : '';
+  metaCell.font = {
+    name: 'Segoe UI',
+    size: 8.5,
+    color: { argb: EXCEL_HEADER_SPEC.metaColor },
+  };
+  metaCell.alignment = { vertical: 'middle', horizontal: 'center' };
+  metaCell.fill = bannerFill;
+  summaryWs.getRow(6).height = EXCEL_HEADER_SPEC.showMeta ? 16 : 4;
+
+  // Row 7: Bottom Padding (20px = 15pt)
+  summaryWs.mergeCells('A7:F7');
+  summaryWs.getCell('A7').fill = bannerFill;
+  summaryWs.getRow(7).height = pxToPt(EXCEL_HEADER_SPEC.padBottomPx);
+
+  // Row 8: Gold Accent Strip (6px = 4.5pt, #F59E0B)
   summaryWs.mergeCells('A8:F8');
-  summaryWs.getCell('A8').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '0EA5E9' } };
-  summaryWs.getRow(8).height = 5;
+  summaryWs.getCell('A8').fill = {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb: EXCEL_HEADER_SPEC.accentColor },
+  };
+  summaryWs.getRow(8).height = pxToPt(EXCEL_HEADER_SPEC.accentHeightPx);
 
-  // Row 9: Spacer
+  // Row 9: Clean Spacer before KPI Cards
   summaryWs.getRow(9).height = 10;
 
   // Rows 10-14: 6 Vibrant Executive KPI Hero Cards (2 rows x 3 cards)
@@ -796,7 +912,10 @@ async function buildStyledMasterWorkbook(params: MasterExcelParams) {
     const c = modHeaderRow.getCell(i + 1);
     c.value = mh;
     c.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'FFFFFF' } };
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '0B7A88' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '063D3A' } };
+    c.border = {
+      bottom: { style: 'medium', color: { argb: 'F59E0B' } },
+    };
     c.alignment = { horizontal: i === 2 ? 'center' : 'left', vertical: 'middle' };
   });
 
