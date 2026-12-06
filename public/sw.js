@@ -1,5 +1,5 @@
 // Aurora Pathshala Service Worker (Installable Android/iOS PWA + Safe Offline Fallback)
-const CACHE_NAME = 'aurora-pathshala-v2.3';
+const CACHE_NAME = 'aurora-pathshala-v2.4';
 const OFFLINE_URL = '/offline.html';
 
 const STATIC_ASSETS = [
@@ -16,6 +16,7 @@ const STATIC_ASSETS = [
   '/icons/maskable-icon-192x192.png',
   '/icons/maskable-icon-512x512.png',
   '/logos/aurora_pathshala_brand.png',
+  '/backgrounds/white-theme-blue-curve.jpg',
 ];
 
 // Install Event - Pre-cache vital shell & offline assets
@@ -77,6 +78,7 @@ self.addEventListener('fetch', (event) => {
     request.destination === 'font' ||
     url.pathname.startsWith('/icons/') ||
     url.pathname.startsWith('/logos/') ||
+    url.pathname.startsWith('/backgrounds/') ||
     url.pathname.startsWith('/_next/static/')
   ) {
     event.respondWith(
