@@ -58,10 +58,28 @@ let activeCloudSession: ActiveCloudSession = {
 // Prevents a newly-opened browser from overwriting live cloud records before initial pull finishes
 let cloudHydratedSchoolId: string | null = null;
 
-// Tracks last known serialized payload per module to prevent mount-echo writes & ping-pong loops
-const lastSyncedSerialized = new Map<CloudModuleKey, string>();
+// Tracks last known canonical payload per module to prevent mount-echo writes & JSONB key-order ping-pong loops
+const lastSyncedCanonical = new Map<CloudModuleKey, string>();
 const pendingWrites = new Map<string, PendingSnapshotWrite>();
 let unloadHooksRegistered = false;
+
+/**
+ * Deterministic canonical JSON serializer with sorted object keys.
+ * PostgreSQL JSONB reorders object keys on storage; comparing canonical strings
+ * guarantees our own Realtime echoes are 100% recognized and never ping-pong.
+ */
+function canonicalStringify(value: unknown): string {
+  if (value === null || value === undefined) return 'null';
+  if (typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalStringify(item)).join(',')}]`;
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj)
+    .filter((k) => obj[k] !== undefined)
+    .sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalStringify(obj[k])}`).join(',')}}`;
+}
 
 function dispatchCloudModuleEvent(moduleKey: CloudModuleKey | 'ALL'): void {
   if (typeof window === 'undefined') return;
@@ -157,7 +175,7 @@ export async function flushPendingCloudSnapshots(): Promise<void> {
  */
 export function clearSchoolModuleCache(): void {
   cloudHydratedSchoolId = null;
-  lastSyncedSerialized.clear();
+  lastSyncedCanonical.clear();
   if (typeof window === 'undefined') return;
   for (const lsKey of Object.values(MODULE_TO_STORAGE_KEY)) {
     try {
@@ -183,28 +201,29 @@ export function pushModuleSnapshot(
   const supabase = getSupabaseBrowserClient();
   if (!supabase) return;
 
-  let serialized = '';
+  let canonical = '';
   try {
-    serialized = JSON.stringify(payload);
+    canonical = canonicalStringify(payload);
   } catch {
     return;
   }
 
-  // Skip echo writes if identical to the last synced cloud payload
-  if (lastSyncedSerialized.get(moduleKey) === serialized) return;
-  lastSyncedSerialized.set(moduleKey, serialized);
+  // Skip echo writes if canonically identical to the last synced cloud payload (immune to JSONB key reordering)
+  if (lastSyncedCanonical.get(moduleKey) === canonical) return;
+  lastSyncedCanonical.set(moduleKey, canonical);
 
   const timerKey = `${schoolId}::${moduleKey}`;
   const existing = pendingWrites.get(timerKey);
   if (existing) clearTimeout(existing.timer);
 
-  activeCloudSession.onSyncStateChange?.('syncing');
-
   const timer = setTimeout(async () => {
     pendingWrites.delete(timerKey);
+    activeCloudSession.onSyncStateChange?.('syncing');
     const ok = await executeUpsert(schoolId, moduleKey, payload, userId || null);
-    activeCloudSession.onSyncStateChange?.(ok ? 'synced' : 'offline');
-  }, 350);
+    if (pendingWrites.size === 0) {
+      activeCloudSession.onSyncStateChange?.(ok ? 'synced' : 'offline');
+    }
+  }, 450);
 
   pendingWrites.set(timerKey, {
     schoolId,
@@ -261,7 +280,7 @@ export async function pullAllSchoolSnapshots(
         if (lsKey && typeof window !== 'undefined') {
           try {
             const serialized = JSON.stringify(row.payload);
-            lastSyncedSerialized.set(key, serialized);
+            lastSyncedCanonical.set(key, canonicalStringify(row.payload));
             localStorage.setItem(lsKey, serialized);
           } catch {
             // ignore localStorage quota errors
@@ -318,15 +337,17 @@ export function subscribeToSchoolRealtime(
         if (!nextRow?.module_key || nextRow.payload === undefined) return;
 
         let serialized = '';
+        let canonical = '';
         try {
           serialized = JSON.stringify(nextRow.payload);
+          canonical = canonicalStringify(nextRow.payload);
         } catch {
           return;
         }
 
-        // Skip echo if payload is already identical to what this tab last synced
-        if (lastSyncedSerialized.get(nextRow.module_key) === serialized) return;
-        lastSyncedSerialized.set(nextRow.module_key, serialized);
+        // Skip echo if payload is canonically identical (immune to PostgreSQL JSONB key sorting)
+        if (lastSyncedCanonical.get(nextRow.module_key) === canonical) return;
+        lastSyncedCanonical.set(nextRow.module_key, canonical);
 
         const lsKey = MODULE_TO_STORAGE_KEY[nextRow.module_key];
         if (lsKey && typeof window !== 'undefined') {

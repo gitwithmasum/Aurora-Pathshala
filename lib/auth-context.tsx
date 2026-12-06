@@ -297,16 +297,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [memberships]
   );
 
-  // Pull cloud snapshots & subscribe to <300ms Realtime sync whenever activeSchool changes
+  const activeCloudSchoolId = !isDemoMode && activeSchool ? activeSchool.schoolId : null;
+
+  // Pull cloud snapshots & subscribe to <300ms Realtime sync whenever activeCloudSchoolId changes
   useEffect(() => {
     setActiveCloudSession({
-      schoolId: !isDemoMode && activeSchool ? activeSchool.schoolId : null,
+      schoolId: activeCloudSchoolId,
       userId: user?.id || null,
       isDemoMode,
       onSyncStateChange: (nextState) => setSyncStatus(nextState),
     });
 
-    if (!isSupabaseConfigured || isDemoMode || !activeSchool) {
+    if (!isSupabaseConfigured || isDemoMode || !activeCloudSchoolId) {
       if (isDemoMode) setSyncStatus('demo');
       return;
     }
@@ -314,13 +316,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     setSyncStatus('connecting');
 
-    void pullAllSchoolSnapshots(activeSchool.schoolId).then(() => {
+    void pullAllSchoolSnapshots(activeCloudSchoolId).then(() => {
       if (!active) return;
       setLastRemoteSyncAt(Date.now());
     });
 
     const unsubscribe = subscribeToSchoolRealtime(
-      activeSchool.schoolId,
+      activeCloudSchoolId,
       user?.id || null,
       (moduleKey) => {
         if (!active) return;
@@ -337,7 +339,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       active = false;
       unsubscribe();
     };
-  }, [activeSchool, isDemoMode, user?.id]);
+  }, [activeCloudSchoolId, isDemoMode, user?.id]);
 
   const signInWithGoogle = useCallback(async () => {
     const supabase = getSupabaseBrowserClient();
