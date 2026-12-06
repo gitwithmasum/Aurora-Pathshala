@@ -144,10 +144,11 @@ export async function POST(req: NextRequest) {
 
       if (!resendRes.ok) {
         const errText = await resendRes.text();
-        return NextResponse.json(
-          { ok: false, error: `Email delivery failed: ${errText.slice(0, 140)}` },
-          { status: 502 }
-        );
+        const friendly =
+          errText.includes('testing emails to your own email') || errText.includes('verify a domain')
+            ? 'Resend sandbox mode only allows sending to your own Resend account email. Verify a custom domain in Resend (or enter your Resend owner email) to send to other recipients.'
+            : `Email delivery failed: ${errText.slice(0, 160)}`;
+        return NextResponse.json({ ok: false, error: friendly }, { status: 502 });
       }
 
       return NextResponse.json({
@@ -235,10 +236,11 @@ export async function POST(req: NextRequest) {
 
     if (!resendRes.ok) {
       const errText = await resendRes.text();
-      return NextResponse.json(
-        { ok: false, error: `Backup email failed: ${errText.slice(0, 160)}` },
-        { status: 502 }
-      );
+      const friendly =
+        errText.includes('testing emails to your own email') || errText.includes('verify a domain')
+          ? 'Resend sandbox mode only allows sending to your own Resend account email. Verify a custom domain in Resend (or enter your Resend owner email) to email other recipients.'
+          : `Backup email failed: ${errText.slice(0, 160)}`;
+      return NextResponse.json({ ok: false, error: friendly }, { status: 502 });
     }
 
     return NextResponse.json({

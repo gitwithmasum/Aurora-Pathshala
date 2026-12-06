@@ -27,6 +27,7 @@ import {
   AlertTriangle,
   Sparkles,
   Unlink,
+  X,
 } from 'lucide-react';
 import { AdminConfigBundle, AuditLogEntry } from './admin-store';
 import { SchoolSettings, Student } from '@/types';
@@ -44,19 +45,24 @@ import {
   decryptAndVerifyBackupEnvelope,
   encryptBackupPayload,
   formatBytes,
+  getEnvGoogleDriveClientId,
   getKeyFingerprint,
   getOrCreateRecoveryKeyBase64,
   loadBackupSettings,
   loadDriveFilesCache,
+  loadSavedBackupEnvelope,
   loadSavedBackups,
   parseRecoveryKeyFile,
+  persistSavedBackups,
   requestGoogleDriveAccessToken,
+  sanitizeGoogleClientId,
   saveBackupSettings,
   saveDriveFilesCache,
-  saveSavedBackups,
-  uploadBackupToSupabaseVault,
   uploadEncryptedBackupToGoogleDrive,
+  validateGoogleClientId,
 } from '@/lib/backup-vault';
+
+const autoBackupTriggeredInSession = new Set<string>();
 
 interface BackupAuditTabProps {
   adminConfig: AdminConfigBundle;
@@ -117,6 +123,7 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
   const keyFileRef = useRef<HTMLInputElement>(null);
 
   const [config, setConfig] = useState<BackupSettingsConfig>(DEFAULT_BACKUP_CONFIG);
+  const [hydratedKey, setHydratedKey] = useState<string>('');
   const [savedBackups, setSavedBackups] = useState<SavedBackupRecord[]>([]);
   const [driveFiles, setDriveFiles] = useState<DriveCloudFile[]>([]);
   const [recoveryKeyB64, setRecoveryKeyB64] = useState('');
@@ -180,6 +187,7 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
     const key = getOrCreateRecoveryKeyBase64(schoolKey);
     setRecoveryKeyB64(key);
     void getKeyFingerprint(key).then(setKeyFingerprint);
+    setHydratedKey(schoolKey);
   }, [schoolKey, schoolSettings.email]);
 
   const updateConfig = useCallback(
@@ -221,13 +229,6 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
       const filename = buildBackupFilename(schoolCode, kind);
       const sizeBytes = new Blob([envelopeJson]).size;
 
-      // Mirror silently to Supabase Storage Cloud Vault when on live cloud school
-      const storagePath = await uploadBackupToSupabaseVault(
-        !isDemoMode ? activeSchool?.schoolId : null,
-        filename,
-        envelopeJson
-      );
-
       const record: SavedBackupRecord = {
         id: `bkp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         filename,
@@ -237,7 +238,6 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
         encrypted: true,
         checksum: envelope.sha256,
         summaryText,
-        storagePath,
         envelopeJson,
       };
 
@@ -258,9 +258,26 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
     ]
   );
 
-  // Auto-Backup schedule check when opening Admin Settings -> Backup & Audit
+  // Helper to prepend a backup record into IndexedDB vault + React state
+  const appendSavedBackupRecord = useCallback(
+    async (record: SavedBackupRecord) => {
+      const current = loadSavedBackups(schoolKey);
+      const updated = await persistSavedBackups(
+        schoolKey,
+        [record, ...current],
+        config.retentionCount
+      );
+      setSavedBackups(updated);
+    },
+    [schoolKey, config.retentionCount]
+  );
+
+  // Auto-Backup schedule check (runs strictly AFTER config hydrates & at most once per session)
   useEffect(() => {
+    if (hydratedKey !== schoolKey) return;
     if (!config.autoBackupEnabled || !recoveryKeyB64) return;
+    if (autoBackupTriggeredInSession.has(schoolKey)) return;
+
     const intervalMs =
       config.frequency === '12h'
         ? 12 * 60 * 60 * 1000
@@ -271,18 +288,17 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
     const lastMs = config.lastAutoBackupAt ? new Date(config.lastAutoBackupAt).getTime() : 0;
     if (Date.now() - lastMs < intervalMs) return;
 
+    autoBackupTriggeredInSession.add(schoolKey);
     let cancelled = false;
     const runAuto = async () => {
       try {
         const { record } = await buildEncryptedSnapshot('auto');
         if (cancelled) return;
-        setSavedBackups((prev) =>
-          saveSavedBackups(schoolKey, [record, ...prev], config.retentionCount)
-        );
+        await appendSavedBackupRecord(record);
         updateConfig({ lastAutoBackupAt: record.createdAt });
         onLogExport('Automatic Encrypted Backup Created', `${record.filename} (${record.summaryText})`);
       } catch {
-        // Silent auto-backup skip
+        autoBackupTriggeredInSession.delete(schoolKey);
       }
     };
     void runAuto();
@@ -290,9 +306,8 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
     return () => {
       cancelled = true;
     };
-    // Run only when auto-backup toggle/school/key stabilizes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config.autoBackupEnabled, schoolKey, recoveryKeyB64]);
+  }, [hydratedKey, config.autoBackupEnabled, schoolKey, recoveryKeyB64]);
 
   // 1. Download Full Backup (.json.enc)
   const handleDownloadFullBackup = async () => {
@@ -300,9 +315,7 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
     try {
       const { record, envelopeJson } = await buildEncryptedSnapshot('manual');
       triggerDownload(envelopeJson, record.filename, 'application/octet-stream');
-      setSavedBackups((prev) =>
-        saveSavedBackups(schoolKey, [record, ...prev], config.retentionCount)
-      );
+      await appendSavedBackupRecord(record);
       onLogExport('Encrypted Full Backup Downloaded', `${record.filename} • ${record.summaryText}`);
       showStatus(
         'success',
@@ -381,18 +394,11 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
     setBusyAction('manual');
     try {
       const { record } = await buildEncryptedSnapshot('manual');
-      setSavedBackups((prev) =>
-        saveSavedBackups(schoolKey, [record, ...prev], config.retentionCount)
-      );
-      onLogExport(
-        'Manual Encrypted Backup Saved',
-        `${record.filename} (${formatBytes(record.sizeBytes)})${record.storagePath ? ' + Cloud Vault' : ''}`
-      );
+      await appendSavedBackupRecord(record);
+      onLogExport('Manual Encrypted Backup Saved', `${record.filename} (${formatBytes(record.sizeBytes)})`);
       showStatus(
         'success',
-        `Manual encrypted backup saved (${record.filename})${
-          record.storagePath ? ' & synced to Supabase Cloud Vault!' : '.'
-        }`
+        `Manual encrypted backup saved to Encrypted Vault (${record.filename} — ${formatBytes(record.sizeBytes)}).`
       );
     } catch {
       showStatus('error', 'Failed to create manual backup.');
@@ -434,9 +440,7 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
     try {
       // Step A: Create verified pre-restore safety snapshot before changing anything
       const { record: safetyRecord } = await buildEncryptedSnapshot('safety');
-      setSavedBackups((prev) =>
-        saveSavedBackups(schoolKey, [safetyRecord, ...prev], config.retentionCount)
-      );
+      await appendSavedBackupRecord(safetyRecord);
 
       // Step B: Read key (either uploaded .key file or local device key)
       let activeKey = recoveryKeyB64 || getOrCreateRecoveryKeyBase64(schoolKey);
@@ -478,6 +482,8 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
       setRestoreBackupFile(null);
       setRestoreKeyFile(null);
       setRestoreConfirmText('');
+      if (backupFileRef.current) backupFileRef.current.value = '';
+      if (keyFileRef.current) keyFileRef.current.value = '';
     } catch {
       showStatus('error', 'Restore aborted due to unexpected error — no data was modified.');
     } finally {
@@ -487,25 +493,27 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
 
   // 5. Google Drive Cloud Backup (Connect & Upload via Google Identity Services + Drive API v3)
   const handleConnectGoogleDrive = async () => {
-    const cid = config.googleDriveClientId.trim();
-    if (!cid) {
+    const check = validateGoogleClientId(config.googleDriveClientId);
+    if (!check.valid) {
       setShowDriveSetup(true);
-      showStatus(
-        'info',
-        'Enter your Google OAuth Client ID below to connect live Google Drive uploads (or use 1-Click Manual Drive Upload).'
-      );
+      showStatus('error', check.reason || 'Please enter a valid Google OAuth Web Client ID.');
       return;
+    }
+
+    if (check.cleaned !== config.googleDriveClientId) {
+      updateConfig({ googleDriveClientId: check.cleaned });
     }
 
     setBusyAction('drive');
     try {
-      const auth = await requestGoogleDriveAccessToken(cid, 'consent');
+      const auth = await requestGoogleDriveAccessToken(check.cleaned, 'consent');
       if (!auth.accessToken) {
+        setShowDriveSetup(true);
         showStatus('error', auth.error || 'Google Drive sign-in was cancelled.');
         return;
       }
       setDriveAccessToken(auth.accessToken);
-      updateConfig({ googleDriveConnected: true });
+      updateConfig({ googleDriveConnected: true, googleDriveClientId: check.cleaned });
       setShowDriveSetup(false);
       onLogExport('Google Drive Cloud Backup Connected', 'Authorized Google Drive (drive.file scope).');
       showStatus('success', 'Connected to Google Drive! Click "Upload Backup to Drive" anytime.');
@@ -515,12 +523,12 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
   };
 
   const handleUploadBackupToDrive = async () => {
-    const cid = config.googleDriveClientId.trim();
-    if (!cid) {
+    const check = validateGoogleClientId(config.googleDriveClientId);
+    if (!check.valid) {
       setShowDriveSetup(true);
       showStatus(
-        'info',
-        'Paste your Google OAuth Client ID once to enable 1-click Google Drive uploads.'
+        'error',
+        check.reason || 'Paste a valid Google OAuth Web Client ID ending in .apps.googleusercontent.com.'
       );
       return;
     }
@@ -529,14 +537,18 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
     try {
       let token = driveAccessToken;
       if (!token) {
-        const auth = await requestGoogleDriveAccessToken(cid, config.googleDriveConnected ? '' : 'consent');
+        const auth = await requestGoogleDriveAccessToken(
+          check.cleaned,
+          config.googleDriveConnected ? '' : 'consent'
+        );
         if (!auth.accessToken) {
+          setShowDriveSetup(true);
           showStatus('error', auth.error || 'Google Drive authorization required.');
           return;
         }
         token = auth.accessToken;
         setDriveAccessToken(token);
-        updateConfig({ googleDriveConnected: true });
+        updateConfig({ googleDriveConnected: true, googleDriveClientId: check.cleaned });
       }
 
       const { record, envelopeJson } = await buildEncryptedSnapshot('manual');
@@ -547,7 +559,6 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
       });
 
       if (!uploaded.ok || !uploaded.file) {
-        // Token might have expired; clear token so next click refreshes cleanly
         setDriveAccessToken('');
         showStatus('error', uploaded.error || 'Google Drive upload failed.');
         return;
@@ -559,9 +570,7 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
         driveWebLink: uploaded.file.webViewLink,
       };
 
-      setSavedBackups((prev) =>
-        saveSavedBackups(schoolKey, [updatedRecord, ...prev], config.retentionCount)
-      );
+      await appendSavedBackupRecord(updatedRecord);
       setDriveFiles((prev) => {
         const next = [uploaded.file!, ...prev.filter((f) => f.id !== uploaded.file!.id)];
         saveDriveFilesCache(schoolKey, next);
@@ -689,9 +698,7 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
       }
 
       updateConfig({ emailEnabled: true });
-      setSavedBackups((prev) =>
-        saveSavedBackups(schoolKey, [record, ...prev], config.retentionCount)
-      );
+      await appendSavedBackupRecord(record);
       onLogExport(
         'Encrypted Backup Emailed',
         `${record.filename} emailed to ${recipients.join(', ')}.`
@@ -706,42 +713,22 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
 
   // 7. Saved Backups Table Actions (Download & Real Cryptographic Integrity Verify)
   const handleDownloadSavedRecord = async (rec: SavedBackupRecord) => {
-    if (rec.envelopeJson) {
-      triggerDownload(rec.envelopeJson, rec.filename, 'application/octet-stream');
+    const raw = await loadSavedBackupEnvelope(rec);
+    if (raw) {
+      triggerDownload(raw, rec.filename, 'application/octet-stream');
       showStatus('success', `Downloaded ${rec.filename}.`);
       return;
     }
-    if (rec.storagePath) {
-      const supabase = getSupabaseBrowserClient();
-      if (supabase) {
-        const { data, error } = await supabase.storage
-          .from('aurora-media')
-          .download(rec.storagePath);
-        if (!error && data) {
-          const text = await data.text();
-          triggerDownload(text, rec.filename, 'application/octet-stream');
-          showStatus('success', `Downloaded ${rec.filename} from Cloud Vault.`);
-          return;
-        }
-      }
-    }
-    showStatus('error', 'This older backup archive is only metadata; create a fresh backup above.');
+    showStatus('error', 'This older backup archive is metadata only; create a fresh backup above.');
   };
 
   const handleVerifySavedRecord = async (rec: SavedBackupRecord) => {
     setVerifyingId(rec.id);
     try {
-      let raw = rec.envelopeJson || '';
-      if (!raw && rec.storagePath) {
-        const supabase = getSupabaseBrowserClient();
-        if (supabase) {
-          const { data } = await supabase.storage.from('aurora-media').download(rec.storagePath);
-          if (data) raw = await data.text();
-        }
-      }
+      const raw = await loadSavedBackupEnvelope(rec);
       if (!raw) {
         setVerifiedMap((prev) => ({ ...prev, [rec.id]: 'fail' }));
-        showStatus('error', 'Archive blob not cached locally for verification.');
+        showStatus('error', 'Archive blob not cached on this device for verification.');
         return;
       }
       const key = recoveryKeyB64 || getOrCreateRecoveryKeyBase64(schoolKey);
@@ -889,7 +876,7 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-sky-500/10 border border-sky-400/25 text-sky-400 font-mono font-bold">
                   <FolderArchive className="w-3.5 h-3.5" />
                   <span>
-                    Vault: aurora-media/{schoolCode.toLowerCase()}/backups (AES-256 Encrypted)
+                    Encrypted Vault: {schoolCode.toUpperCase()} (AES-256-GCM • IndexedDB + Cloud)
                   </span>
                 </span>
               </div>
@@ -1109,13 +1096,28 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
                 {restoreBackupFile ? restoreBackupFile.name : 'No file chosen'}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => backupFileRef.current?.click()}
-              className="px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] text-[var(--text-main)] font-bold hover:border-[var(--primary)] transition-all"
-            >
-              Browse
-            </button>
+            <div className="flex items-center gap-1.5">
+              {restoreBackupFile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRestoreBackupFile(null);
+                    if (backupFileRef.current) backupFileRef.current.value = '';
+                  }}
+                  title="Clear selected backup file"
+                  className="p-1.5 rounded-xl border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-rose-400 transition-all"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => backupFileRef.current?.click()}
+                className="px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] text-[var(--text-main)] font-bold hover:border-[var(--primary)] transition-all"
+              >
+                Browse
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1150,13 +1152,28 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
                 {restoreKeyFile ? restoreKeyFile.name : 'Using this device key automatically'}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => keyFileRef.current?.click()}
-              className="px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] text-[var(--text-main)] font-bold hover:border-[var(--primary)] transition-all"
-            >
-              Browse
-            </button>
+            <div className="flex items-center gap-1.5">
+              {restoreKeyFile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRestoreKeyFile(null);
+                    if (keyFileRef.current) keyFileRef.current.value = '';
+                  }}
+                  title="Clear selected recovery key file"
+                  className="p-1.5 rounded-xl border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-rose-400 transition-all"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => keyFileRef.current?.click()}
+                className="px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] text-[var(--text-main)] font-bold hover:border-[var(--primary)] transition-all"
+              >
+                Browse
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1330,7 +1347,9 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
               <input
                 type="text"
                 value={config.googleDriveClientId}
-                onChange={(e) => updateConfig({ googleDriveClientId: e.target.value })}
+                onChange={(e) =>
+                  updateConfig({ googleDriveClientId: sanitizeGoogleClientId(e.target.value) })
+                }
                 placeholder="1234567890-xxxxxxxx.apps.googleusercontent.com"
                 className="flex-1 px-3.5 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] font-mono text-xs"
               />
@@ -1342,6 +1361,18 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
               >
                 <span>Save &amp; Connect Drive</span>
               </button>
+              {getEnvGoogleDriveClientId() &&
+                config.googleDriveClientId !== getEnvGoogleDriveClientId() && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateConfig({ googleDriveClientId: getEnvGoogleDriveClientId() })
+                    }
+                    className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-bold hover:border-sky-400 transition-all"
+                  >
+                    Use Default
+                  </button>
+                )}
               <a
                 href="https://drive.google.com"
                 target="_blank"
@@ -1352,6 +1383,14 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
+            <p className="text-[10.5px] text-[var(--text-muted)]">
+              Troubleshooting <strong>Error 401: invalid_client</strong>: Copy the exact{' '}
+              <strong>Web Client ID</strong> (ends with <code>.apps.googleusercontent.com</code>, NOT
+              the Client Secret <code>GOCSPX-...</code>) from{' '}
+              <strong>Google Cloud Console &rarr; APIs &amp; Services &rarr; Credentials</strong>{' '}
+              and ensure <code>https://aurora-pathshala.vercel.app</code> is listed under{' '}
+              <strong>Authorized JavaScript origins</strong>.
+            </p>
           </div>
         )}
 
@@ -1462,25 +1501,25 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
 
           <div className="sm:col-span-3 space-y-1">
             <label className="block text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">
-              Mail Server
+              Mail Gateway
             </label>
             <input
               type="text"
-              value={config.smtpServer}
-              onChange={(e) => updateConfig({ smtpServer: e.target.value })}
-              className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-mono focus:outline-none"
+              readOnly
+              value="api.resend.com"
+              className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] font-mono focus:outline-none cursor-default"
             />
           </div>
 
           <div className="sm:col-span-2 space-y-1">
             <label className="block text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">
-              Port
+              Protocol
             </label>
             <input
               type="text"
-              value={config.smtpPort}
-              onChange={(e) => updateConfig({ smtpPort: e.target.value })}
-              className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-mono focus:outline-none"
+              readOnly
+              value="443 (TLS)"
+              className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] font-mono focus:outline-none cursor-default"
             />
           </div>
         </div>
@@ -1602,11 +1641,9 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
                           <span className="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-400">
                             Checksummed
                           </span>
-                          {rec.storagePath && (
-                            <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-400">
-                              Cloud Vault
-                            </span>
-                          )}
+                          <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-400">
+                            Encrypted Vault
+                          </span>
                           {rec.driveFileId && (
                             <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-400">
                               Google Drive

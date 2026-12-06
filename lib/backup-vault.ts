@@ -1,6 +1,5 @@
 'use client';
 
-import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { fetchFullCloudSchoolBackup } from '@/lib/supabase/media-storage';
 
 export interface BackupSettingsConfig {
@@ -30,10 +29,9 @@ export interface SavedBackupRecord {
   encrypted: boolean;
   checksum: string;
   summaryText: string;
-  storagePath?: string; // Supabase Storage path when synced to cloud
   driveFileId?: string;
   driveWebLink?: string;
-  /** Encrypted JSON envelope stored locally for instant Download/Verify */
+  /** Lightweight fallback for environments without IndexedDB */
   envelopeJson?: string;
 }
 
@@ -59,14 +57,47 @@ export interface DriveCloudFile {
   webViewLink?: string;
 }
 
+export function getEnvGoogleDriveClientId(): string {
+  const raw =
+    (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID) || '';
+  return sanitizeGoogleClientId(raw);
+}
+
+export function sanitizeGoogleClientId(raw: string): string {
+  return raw.trim().replace(/^["'`]+|["'`]+$/g, '').replace(/\s+/g, '');
+}
+
+export function validateGoogleClientId(raw: string): { valid: boolean; cleaned: string; reason?: string } {
+  const cleaned = sanitizeGoogleClientId(raw);
+  if (!cleaned) {
+    return { valid: false, cleaned: '', reason: 'Enter your Google OAuth 2.0 Web Client ID.' };
+  }
+  if (cleaned.startsWith('GOCSPX-')) {
+    return {
+      valid: false,
+      cleaned,
+      reason:
+        'You pasted a Client Secret (GOCSPX-...). Please paste the OAuth Web Client ID ending in .apps.googleusercontent.com instead.',
+    };
+  }
+  if (!/^[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(cleaned)) {
+    return {
+      valid: false,
+      cleaned,
+      reason:
+        'Invalid Google OAuth Client ID format. It must look like 1234567890-abcdefg.apps.googleusercontent.com (from Google Cloud Console → APIs & Services → Credentials).',
+    };
+  }
+  return { valid: true, cleaned };
+}
+
 export const DEFAULT_BACKUP_CONFIG: BackupSettingsConfig = {
   autoBackupEnabled: true,
   frequency: 'daily',
   retentionCount: 10,
   lastAutoBackupAt: null,
   googleDriveConnected: false,
-  googleDriveClientId:
-    (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID) || '',
+  googleDriveClientId: '',
   googleDriveAccountEmail: '',
   googleDriveAutoDaily: true,
   googleDriveFolderId: '',
@@ -74,8 +105,8 @@ export const DEFAULT_BACKUP_CONFIG: BackupSettingsConfig = {
   emailSender: '',
   emailRecipients: '',
   emailAutoDaily: false,
-  smtpServer: 'smtp.resend.com',
-  smtpPort: '587',
+  smtpServer: 'api.resend.com',
+  smtpPort: '443 (TLS)',
 };
 
 function keyStorageName(schoolKey: string) {
@@ -94,6 +125,83 @@ function driveFilesStorageName(schoolKey: string) {
   return `aurora_drive_backups_${schoolKey || 'default'}`;
 }
 
+// ============================================================================
+// ENCRYPTED INDEXEDDB VAULT (Stores large .json.enc archives with zero 5MB cap)
+// ============================================================================
+const IDB_NAME = 'aurora_backup_vault_db';
+const IDB_STORE = 'encrypted_blobs';
+
+function openVaultDb(): Promise<IDBDatabase | null> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    try {
+      const req = window.indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export async function putVaultBlob(id: string, envelopeJson: string): Promise<boolean> {
+  const db = await openVaultDb();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(envelopeJson, id);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+export async function getVaultBlob(id: string): Promise<string | null> {
+  const db = await openVaultDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(id);
+      req.onsuccess = () => resolve(typeof req.result === 'string' ? req.result : null);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export async function deleteVaultBlobs(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const db = await openVaultDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const store = tx.objectStore(IDB_STORE);
+      ids.forEach((id) => store.delete(id));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+// ============================================================================
+// CRYPTO HELPERS (Web Crypto AES-256-GCM + SHA-256)
+// ============================================================================
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
   const chunk = 0x8000;
@@ -130,9 +238,6 @@ export async function sha256Hex(text: string): Promise<string> {
   return bytesToHex(new Uint8Array(digest));
 }
 
-/**
- * Returns or generates a 256-bit cryptographically random Recovery Key stored for this school.
- */
 export function getOrCreateRecoveryKeyBase64(schoolKey: string): string {
   if (typeof window === 'undefined') return '';
   const storageKey = keyStorageName(schoolKey);
@@ -183,7 +288,6 @@ export function parseRecoveryKeyFile(content: string): string | null {
       return parsed.keyBase64.trim();
     }
   } catch {
-    // Allow raw base64 key string
     if (trimmed.length >= 40 && /^[A-Za-z0-9+/=]+$/.test(trimmed)) {
       return trimmed;
     }
@@ -248,7 +352,6 @@ export async function decryptAndVerifyBackupEnvelope(
     const parsed = JSON.parse(envelopeJson) as Partial<EncryptedBackupEnvelope> &
       Record<string, unknown>;
 
-    // Support plain unencrypted Aurora JSON backups too
     if (parsed.format !== 'AURORA_ENCRYPTED_BACKUP_V1') {
       if (parsed.adminConfig || parsed.schoolSettings || parsed.tables) {
         return { ok: true, payload: parsed, checksumValid: true };
@@ -298,20 +401,38 @@ export async function decryptAndVerifyBackupEnvelope(
 }
 
 export function loadBackupSettings(schoolKey: string): BackupSettingsConfig {
-  if (typeof window === 'undefined') return DEFAULT_BACKUP_CONFIG;
+  const envClientId = getEnvGoogleDriveClientId();
+  if (typeof window === 'undefined') {
+    return { ...DEFAULT_BACKUP_CONFIG, googleDriveClientId: envClientId };
+  }
   try {
     const raw = window.localStorage.getItem(configStorageName(schoolKey));
-    if (!raw) return DEFAULT_BACKUP_CONFIG;
-    return { ...DEFAULT_BACKUP_CONFIG, ...(JSON.parse(raw) as Partial<BackupSettingsConfig>) };
+    if (!raw) {
+      return { ...DEFAULT_BACKUP_CONFIG, googleDriveClientId: envClientId };
+    }
+    const parsed = JSON.parse(raw) as Partial<BackupSettingsConfig>;
+    const savedClientId = sanitizeGoogleClientId(parsed.googleDriveClientId || '');
+    return {
+      ...DEFAULT_BACKUP_CONFIG,
+      ...parsed,
+      // Never let a stale empty saved string hide a newly added Vercel env Client ID
+      googleDriveClientId: savedClientId || envClientId,
+    };
   } catch {
-    return DEFAULT_BACKUP_CONFIG;
+    return { ...DEFAULT_BACKUP_CONFIG, googleDriveClientId: envClientId };
   }
 }
 
 export function saveBackupSettings(schoolKey: string, cfg: BackupSettingsConfig): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(configStorageName(schoolKey), JSON.stringify(cfg));
+    window.localStorage.setItem(
+      configStorageName(schoolKey),
+      JSON.stringify({
+        ...cfg,
+        googleDriveClientId: sanitizeGoogleClientId(cfg.googleDriveClientId || ''),
+      })
+    );
   } catch {
     // ignore quota errors
   }
@@ -329,25 +450,50 @@ export function loadSavedBackups(schoolKey: string): SavedBackupRecord[] {
   }
 }
 
-export function saveSavedBackups(
+export async function persistSavedBackups(
   schoolKey: string,
   records: SavedBackupRecord[],
   retentionCount = 10
-): SavedBackupRecord[] {
-  const trimmed = records.slice(0, Math.max(3, retentionCount));
-  if (typeof window === 'undefined') return trimmed;
-  try {
-    window.localStorage.setItem(historyStorageName(schoolKey), JSON.stringify(trimmed));
-  } catch {
-    // If localStorage is near quota, drop inline envelopes on oldest records while keeping metadata
-    const compact = trimmed.map((r, idx) => (idx >= 3 ? { ...r, envelopeJson: undefined } : r));
-    try {
-      window.localStorage.setItem(historyStorageName(schoolKey), JSON.stringify(compact));
-    } catch {
-      // ignore
+): Promise<SavedBackupRecord[]> {
+  const cap = Math.max(3, retentionCount);
+  const kept = records.slice(0, cap);
+  const pruned = records.slice(cap);
+
+  // Clean up pruned blobs from IndexedDB
+  if (pruned.length > 0) {
+    await deleteVaultBlobs(pruned.map((r) => r.id));
+  }
+
+  // Save inline blobs into IndexedDB and keep lightweight metadata in localStorage (zero 5MB limit crashes!)
+  const metadataOnly: SavedBackupRecord[] = [];
+  for (const rec of kept) {
+    if (rec.envelopeJson) {
+      const savedInIdb = await putVaultBlob(rec.id, rec.envelopeJson);
+      metadataOnly.push(savedInIdb ? { ...rec, envelopeJson: undefined } : rec);
+    } else {
+      metadataOnly.push(rec);
     }
   }
-  return trimmed;
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(historyStorageName(schoolKey), JSON.stringify(metadataOnly));
+    } catch {
+      const stripped = metadataOnly.map((r) => ({ ...r, envelopeJson: undefined }));
+      try {
+        window.localStorage.setItem(historyStorageName(schoolKey), JSON.stringify(stripped));
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  return metadataOnly;
+}
+
+export async function loadSavedBackupEnvelope(rec: SavedBackupRecord): Promise<string | null> {
+  if (rec.envelopeJson) return rec.envelopeJson;
+  return getVaultBlob(rec.id);
 }
 
 export function loadDriveFilesCache(schoolKey: string): DriveCloudFile[] {
@@ -439,36 +585,10 @@ export async function assembleLiveFullBackupPayload(params: {
   return { payload, summaryText };
 }
 
-/**
- * Optional mirror upload to Supabase Storage `aurora-media/<schoolId>/backups/<filename>`
- * so Saved Backups also survive device loss automatically.
- */
-export async function uploadBackupToSupabaseVault(
-  schoolId: string | null | undefined,
-  filename: string,
-  envelopeJson: string
-): Promise<string | undefined> {
-  if (!schoolId || schoolId.startsWith('demo-')) return undefined;
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) return undefined;
-  try {
-    const path = `${schoolId}/backups/${filename}`;
-    const blob = new Blob([envelopeJson], { type: 'application/json' });
-    const { error } = await supabase.storage.from('aurora-media').upload(path, blob, {
-      upsert: true,
-      contentType: 'application/json',
-    });
-    if (error) return undefined;
-    return path;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * Google Identity Services (GIS) OAuth 2.0 + Google Drive API v3 Multipart Upload
- * Uses strict `drive.file` scope (only accesses files created by Aurora Pathshala).
- */
+// ============================================================================
+// GOOGLE IDENTITY SERVICES (GIS) OAUTH 2.0 + GOOGLE DRIVE API V3
+// Includes error_callback + timeout so closing popup NEVER hangs the button!
+// ============================================================================
 interface GoogleTokenClient {
   requestAccessToken: (opts?: { prompt?: string }) => void;
 }
@@ -478,6 +598,7 @@ interface GoogleAccountsOAuth2 {
     client_id: string;
     scope: string;
     callback: (resp: { access_token?: string; error?: string; error_description?: string }) => void;
+    error_callback?: (err: { type?: string; message?: string }) => void;
   }) => GoogleTokenClient;
 }
 
@@ -500,6 +621,10 @@ export async function loadGoogleIdentityScript(): Promise<boolean> {
       'script[src="https://accounts.google.com/gsi/client"]'
     );
     if (existing) {
+      if (window.google?.accounts?.oauth2) {
+        resolve(true);
+        return;
+      }
       existing.addEventListener('load', () => resolve(Boolean(window.google?.accounts?.oauth2)));
       existing.addEventListener('error', () => resolve(false));
       return;
@@ -515,30 +640,65 @@ export async function loadGoogleIdentityScript(): Promise<boolean> {
 }
 
 export async function requestGoogleDriveAccessToken(
-  clientId: string,
+  rawClientId: string,
   prompt: '' | 'consent' = 'consent'
 ): Promise<{ accessToken?: string; error?: string }> {
+  const validation = validateGoogleClientId(rawClientId);
+  if (!validation.valid) {
+    return { error: validation.reason || 'Invalid Google OAuth Client ID.' };
+  }
+
   const loaded = await loadGoogleIdentityScript();
   if (!loaded || !window.google?.accounts?.oauth2) {
     return { error: 'Could not load Google Identity Services. Check your internet connection.' };
   }
 
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (result: { accessToken?: string; error?: string }) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve(result);
+    };
+
+    // Safety timeout so UI never stays stuck spinning if browser suppresses popup callbacks
+    const timer = window.setTimeout(() => {
+      finish({
+        error:
+          'Google sign-in timed out. If Google showed "Error 401: invalid_client", verify your OAuth Web Client ID in Google Cloud Console → Credentials.',
+      });
+    }, 90000);
+
     try {
       const client = window.google!.accounts!.oauth2!.initTokenClient({
-        client_id: clientId.trim(),
+        client_id: validation.cleaned,
         scope: 'https://www.googleapis.com/auth/drive.file',
         callback: (resp) => {
           if (resp.access_token) {
-            resolve({ accessToken: resp.access_token });
+            finish({ accessToken: resp.access_token });
           } else {
-            resolve({ error: resp.error_description || resp.error || 'Google sign-in cancelled.' });
+            finish({
+              error: resp.error_description || resp.error || 'Google Drive sign-in was cancelled.',
+            });
+          }
+        },
+        error_callback: (err) => {
+          if (err?.type === 'popup_closed') {
+            finish({
+              error:
+                'Google popup closed before completing sign-in. If you saw "Error 401: invalid_client", click the ⚙ icon to check your exact Web Client ID.',
+            });
+          } else if (err?.type === 'popup_failed_to_open') {
+            finish({ error: 'Browser blocked the Google sign-in popup. Please allow popups and retry.' });
+          } else {
+            finish({ error: err?.message || 'Google Drive authorization failed.' });
           }
         },
       });
       client.requestAccessToken({ prompt });
     } catch (err) {
-      resolve({ error: err instanceof Error ? err.message : 'Google Drive auth failed.' });
+      finish({ error: err instanceof Error ? err.message : 'Google Drive auth failed.' });
     }
   });
 }
