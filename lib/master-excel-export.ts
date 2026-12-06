@@ -1,5 +1,6 @@
 'use client';
 
+import type ExcelJS from 'exceljs';
 import { NoticeItem, SchoolSettings, StaffMember, Student } from '@/types';
 import { AdminConfigBundle } from '@/components/settings/admin-store';
 import { loadFeesState } from '@/components/fees/fees-store';
@@ -19,43 +20,314 @@ export interface MasterExcelParams {
   notices: NoticeItem[];
 }
 
-function autoSizeSheet(
-  XLSX: typeof import('xlsx'),
-  rows: Record<string, unknown>[],
-  emptyFallbackHeaders: string[]
-) {
-  if (rows.length === 0) {
-    const emptyObj: Record<string, string> = {};
-    emptyFallbackHeaders.forEach((h) => {
-      emptyObj[h] = '';
-    });
-    const ws = XLSX.utils.json_to_sheet([emptyObj]);
-    ws['!cols'] = emptyFallbackHeaders.map((h) => ({ wch: Math.max(14, h.length + 4) }));
-    return ws;
-  }
-
-  const ws = XLSX.utils.json_to_sheet(rows);
-  const headers = Object.keys(rows[0]);
-  ws['!cols'] = headers.map((h) => {
-    let maxLen = h.length;
-    for (let i = 0; i < Math.min(rows.length, 200); i += 1) {
-      const val = rows[i][h];
-      const str = val === null || val === undefined ? '' : String(val);
-      if (str.length > maxLen) maxLen = str.length;
-    }
-    return { wch: Math.min(48, Math.max(12, maxLen + 3)) };
-  });
-  return ws;
+interface SheetTheme {
+  tabColor: string;
+  bannerBg: string;
+  accentBar: string;
+  headerBg: string;
+  zebraBg: string;
 }
 
-/**
- * Generates and downloads a single native multi-sheet Excel Workbook (.xlsx)
- * containing EVERY Sidebar module in Aurora Pathshala (16 structured worksheets).
- * Dynamically imports `xlsx` on demand so initial page load has 0 KB overhead.
- */
-async function buildMasterWorkbook(params: MasterExcelParams) {
-  const XLSX = await import('xlsx');
+const SHEET_THEMES: Record<string, SheetTheme> = {
+  Summary: { tabColor: '0F969C', bannerBg: '041C2C', accentBar: '0EA5E9', headerBg: '0B7A88', zebraBg: 'F0F9FF' },
+  Students: { tabColor: '0284C7', bannerBg: '06233B', accentBar: '38BDF8', headerBg: '0284C7', zebraBg: 'F0F7FF' },
+  Enquiries: { tabColor: '2563EB', bannerBg: '0B1F44', accentBar: '60A5FA', headerBg: '2563EB', zebraBg: 'EFF6FF' },
+  'Fee Receipts': { tabColor: '059669', bannerBg: '052E2B', accentBar: '10B981', headerBg: '059669', zebraBg: 'ECFDF5' },
+  'Fee Reversals': { tabColor: 'E11D48', bannerBg: '3B0A1A', accentBar: 'FB7185', headerBg: 'BE123C', zebraBg: 'FFF1F2' },
+  'Fee Structure': { tabColor: '0D9488', bannerBg: '042F2E', accentBar: '2DD4BF', headerBg: '0F766E', zebraBg: 'F0FDFA' },
+  Attendance: { tabColor: '0891B2', bannerBg: '082F49', accentBar: '22D3EE', headerBg: '0E7490', zebraBg: 'ECFEFF' },
+  'Exams Schedule': { tabColor: '4F46E5', bannerBg: '1E1B4B', accentBar: '818CF8', headerBg: '4338CA', zebraBg: 'EEF2FF' },
+  'Marks Ledger': { tabColor: '7C3AED', bannerBg: '2E1065', accentBar: 'A78BFA', headerBg: '6D28D9', zebraBg: 'F5F3FF' },
+  Subjects: { tabColor: '0369A1', bannerBg: '082F49', accentBar: '38BDF8', headerBg: '0369A1', zebraBg: 'F0F9FF' },
+  'Staff Directory': { tabColor: '9333EA', bannerBg: '3B0764', accentBar: 'C084FC', headerBg: '7E22CE', zebraBg: 'FAF5FF' },
+  'Payroll Ledger': { tabColor: '10B981', bannerBg: '064E3B', accentBar: '34D399', headerBg: '047857', zebraBg: 'ECFDF5' },
+  'Finance Cashbook': { tabColor: 'D97706', bannerBg: '451A03', accentBar: 'FBBF24', headerBg: 'B45309', zebraBg: 'FFFBEB' },
+  Budgets: { tabColor: 'EA580C', bannerBg: '431407', accentBar: 'FB923C', headerBg: 'C2410C', zebraBg: 'FFF7ED' },
+  'Notice Board': { tabColor: '2563EB', bannerBg: '172554', accentBar: '60A5FA', headerBg: '1D4ED8', zebraBg: 'EFF6FF' },
+  'Audit Logs': { tabColor: '475569', bannerBg: '0F172A', accentBar: '94A3B8', headerBg: '334155', zebraBg: 'F8FAFC' },
+};
 
+const HAIRLINE_BORDER: Partial<ExcelJS.Borders> = {
+  top: { style: 'thin', color: { argb: 'CBD8EE' } },
+  bottom: { style: 'thin', color: { argb: 'CBD8EE' } },
+  left: { style: 'thin', color: { argb: 'CBD8EE' } },
+  right: { style: 'thin', color: { argb: 'CBD8EE' } },
+};
+
+/**
+ * Loads any image URL (local `/logos/...`, Supabase HTTPS CDN, or Data URL including WebP)
+ * and normalizes it into an Excel-safe PNG Base64 payload using an offscreen canvas.
+ */
+async function loadImageAsExcelPng(
+  src?: string | null,
+  maxWidth = 360,
+  maxHeight = 140
+): Promise<{ base64: string; width: number; height: number } | null> {
+  if (!src || typeof window === 'undefined') return null;
+
+  try {
+    const img = await new Promise<HTMLImageElement | null>((resolve) => {
+      const el = new Image();
+      el.crossOrigin = 'anonymous';
+      el.onload = () => resolve(el);
+      el.onerror = () => resolve(null);
+      el.src = src;
+    });
+
+    if (!img || !img.naturalWidth || !img.naturalHeight) return null;
+
+    const ratio = Math.min(maxWidth / img.naturalWidth, maxHeight / img.naturalHeight, 1);
+    const w = Math.max(16, Math.round(img.naturalWidth * ratio));
+    const h = Math.max(16, Math.round(img.naturalHeight * ratio));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, w, h);
+
+    const dataUrl = canvas.toDataURL('image/png');
+    const base64 = dataUrl.split(',')[1];
+    if (!base64) return null;
+    return { base64, width: w, height: h };
+  } catch {
+    return null;
+  }
+}
+
+function applySmartStatusStyle(cell: ExcelJS.Cell, header: string, rawVal: unknown) {
+  const str = String(rawVal ?? '').trim();
+  const upper = str.toUpperCase();
+  const hLower = header.toLowerCase();
+
+  // Positive / Healthy green badge
+  if (
+    ['ACTIVE', 'PAID', 'PRESENT', 'APPROVED', 'INCOME', 'YES', 'SUCCESS', 'ADMITTED'].includes(upper)
+  ) {
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'DCFCE7' } };
+    cell.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: '047857' } };
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    return;
+  }
+
+  // Danger / Due / Alert rose badge
+  if (
+    ['ABSENT', 'REJECTED', 'REVERSED', 'EXPENSE', 'CRITICAL', 'RESIGNED', 'SUSPENDED'].includes(upper) ||
+    (hLower.includes('due') && typeof rawVal === 'number' && rawVal > 0)
+  ) {
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE4E6' } };
+    cell.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'BE123C' } };
+    if (typeof rawVal !== 'number') {
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    }
+    return;
+  }
+
+  // Warning / Pending amber badge
+  if (
+    ['PENDING', 'LATE', 'ON LEAVE', 'PARTIAL', 'WARNING', 'FOLLOW-UP', 'INTERVIEW', 'EXCUSED'].includes(
+      upper
+    )
+  ) {
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FEF3C7' } };
+    cell.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'B45309' } };
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+  }
+}
+
+function styleDataWorksheet(params: {
+  wb: ExcelJS.Workbook;
+  name: string;
+  subtitle: string;
+  schoolName: string;
+  currentSession: string;
+  rows: Record<string, unknown>[];
+  emptyHeaders: string[];
+  sumColumns?: string[];
+  auroraImageId: number | null;
+}) {
+  const theme = SHEET_THEMES[params.name] || SHEET_THEMES.Summary;
+  const ws = params.wb.addWorksheet(params.name, {
+    properties: { tabColor: { argb: theme.tabColor } },
+    views: [{ state: 'frozen', ySplit: 4, showGridLines: true }],
+  });
+
+  const headers = params.rows.length > 0 ? Object.keys(params.rows[0]) : params.emptyHeaders;
+  const colCount = Math.max(headers.length, 4);
+
+  // Row 1-2: Dark Futuristic Title Banner
+  ws.mergeCells(1, 1, 2, colCount);
+  const bannerCell = ws.getCell(1, 1);
+  bannerCell.value = {
+    richText: [
+      {
+        text: `${params.schoolName}  •  ${params.name.toUpperCase()}\n`,
+        font: { name: 'Segoe UI', size: 14, bold: true, color: { argb: 'FFFFFF' } },
+      },
+      {
+        text: `${params.subtitle}  |  Session ${params.currentSession}  |  Aurora Pathshala OS`,
+        font: { name: 'Segoe UI', size: 9.5, color: { argb: '7DD3FC' } },
+      },
+    ],
+  };
+  bannerCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1, wrapText: true };
+  bannerCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: theme.bannerBg } };
+  ws.getRow(1).height = 24;
+  ws.getRow(2).height = 22;
+
+  // Add subtle Aurora brand logo on the right edge of wide sheets
+  if (params.auroraImageId !== null && colCount >= 5) {
+    ws.addImage(params.auroraImageId, {
+      tl: { col: colCount - 1.45, row: 0.18 },
+      ext: { width: 118, height: 38 },
+      editAs: 'oneCell',
+    });
+  }
+
+  // Row 3: Thin Neon Accent Hairline Strip
+  ws.mergeCells(3, 1, 3, colCount);
+  const accentCell = ws.getCell(3, 1);
+  accentCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: theme.accentBar } };
+  ws.getRow(3).height = 4;
+
+  // Row 4: Vibrant Colored Table Header
+  const headerRow = ws.getRow(4);
+  headerRow.height = 28;
+  headers.forEach((h, idx) => {
+    const c = headerRow.getCell(idx + 1);
+    c.value = h;
+    c.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'FFFFFF' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: theme.headerBg } };
+    c.alignment = {
+      vertical: 'middle',
+      horizontal: h.includes('(BDT)') ? 'right' : 'left',
+      wrapText: true,
+    };
+    c.border = {
+      top: { style: 'thin', color: { argb: theme.bannerBg } },
+      bottom: { style: 'medium', color: { argb: theme.accentBar } },
+      left: { style: 'thin', color: { argb: 'FFFFFF' } },
+      right: { style: 'thin', color: { argb: 'FFFFFF' } },
+    };
+  });
+
+  // Auto-filter on header row
+  ws.autoFilter = {
+    from: { row: 4, column: 1 },
+    to: { row: 4, column: headers.length },
+  };
+
+  // Rows 5+: Data rows with Zebra Striping, Currency Format & Smart Conditional Badges
+  const colMaxLens = headers.map((h) => h.length + 3);
+  const sums: Record<string, number> = {};
+  (params.sumColumns || []).forEach((col) => {
+    sums[col] = 0;
+  });
+
+  if (params.rows.length === 0) {
+    const emptyRow = ws.getRow(5);
+    emptyRow.height = 24;
+    ws.mergeCells(5, 1, 5, headers.length);
+    const ec = emptyRow.getCell(1);
+    ec.value = 'No records recorded in this module yet.';
+    ec.font = { name: 'Segoe UI', size: 10, italic: true, color: { argb: '64748B' } };
+    ec.alignment = { horizontal: 'center', vertical: 'middle' };
+    ec.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F8FAFC' } };
+  } else {
+    params.rows.forEach((rowObj, rIdx) => {
+      const excelRow = ws.getRow(5 + rIdx);
+      excelRow.height = 22;
+      const isZebra = rIdx % 2 === 1;
+
+      headers.forEach((h, cIdx) => {
+        const val = rowObj[h];
+        const cell = excelRow.getCell(cIdx + 1);
+        cell.value = (val ?? '') as ExcelJS.CellValue;
+        cell.font = { name: 'Segoe UI', size: 10, color: { argb: '0F172A' } };
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: isZebra ? theme.zebraBg : 'FFFFFF' },
+        };
+        cell.border = HAIRLINE_BORDER;
+        cell.alignment = {
+          vertical: 'middle',
+          horizontal: typeof val === 'number' ? 'right' : 'left',
+        };
+
+        if (h.includes('(BDT)') && typeof val === 'number') {
+          cell.numFmt = '"৳"#,##0';
+          cell.font = { name: 'Consolas', size: 10, bold: true, color: { argb: '0F172A' } };
+        }
+
+        if (params.sumColumns?.includes(h) && typeof val === 'number') {
+          sums[h] += val;
+        }
+
+        applySmartStatusStyle(cell, h, val);
+
+        const strLen = val === null || val === undefined ? 0 : String(val).length;
+        if (strLen + 3 > colMaxLens[cIdx]) {
+          colMaxLens[cIdx] = strLen + 3;
+        }
+      });
+    });
+
+    // Optional Grand Total Footer Row
+    if (params.sumColumns && params.sumColumns.length > 0) {
+      const totalRow = ws.getRow(5 + params.rows.length);
+      totalRow.height = 26;
+      headers.forEach((h, cIdx) => {
+        const cell = totalRow.getCell(cIdx + 1);
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '0F172A' } };
+        cell.border = {
+          top: { style: 'medium', color: { argb: theme.accentBar } },
+          bottom: { style: 'medium', color: { argb: '0F172A' } },
+        };
+        if (cIdx === 0) {
+          cell.value = `TOTAL (${params.rows.length} RECORDS)`;
+          cell.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'FFFFFF' } };
+          cell.alignment = { vertical: 'middle', horizontal: 'left' };
+        } else if (params.sumColumns?.includes(h)) {
+          cell.value = sums[h];
+          cell.numFmt = '"৳"#,##0';
+          cell.font = { name: 'Consolas', size: 10.5, bold: true, color: { argb: '5EEAD4' } };
+          cell.alignment = { vertical: 'middle', horizontal: 'right' };
+        }
+      });
+    }
+  }
+
+  // Smart column widths
+  headers.forEach((_, idx) => {
+    ws.getColumn(idx + 1).width = Math.min(46, Math.max(13, colMaxLens[idx]));
+  });
+}
+
+async function buildStyledMasterWorkbook(params: MasterExcelParams) {
+  const ExcelJSModule = await import('exceljs');
+  const Excel = ExcelJSModule.default || ExcelJSModule;
+  const wb = new Excel.Workbook();
+  wb.creator = 'Aurora Pathshala OS';
+  wb.created = new Date();
+  wb.modified = new Date();
+  wb.title = `${params.schoolName} — Master Institutional Workbook`;
+
+  // Pre-load School Logo & Aurora Pathshala Brand Logo in parallel (auto-converted to Excel-safe PNG)
+  const [auroraLogoPng, schoolLogoPng] = await Promise.all([
+    loadImageAsExcelPng('/logos/aurora_pathshala_brand.png', 320, 110),
+    loadImageAsExcelPng(params.schoolSettings.schoolLogoUrl, 160, 160),
+  ]);
+
+  const auroraImageId = auroraLogoPng
+    ? wb.addImage({ base64: auroraLogoPng.base64, extension: 'png' })
+    : null;
+  const schoolImageId = schoolLogoPng
+    ? wb.addImage({ base64: schoolLogoPng.base64, extension: 'png' })
+    : null;
+
+  // Load all Sidebar module stores
   const fees = loadFeesState();
   const academics = loadAcademicsBundle();
   const financeTx = loadFinanceTransactions();
@@ -76,7 +348,7 @@ async function buildMasterWorkbook(params: MasterExcelParams) {
   const subjectById = new Map<string, string>();
   academics.subjects.forEach((sub) => subjectById.set(sub.id, `${sub.code} - ${sub.name}`));
 
-  // 1. Students Directory
+  // Prepare datasets for all 15 module tabs
   const studentRows = params.students.map((s) => ({
     'Admission No': s.admissionNo,
     'Full Name': s.name,
@@ -101,7 +373,6 @@ async function buildMasterWorkbook(params: MasterExcelParams) {
     'Due Balance (BDT)': s.fees.balance,
   }));
 
-  // 2. Admission Enquiries
   const enquiryRows = studentsMeta.enquiries.map((e) => ({
     'Enquiry ID': e.id,
     'Student Name': e.studentName,
@@ -117,7 +388,6 @@ async function buildMasterWorkbook(params: MasterExcelParams) {
     Notes: e.notes || '',
   }));
 
-  // 3. Fee Transactions (flattened across all students)
   const feeTxRows: Record<string, unknown>[] = [];
   params.students.forEach((s) => {
     (s.feeTransactions || []).forEach((tx) => {
@@ -139,7 +409,6 @@ async function buildMasterWorkbook(params: MasterExcelParams) {
     });
   });
 
-  // 4. Fee Reversals
   const reversalRows = fees.reversals.map((r) => ({
     'Receipt No': r.receiptNo,
     'Student Name': r.studentName,
@@ -153,7 +422,6 @@ async function buildMasterWorkbook(params: MasterExcelParams) {
     'Reversed At': r.reversedAt,
   }));
 
-  // 5. Fee Structures
   const feeStructureRows = fees.structures.map((fs) => ({
     Class: fs.className,
     Medium: fs.medium,
@@ -168,7 +436,6 @@ async function buildMasterWorkbook(params: MasterExcelParams) {
     'Sibling Discount (%)': fs.siblingDiscountPct,
   }));
 
-  // 6. Attendance Records
   const attendanceRows = Object.entries(academics.attendance).map(([key, status]) => {
     const [date = '', scope = '', entityId = ''] = key.split('::');
     const person =
@@ -191,7 +458,6 @@ async function buildMasterWorkbook(params: MasterExcelParams) {
     };
   });
 
-  // 7. Exams & Schedule
   const examRows = academics.examRoutines.map((slot) => ({
     Exam: examById.get(slot.examId) || slot.examId,
     'Subject Code': slot.subjectCode,
@@ -207,7 +473,6 @@ async function buildMasterWorkbook(params: MasterExcelParams) {
     'Full Marks': slot.fullMarks,
   }));
 
-  // 8. Marks Ledger
   const marksRows: Record<string, unknown>[] = [];
   Object.entries(academics.marks).forEach(([compoundKey, subjectScoreMap]) => {
     const [examId = '', studentId = ''] = compoundKey.split('::');
@@ -224,7 +489,6 @@ async function buildMasterWorkbook(params: MasterExcelParams) {
     });
   });
 
-  // 9. Subjects & Curriculum
   const subjectRows = academics.subjects.map((sub) => ({
     'Subject Code': sub.code,
     'Subject Name': sub.name,
@@ -234,7 +498,6 @@ async function buildMasterWorkbook(params: MasterExcelParams) {
     'Assigned Teacher': sub.teacher,
   }));
 
-  // 10. Staff Directory
   const staffRows = staffList.map((st) => ({
     'Employee ID': st.employeeId,
     'Full Name': st.name,
@@ -256,7 +519,6 @@ async function buildMasterWorkbook(params: MasterExcelParams) {
     'Net Salary (BDT)': st.netSalary,
   }));
 
-  // 11. Staff Payroll Ledger
   const payrollRows = Object.entries(payrollLedger).map(([key, rec]) => {
     const [month = '', staffId = ''] = key.split('::');
     const st = staffById.get(staffId);
@@ -277,7 +539,6 @@ async function buildMasterWorkbook(params: MasterExcelParams) {
     };
   });
 
-  // 12. Finance Cashbook
   const financeRows = financeTx.map((tx) => ({
     'Voucher Ref': tx.ref,
     Date: tx.date,
@@ -291,13 +552,11 @@ async function buildMasterWorkbook(params: MasterExcelParams) {
     Notes: tx.notes || '',
   }));
 
-  // 13. Category Budgets
   const budgetRows = budgets.map((b) => ({
     Category: b.category,
     'Monthly Budget Limit (BDT)': b.monthlyLimit,
   }));
 
-  // 14. Notice Board
   const noticeRows = params.notices.map((n) => ({
     Date: n.date,
     Title: n.title,
@@ -309,7 +568,6 @@ async function buildMasterWorkbook(params: MasterExcelParams) {
     Content: n.content,
   }));
 
-  // 15. Audit Logs
   const auditRows = params.adminConfig.auditLogs.map((log) => ({
     Timestamp: log.timestamp,
     Category: log.category,
@@ -320,96 +578,413 @@ async function buildMasterWorkbook(params: MasterExcelParams) {
     Role: log.role,
   }));
 
-  // 0. Executive Summary Sheet
+  // =========================================================================
+  // SHEET 1: EXECUTIVE DASHBOARD SUMMARY (DUAL LOGOS + COLORFUL KPI CARDS)
+  // =========================================================================
+  const summaryWs = wb.addWorksheet('Summary', {
+    properties: { tabColor: { argb: '0F969C' } },
+    views: [{ showGridLines: false }],
+  });
+
+  summaryWs.columns = [
+    { width: 16 },
+    { width: 26 },
+    { width: 22 },
+    { width: 22 },
+    { width: 22 },
+    { width: 22 },
+  ];
+
+  // Rows 1-4: Futuristic Deep Ocean Header with School Logo (Left) + Aurora Pathshala Logo (Right)
+  summaryWs.mergeCells('A1:F4');
+  const heroCell = summaryWs.getCell('A1');
+  heroCell.value = {
+    richText: [
+      {
+        text: `${params.schoolName.toUpperCase()}\n`,
+        font: { name: 'Segoe UI', size: 18, bold: true, color: { argb: 'FFFFFF' } },
+      },
+      {
+        text: `MASTER INSTITUTIONAL BACKUP WORKBOOK  •  ALL 12 SIDEBAR MODULES\n`,
+        font: { name: 'Segoe UI', size: 10, bold: true, color: { argb: '38BDF8' } },
+      },
+      {
+        text: `School Code: ${params.schoolCode}  |  EIIN: ${params.schoolSettings.eiin || '134521'}  |  ${
+          params.schoolSettings.board || 'Dhaka Board'
+        }  |  Session ${params.currentSession}  |  Exported ${new Date().toLocaleString()}`,
+        font: { name: 'Segoe UI', size: 9, color: { argb: 'CBD5E1' } },
+      },
+    ],
+  };
+  heroCell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+  heroCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '041C2C' } };
+  [1, 2, 3, 4].forEach((r) => {
+    summaryWs.getRow(r).height = 24;
+  });
+
+  // Left: School Logo Crest
+  if (schoolImageId !== null) {
+    summaryWs.addImage(schoolImageId, {
+      tl: { col: 0.15, row: 0.35 },
+      ext: { width: 76, height: 76 },
+      editAs: 'oneCell',
+    });
+  }
+
+  // Right: Aurora Pathshala Official Brand Logo
+  if (auroraImageId !== null) {
+    summaryWs.addImage(auroraImageId, {
+      tl: { col: 4.85, row: 0.9 },
+      ext: { width: 162, height: 54 },
+      editAs: 'oneCell',
+    });
+  }
+
+  // Row 5: Neon Cyan-Emerald Hairline Strip
+  summaryWs.mergeCells('A5:F5');
+  summaryWs.getCell('A5').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '0EA5E9' } };
+  summaryWs.getRow(5).height = 5;
+
+  // Row 6: Spacer
+  summaryWs.getRow(6).height = 10;
+
+  // Rows 7-9: 6 Vibrant Executive KPI Hero Cards (2 rows x 3 cards)
   const totalBilled = params.students.reduce((s, st) => s + st.fees.totalFee, 0);
   const totalCollected = params.students.reduce((s, st) => s + st.fees.paidAmount, 0);
   const totalDue = params.students.reduce((s, st) => s + st.fees.balance, 0);
-  const summaryRows = [
-    { Field: 'School Name', Value: params.schoolName },
-    { Field: 'School Code', Value: params.schoolCode },
-    { Field: 'EIIN', Value: params.schoolSettings.eiin || '134521' },
-    { Field: 'Education Board', Value: params.schoolSettings.board || 'Dhaka Board' },
-    { Field: 'Active Session', Value: params.currentSession },
-    { Field: 'All Sessions', Value: params.sessions.join(', ') },
-    { Field: 'Exported At', Value: new Date().toLocaleString() },
-    { Field: '--- MODULE RECORD COUNTS ---', Value: '' },
-    { Field: 'Total Students', Value: studentRows.length },
-    { Field: 'Admission Enquiries', Value: enquiryRows.length },
-    { Field: 'Fee Receipts', Value: feeTxRows.length },
-    { Field: 'Fee Reversals', Value: reversalRows.length },
-    { Field: 'Fee Structures', Value: feeStructureRows.length },
-    { Field: 'Attendance Entries', Value: attendanceRows.length },
-    { Field: 'Exam Routine Slots', Value: examRows.length },
-    { Field: 'Marks Ledger Entries', Value: marksRows.length },
-    { Field: 'Curriculum Subjects', Value: subjectRows.length },
-    { Field: 'Faculty & Staff', Value: staffRows.length },
-    { Field: 'Payroll Records', Value: payrollRows.length },
-    { Field: 'Finance Vouchers', Value: financeRows.length },
-    { Field: 'Category Budgets', Value: budgetRows.length },
-    { Field: 'Notices & Circulars', Value: noticeRows.length },
-    { Field: 'Audit Log Events', Value: auditRows.length },
-    { Field: '--- FINANCIAL SUMMARY (BDT) ---', Value: '' },
-    { Field: 'Total Session Billed (BDT)', Value: totalBilled },
-    { Field: 'Total Fee Collected (BDT)', Value: totalCollected },
-    { Field: 'Total Outstanding Due (BDT)', Value: totalDue },
+
+  const kpiCards: {
+    rangeLabel: string;
+    rangeVal: string;
+    label: string;
+    value: number;
+    isMoney?: boolean;
+    bg: string;
+    fg: string;
+    border: string;
+  }[] = [
+    {
+      rangeLabel: 'A7:B7',
+      rangeVal: 'A8:B8',
+      label: 'TOTAL ENROLLED STUDENTS',
+      value: studentRows.length,
+      bg: 'E0F2FE',
+      fg: '0369A1',
+      border: '7DD3FC',
+    },
+    {
+      rangeLabel: 'C7:D7',
+      rangeVal: 'C8:D8',
+      label: 'TOTAL FEE COLLECTED (BDT)',
+      value: totalCollected,
+      isMoney: true,
+      bg: 'DCFCE7',
+      fg: '047857',
+      border: '86EFAC',
+    },
+    {
+      rangeLabel: 'E7:F7',
+      rangeVal: 'E8:F8',
+      label: 'OUTSTANDING FEE DUE (BDT)',
+      value: totalDue,
+      isMoney: true,
+      bg: 'FFE4E6',
+      fg: 'BE123C',
+      border: 'FDA4AF',
+    },
+    {
+      rangeLabel: 'A10:B10',
+      rangeVal: 'A11:B11',
+      label: 'FACULTY & STAFF MEMBERS',
+      value: staffRows.length,
+      bg: 'EDE9FE',
+      fg: '6D28D9',
+      border: 'C4B5FD',
+    },
+    {
+      rangeLabel: 'C10:D10',
+      rangeVal: 'C11:D11',
+      label: 'TOTAL SESSION BILLED (BDT)',
+      value: totalBilled,
+      isMoney: true,
+      bg: 'E0E7FF',
+      fg: '4338CA',
+      border: 'A5B4FC',
+    },
+    {
+      rangeLabel: 'E10:F10',
+      rangeVal: 'E11:F11',
+      label: 'ATTENDANCE & EXAM RECORDS',
+      value: attendanceRows.length + examRows.length,
+      bg: 'FEF3C7',
+      fg: 'B45309',
+      border: 'FCD34D',
+    },
   ];
 
-  const wb = XLSX.utils.book_new();
-  const sheets: { name: string; rows: Record<string, unknown>[]; emptyHeaders: string[] }[] = [
-    { name: 'Summary', rows: summaryRows, emptyHeaders: ['Field', 'Value'] },
-    { name: 'Students', rows: studentRows, emptyHeaders: ['Admission No', 'Full Name', 'Class'] },
-    { name: 'Enquiries', rows: enquiryRows, emptyHeaders: ['Student Name', 'Parent Name', 'Phone'] },
-    { name: 'Fee Receipts', rows: feeTxRows, emptyHeaders: ['Receipt No', 'Date', 'Student Name', 'Paid Amount (BDT)'] },
-    { name: 'Fee Reversals', rows: reversalRows, emptyHeaders: ['Receipt No', 'Student Name', 'Reason'] },
-    { name: 'Fee Structure', rows: feeStructureRows, emptyHeaders: ['Class', 'Medium', 'Monthly Tuition (BDT)'] },
-    { name: 'Attendance', rows: attendanceRows, emptyHeaders: ['Date', 'Scope', 'Person Name', 'Status'] },
-    { name: 'Exams Schedule', rows: examRows, emptyHeaders: ['Exam', 'Subject', 'Date', 'Room'] },
-    { name: 'Marks Ledger', rows: marksRows, emptyHeaders: ['Exam', 'Student Name', 'Subject', 'Obtained Marks'] },
-    { name: 'Subjects', rows: subjectRows, emptyHeaders: ['Subject Code', 'Subject Name', 'Assigned Teacher'] },
-    { name: 'Staff Directory', rows: staffRows, emptyHeaders: ['Employee ID', 'Full Name', 'Designation', 'Net Salary (BDT)'] },
-    { name: 'Payroll Ledger', rows: payrollRows, emptyHeaders: ['Month', 'Staff Name', 'Net Payable (BDT)', 'Status'] },
-    { name: 'Finance Cashbook', rows: financeRows, emptyHeaders: ['Voucher Ref', 'Date', 'Type', 'Amount (BDT)'] },
-    { name: 'Budgets', rows: budgetRows, emptyHeaders: ['Category', 'Monthly Budget Limit (BDT)'] },
-    { name: 'Notice Board', rows: noticeRows, emptyHeaders: ['Date', 'Title', 'Target Role'] },
-    { name: 'Audit Logs', rows: auditRows, emptyHeaders: ['Timestamp', 'Category', 'Action', 'Actor'] },
+  summaryWs.getRow(7).height = 20;
+  summaryWs.getRow(8).height = 30;
+  summaryWs.getRow(9).height = 8;
+  summaryWs.getRow(10).height = 20;
+  summaryWs.getRow(11).height = 30;
+  summaryWs.getRow(12).height = 12;
+
+  kpiCards.forEach((card) => {
+    summaryWs.mergeCells(card.rangeLabel);
+    summaryWs.mergeCells(card.rangeVal);
+    const lCell = summaryWs.getCell(card.rangeLabel.split(':')[0]);
+    const vCell = summaryWs.getCell(card.rangeVal.split(':')[0]);
+
+    lCell.value = card.label;
+    lCell.font = { name: 'Segoe UI', size: 9, bold: true, color: { argb: card.fg } };
+    lCell.alignment = { horizontal: 'center', vertical: 'bottom' };
+    lCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: card.bg } };
+    lCell.border = {
+      top: { style: 'medium', color: { argb: card.border } },
+      left: { style: 'thin', color: { argb: card.border } },
+      right: { style: 'thin', color: { argb: card.border } },
+    };
+
+    vCell.value = card.value;
+    if (card.isMoney) vCell.numFmt = '"৳"#,##0';
+    vCell.font = { name: 'Consolas', size: 16, bold: true, color: { argb: card.fg } };
+    vCell.alignment = { horizontal: 'center', vertical: 'top' };
+    vCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: card.bg } };
+    vCell.border = {
+      bottom: { style: 'medium', color: { argb: card.border } },
+      left: { style: 'thin', color: { argb: card.border } },
+      right: { style: 'thin', color: { argb: card.border } },
+    };
+  });
+
+  // Row 13: Module Index Table Header
+  const modHeaderRow = summaryWs.getRow(13);
+  modHeaderRow.height = 26;
+  const modHeaders = ['SL', 'WORKSHEET / MODULE', 'RECORDS', 'CATEGORY', 'STATUS', 'INCLUDED DATA'];
+  modHeaders.forEach((mh, i) => {
+    const c = modHeaderRow.getCell(i + 1);
+    c.value = mh;
+    c.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'FFFFFF' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '0B7A88' } };
+    c.alignment = { horizontal: i === 2 ? 'center' : 'left', vertical: 'middle' };
+  });
+
+  const moduleSheetsSpec: {
+    name: string;
+    subtitle: string;
+    category: string;
+    rows: Record<string, unknown>[];
+    emptyHeaders: string[];
+    sumColumns?: string[];
+  }[] = [
+    {
+      name: 'Students',
+      subtitle: 'Complete Student Directory & Fee Balances',
+      category: 'Students',
+      rows: studentRows,
+      emptyHeaders: ['Admission No', 'Full Name', 'Class'],
+      sumColumns: ['Total Fee (BDT)', 'Paid Amount (BDT)', 'Due Balance (BDT)'],
+    },
+    {
+      name: 'Enquiries',
+      subtitle: 'Admission Enquiries & Lead CRM Pipeline',
+      category: 'Students',
+      rows: enquiryRows,
+      emptyHeaders: ['Student Name', 'Parent Name', 'Phone'],
+    },
+    {
+      name: 'Fee Receipts',
+      subtitle: 'Verified Institutional Fee Payments Ledger',
+      category: 'Fees',
+      rows: feeTxRows,
+      emptyHeaders: ['Receipt No', 'Date', 'Student Name', 'Paid Amount (BDT)'],
+      sumColumns: ['Billed Amount (BDT)', 'Paid Amount (BDT)'],
+    },
+    {
+      name: 'Fee Reversals',
+      subtitle: 'Audited Payment Reversal & Void Trail',
+      category: 'Fees',
+      rows: reversalRows,
+      emptyHeaders: ['Receipt No', 'Student Name', 'Reason'],
+      sumColumns: ['Reversed Amount (BDT)'],
+    },
+    {
+      name: 'Fee Structure',
+      subtitle: 'Class & Medium Fee Heads Matrix',
+      category: 'Fees',
+      rows: feeStructureRows,
+      emptyHeaders: ['Class', 'Medium', 'Monthly Tuition (BDT)'],
+    },
+    {
+      name: 'Attendance',
+      subtitle: 'Student & Staff Daily Attendance Ledger',
+      category: 'Academics',
+      rows: attendanceRows,
+      emptyHeaders: ['Date', 'Scope', 'Person Name', 'Status'],
+    },
+    {
+      name: 'Exams Schedule',
+      subtitle: 'Examination Timetable, Rooms & Invigilators',
+      category: 'Academics',
+      rows: examRows,
+      emptyHeaders: ['Exam', 'Subject', 'Date', 'Room'],
+    },
+    {
+      name: 'Marks Ledger',
+      subtitle: 'Subject-Wise Marks Entry & Results Ledger',
+      category: 'Academics',
+      rows: marksRows,
+      emptyHeaders: ['Exam', 'Student Name', 'Subject', 'Obtained Marks'],
+    },
+    {
+      name: 'Subjects',
+      subtitle: 'Curriculum Subject Bank & Assigned Teachers',
+      category: 'Academics',
+      rows: subjectRows,
+      emptyHeaders: ['Subject Code', 'Subject Name', 'Assigned Teacher'],
+    },
+    {
+      name: 'Staff Directory',
+      subtitle: 'Faculty, Administration & Monthly Salary Matrix',
+      category: 'Staff / Payroll',
+      rows: staffRows,
+      emptyHeaders: ['Employee ID', 'Full Name', 'Designation', 'Net Salary (BDT)'],
+      sumColumns: ['Basic Salary (BDT)', 'Allowances (BDT)', 'Deductions (BDT)', 'Net Salary (BDT)'],
+    },
+    {
+      name: 'Payroll Ledger',
+      subtitle: 'Monthly Salary Disbursement History',
+      category: 'Staff / Payroll',
+      rows: payrollRows,
+      emptyHeaders: ['Month', 'Staff Name', 'Net Payable (BDT)', 'Status'],
+      sumColumns: ['Base Net Salary (BDT)', 'Bonus (BDT)', 'Extra Deduction (BDT)', 'Net Payable (BDT)'],
+    },
+    {
+      name: 'Finance Cashbook',
+      subtitle: 'Institutional Income & Expense Vouchers',
+      category: 'Finance',
+      rows: financeRows,
+      emptyHeaders: ['Voucher Ref', 'Date', 'Type', 'Amount (BDT)'],
+      sumColumns: ['Amount (BDT)'],
+    },
+    {
+      name: 'Budgets',
+      subtitle: 'Monthly Category Spending Budgets',
+      category: 'Finance',
+      rows: budgetRows,
+      emptyHeaders: ['Category', 'Monthly Budget Limit (BDT)'],
+      sumColumns: ['Monthly Budget Limit (BDT)'],
+    },
+    {
+      name: 'Notice Board',
+      subtitle: 'Official Circulars & Campus Announcements',
+      category: 'Communication',
+      rows: noticeRows,
+      emptyHeaders: ['Date', 'Title', 'Target Role'],
+    },
+    {
+      name: 'Audit Logs',
+      subtitle: 'Security, Backup, Settings & Financial Audit Trail',
+      category: 'Admin',
+      rows: auditRows,
+      emptyHeaders: ['Timestamp', 'Category', 'Action', 'Actor'],
+    },
   ];
 
   let totalRows = 0;
-  sheets.forEach((s) => {
-    totalRows += s.rows.length;
-    const ws = autoSizeSheet(XLSX, s.rows, s.emptyHeaders);
-    XLSX.utils.book_append_sheet(wb, ws, s.name);
+  moduleSheetsSpec.forEach((spec, idx) => {
+    totalRows += spec.rows.length;
+
+    // Populate Summary Index Row
+    const r = summaryWs.getRow(14 + idx);
+    r.height = 22;
+    const isZebra = idx % 2 === 1;
+    const vals = [idx + 1, spec.name, spec.rows.length, spec.category, 'Synced', spec.subtitle];
+    vals.forEach((v, cIdx) => {
+      const c = r.getCell(cIdx + 1);
+      c.value = v;
+      c.font = {
+        name: cIdx === 1 ? 'Segoe UI' : 'Segoe UI',
+        size: 10,
+        bold: cIdx === 1 || cIdx === 2,
+        color: { argb: cIdx === 4 ? '047857' : '0F172A' },
+      };
+      c.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: cIdx === 4 ? 'DCFCE7' : isZebra ? 'F0F7FF' : 'FFFFFF' },
+      };
+      c.alignment = {
+        horizontal: cIdx === 0 || cIdx === 2 || cIdx === 4 ? 'center' : 'left',
+        vertical: 'middle',
+      };
+      c.border = HAIRLINE_BORDER;
+    });
+
+    // Build individual styled module worksheet
+    styleDataWorksheet({
+      wb,
+      name: spec.name,
+      subtitle: spec.subtitle,
+      schoolName: params.schoolName,
+      currentSession: params.currentSession,
+      rows: spec.rows,
+      emptyHeaders: spec.emptyHeaders,
+      sumColumns: spec.sumColumns,
+      auroraImageId,
+    });
   });
+
+  // Footer Branding Row on Summary Sheet
+  const footRowNum = 14 + moduleSheetsSpec.length + 1;
+  summaryWs.mergeCells(`A${footRowNum}:F${footRowNum}`);
+  const footCell = summaryWs.getCell(`A${footRowNum}`);
+  footCell.value = `Generated by Aurora Pathshala OS  •  Official Institutional Master Record  •  16 Worksheets (${totalRows} Total Rows)`;
+  footCell.font = { name: 'Segoe UI', size: 9.5, bold: true, color: { argb: 'FFFFFF' } };
+  footCell.alignment = { horizontal: 'center', vertical: 'middle' };
+  footCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '041C2C' } };
+  summaryWs.getRow(footRowNum).height = 24;
 
   const today = new Date().toISOString().slice(0, 10);
   const safeCode = (params.schoolCode || 'school').toLowerCase().replace(/[^a-z0-9]/g, '');
   const filename = `aurora-master-all-modules-${safeCode}-${today}.xlsx`;
 
-  return { XLSX, wb, filename, sheetCount: sheets.length, totalRows };
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+
+  return {
+    blob,
+    filename,
+    sheetCount: moduleSheetsSpec.length + 1,
+    totalRows,
+  };
 }
 
 /**
- * Downloads the 16-sheet Master Excel Workbook (.xlsx) directly to the device.
+ * Generates and downloads a futuristic, colorful, dual-logo 16-sheet Excel Workbook (.xlsx).
  */
 export async function exportMasterAllModulesExcel(
   params: MasterExcelParams
 ): Promise<{ filename: string; sheetCount: number; totalRows: number }> {
-  const { XLSX, wb, filename, sheetCount, totalRows } = await buildMasterWorkbook(params);
-  XLSX.writeFile(wb, filename);
+  const { blob, filename, sheetCount, totalRows } = await buildStyledMasterWorkbook(params);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
   return { filename, sheetCount, totalRows };
 }
 
 /**
- * Generates an in-memory binary .xlsx Blob of all 16 Sidebar module sheets
- * for direct upload to Google Drive (opens seamlessly in Google Sheets / Drive Viewer).
+ * Generates the same futuristic dual-logo 16-sheet .xlsx Blob in memory for direct Google Drive upload.
  */
 export async function generateMasterAllModulesExcelBlob(
   params: MasterExcelParams
 ): Promise<{ blob: Blob; filename: string; sheetCount: number; totalRows: number }> {
-  const { XLSX, wb, filename, sheetCount, totalRows } = await buildMasterWorkbook(params);
-  const arrayBuf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer;
-  const blob = new Blob([arrayBuf], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  });
-  return { blob, filename, sheetCount, totalRows };
+  return buildStyledMasterWorkbook(params);
 }
