@@ -284,6 +284,8 @@ export async function pullAllSchoolSnapshots(
  * Whenever another device (e.g. Accountant laptop or Teacher phone) updates any
  * module, this callback fires in <300ms over WebSocket and refreshes live views.
  */
+let cloudSyncChannelSeq = 0;
+
 export function subscribeToSchoolRealtime(
   schoolId: string,
   currentUserId: string | null,
@@ -298,8 +300,9 @@ export function subscribeToSchoolRealtime(
 
   onStatusChange?.('connecting');
 
+  cloudSyncChannelSeq += 1;
   const channel: RealtimeChannel = supabase
-    .channel(`school-sync:${schoolId}`)
+    .channel(`school-sync:${schoolId}:${cloudSyncChannelSeq}`)
     .on(
       'postgres_changes',
       {

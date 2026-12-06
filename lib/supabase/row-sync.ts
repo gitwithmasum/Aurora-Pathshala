@@ -342,6 +342,8 @@ export interface RowRealtimeHandlers {
   onAttendanceUpsert?: (key: string, status: AttendanceStatus) => void;
 }
 
+let rowRealtimeChannelSeq = 0;
+
 export function subscribeToRowLevelRealtime(
   schoolId: string,
   handlers: RowRealtimeHandlers
@@ -350,85 +352,106 @@ export function subscribeToRowLevelRealtime(
   const supabase = getSupabaseBrowserClient();
   if (!supabase) return () => {};
 
-  const channel: RealtimeChannel = supabase
-    .channel(`row-sync:${schoolId}`)
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'students',
-        filter: `school_id=eq.${schoolId}`,
-      },
-      (change) => {
-        if (change.eventType === 'DELETE') {
-          const oldRec = change.old as { id?: string } | undefined;
-          if (oldRec?.id) {
-            handlers.onStudentDelete?.(stripScopedRowId(schoolId, oldRec.id));
-          }
-          return;
-        }
-        const nextRec = change.new as { payload?: Student } | undefined;
-        if (nextRec?.payload?.id) {
-          handlers.onStudentUpsert?.(nextRec.payload);
-        }
-      }
-    )
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'notices',
-        filter: `school_id=eq.${schoolId}`,
-      },
-      (change) => {
-        if (change.eventType === 'DELETE') {
-          const oldRec = change.old as { id?: string } | undefined;
-          if (oldRec?.id) {
-            handlers.onNoticeDelete?.(stripScopedRowId(schoolId, oldRec.id));
-          }
-          return;
-        }
-        const nextRec = change.new as { payload?: NoticeItem } | undefined;
-        if (nextRec?.payload?.id) {
-          handlers.onNoticeUpsert?.(nextRec.payload);
-        }
-      }
-    )
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'attendance_records',
-        filter: `school_id=eq.${schoolId}`,
-      },
-      (change) => {
-        const nextRec = change.new as
-          | {
-              attendance_date?: string;
-              scope?: string;
-              entity_id?: string;
-              status?: AttendanceStatus;
-            }
-          | undefined;
-        if (
-          nextRec?.attendance_date &&
-          nextRec?.scope &&
-          nextRec?.entity_id &&
-          nextRec?.status
-        ) {
-          handlers.onAttendanceUpsert?.(
-            `${nextRec.attendance_date}::${nextRec.scope}::${nextRec.entity_id}`,
-            nextRec.status
-          );
-        }
-      }
-    )
-    .subscribe();
+  const wantsStudents = Boolean(handlers.onStudentUpsert || handlers.onStudentDelete);
+  const wantsNotices = Boolean(handlers.onNoticeUpsert || handlers.onNoticeDelete);
+  const wantsAttendance = Boolean(handlers.onAttendanceUpsert);
+  if (!wantsStudents && !wantsNotices && !wantsAttendance) return () => {};
 
-  return () => {
-    void supabase.removeChannel(channel);
-  };
+  try {
+    rowRealtimeChannelSeq += 1;
+    let channel: RealtimeChannel = supabase.channel(
+      `row-sync:${schoolId}:${rowRealtimeChannelSeq}`
+    );
+
+    if (wantsStudents) {
+      channel = channel.on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'students',
+          filter: `school_id=eq.${schoolId}`,
+        },
+        (change) => {
+          if (change.eventType === 'DELETE') {
+            const oldRec = change.old as { id?: string } | undefined;
+            if (oldRec?.id) {
+              handlers.onStudentDelete?.(stripScopedRowId(schoolId, oldRec.id));
+            }
+            return;
+          }
+          const nextRec = change.new as { payload?: Student } | undefined;
+          if (nextRec?.payload?.id) {
+            handlers.onStudentUpsert?.(nextRec.payload);
+          }
+        }
+      );
+    }
+
+    if (wantsNotices) {
+      channel = channel.on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'notices',
+          filter: `school_id=eq.${schoolId}`,
+        },
+        (change) => {
+          if (change.eventType === 'DELETE') {
+            const oldRec = change.old as { id?: string } | undefined;
+            if (oldRec?.id) {
+              handlers.onNoticeDelete?.(stripScopedRowId(schoolId, oldRec.id));
+            }
+            return;
+          }
+          const nextRec = change.new as { payload?: NoticeItem } | undefined;
+          if (nextRec?.payload?.id) {
+            handlers.onNoticeUpsert?.(nextRec.payload);
+          }
+        }
+      );
+    }
+
+    if (wantsAttendance) {
+      channel = channel.on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'attendance_records',
+          filter: `school_id=eq.${schoolId}`,
+        },
+        (change) => {
+          const nextRec = change.new as
+            | {
+                attendance_date?: string;
+                scope?: string;
+                entity_id?: string;
+                status?: AttendanceStatus;
+              }
+            | undefined;
+          if (
+            nextRec?.attendance_date &&
+            nextRec?.scope &&
+            nextRec?.entity_id &&
+            nextRec?.status
+          ) {
+            handlers.onAttendanceUpsert?.(
+              `${nextRec.attendance_date}::${nextRec.scope}::${nextRec.entity_id}`,
+              nextRec.status
+            );
+          }
+        }
+      );
+    }
+
+    channel.subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  } catch {
+    return () => {};
+  }
 }
