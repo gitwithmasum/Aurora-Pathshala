@@ -1,8 +1,11 @@
 'use client';
 
 import React from 'react';
-import { Printer, ShieldCheck, QrCode, Phone, Droplets } from 'lucide-react';
+import { Printer, ShieldCheck, Phone, Droplets } from 'lucide-react';
 import { SchoolSettings, Student } from '@/types';
+import { useAuth } from '@/lib/auth-context';
+import { buildVerifyUrl } from '@/lib/qr-code';
+import { ScannableQrCode } from '@/components/ui/ScannableQrCode';
 
 interface StudentSmartIdPreviewProps {
   student: Student;
@@ -13,6 +16,13 @@ export const StudentSmartIdPreview: React.FC<StudentSmartIdPreviewProps> = ({
   student,
   schoolSettings,
 }) => {
+  const { activeSchool } = useAuth();
+  const verifyUrl = buildVerifyUrl({
+    type: 'student',
+    schoolCode: activeSchool?.schoolCode || 'DVPS',
+    ref: student.admissionNo,
+  });
+
   const handlePrintId = () => {
     if (typeof window !== 'undefined') {
       window.print();
@@ -103,11 +113,19 @@ export const StudentSmartIdPreview: React.FC<StudentSmartIdPreviewProps> = ({
               </p>
             </div>
 
-            {/* Crisp Verified QR Pod */}
-            <div className="hidden sm:flex flex-col items-center justify-center p-2 rounded-2xl bg-white text-slate-900 flex-shrink-0 shadow-md">
-              <QrCode className="w-12 h-12 stroke-[1.7]" />
-              <span className="text-[8px] font-mono font-bold mt-0.5">{student.admissionNo}</span>
-            </div>
+            {/* Real Scannable Verified QR Pod */}
+            <a
+              href={verifyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Scan or click to verify Student Smart ID online"
+              className="hidden sm:flex flex-col items-center justify-center p-1.5 rounded-2xl bg-white text-slate-900 flex-shrink-0 shadow-md hover:scale-[1.03] transition-transform"
+            >
+              <ScannableQrCode value={verifyUrl} size={62} />
+              <span className="text-[7.5px] font-mono font-black tracking-wider mt-0.5 text-teal-700">
+                SCAN VERIFY
+              </span>
+            </a>
           </div>
 
           {/* Bottom Strip: Blood Group, Emergency & Validity */}

@@ -16,7 +16,10 @@ import {
 } from 'lucide-react';
 import { Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
+import { useAuth } from '@/lib/auth-context';
 import { loadAdminConfig } from '@/components/settings/admin-store';
+import { buildRealQrSvgString, buildVerifyUrl } from '@/lib/qr-code';
+import { ScannableQrCode } from '@/components/ui/ScannableQrCode';
 
 interface Props {
   student?: Student;
@@ -87,62 +90,6 @@ const CARD_THEMES: Record<CardThemeKey, CardThemePalette> = {
   },
 };
 
-/**
- * Generates a crisp deterministic 13x13 QR-style matrix from a seed string
- * so every student gets a unique, razor-sharp vector QR graphic on both UI & PDF.
- */
-function buildQrCells(seed: string): boolean[][] {
-  const size = 13;
-  const grid: boolean[][] = Array.from({ length: size }, () => Array(size).fill(false));
-
-  const placeFinder = (r0: number, c0: number) => {
-    for (let r = 0; r < 5; r++) {
-      for (let c = 0; c < 5; c++) {
-        const isBorder = r === 0 || r === 4 || c === 0 || c === 4;
-        const isCenter = r === 2 && c === 2;
-        grid[r0 + r][c0 + c] = isBorder || isCenter;
-      }
-    }
-  };
-
-  placeFinder(0, 0);
-  placeFinder(0, size - 5);
-  placeFinder(size - 5, 0);
-
-  let hash = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    hash ^= seed.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      const inTopLeft = r < 6 && c < 6;
-      const inTopRight = r < 6 && c >= size - 6;
-      const inBottomLeft = r >= size - 6 && c < 6;
-      if (inTopLeft || inTopRight || inBottomLeft) continue;
-      hash ^= (r * 31 + c * 17) ^ (hash >>> 7);
-      hash = Math.imul(hash, 2654435761);
-      grid[r][c] = (hash & 1) === 1;
-    }
-  }
-  return grid;
-}
-
-function buildQrSvgString(seed: string, fg = '#0f172a', sizePx = 68): string {
-  const cells = buildQrCells(seed);
-  const n = cells.length;
-  const rects: string[] = [];
-  for (let r = 0; r < n; r++) {
-    for (let c = 0; c < n; c++) {
-      if (cells[r][c]) {
-        rects.push(`<rect x="${c + 1}" y="${r + 1}" width="0.92" height="0.92" rx="0.22" fill="${fg}" />`);
-      }
-    }
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sizePx}" height="${sizePx}" viewBox="0 0 ${n + 2} ${n + 2}" style="display:block;border-radius:8px;background:#ffffff;padding:2px;">${rects.join('')}</svg>`;
-}
-
 function buildBarcodeBars(seed: string): number[] {
   const bars: number[] = [];
   let h = 1337;
@@ -163,9 +110,12 @@ export const StudentIdCardModal: React.FC<Props> = ({
   onClose,
 }) => {
   const { schoolSettings, currentSession } = useAcademic();
+  const { activeSchool } = useAuth();
   const adminConfig = useMemo(() => loadAdminConfig(), []);
   const [sidePreview, setSidePreview] = useState<'both' | 'front'>('both');
   const [cardTheme, setCardTheme] = useState<CardThemeKey>('aurora');
+
+  const schoolCode = activeSchool?.schoolCode || 'DVPS';
 
   const cardList = useMemo(() => {
     if (bulkStudents && bulkStudents.length > 0) return bulkStudents;
@@ -175,12 +125,16 @@ export const StudentIdCardModal: React.FC<Props> = ({
   const previewStudent = cardList[0];
   const palette = CARD_THEMES[cardTheme];
 
-  const previewQrCells = useMemo(
+  const previewVerifyUrl = useMemo(
     () =>
       previewStudent
-        ? buildQrCells(`${schoolSettings.eiin || '134521'}-${previewStudent.admissionNo}-${previewStudent.name}`)
-        : [],
-    [previewStudent, schoolSettings.eiin]
+        ? buildVerifyUrl({
+            type: 'student',
+            schoolCode,
+            ref: previewStudent.admissionNo,
+          })
+        : '',
+    [previewStudent, schoolCode]
   );
 
   const previewBars = useMemo(
@@ -193,7 +147,12 @@ export const StudentIdCardModal: React.FC<Props> = ({
   const renderCardPairHtml = (st: Student, includeBack: boolean) => {
     const p = CARD_THEMES[cardTheme];
     const verifyCode = `AP-${st.admissionNo}-${currentSession.replace(/[^0-9]/g, '').slice(0, 4)}`;
-    const qrSvg = buildQrSvgString(`${schoolSettings.eiin || '134521'}-${st.admissionNo}-${st.name}`, '#0f172a', 72);
+    const verifyUrl = buildVerifyUrl({
+      type: 'student',
+      schoolCode,
+      ref: st.admissionNo,
+    });
+    const qrSvg = buildRealQrSvgString(verifyUrl, 72, '#0f172a', '#ffffff');
     const bars = buildBarcodeBars(`${st.admissionNo}-${currentSession}`);
     const barsHtml = bars
       .map(
@@ -779,37 +738,20 @@ export const StudentIdCardModal: React.FC<Props> = ({
                     </div>
                   </div>
 
-                  {/* Deterministic Crisp Vector QR Code Pod */}
+                  {/* Real ISO-18004 Scannable Vector QR Code Pod */}
                   <div className="text-center flex-shrink-0">
-                    <div
+                    <a
+                      href={previewVerifyUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Open live public ID verification page"
                       className="p-[2px] rounded-2xl shadow-lg inline-block"
                       style={{ background: palette.stripeBg }}
                     >
                       <div className="bg-white p-1.5 rounded-[14px]">
-                        <svg
-                          width="76"
-                          height="76"
-                          viewBox={`0 0 ${previewQrCells.length + 2} ${previewQrCells.length + 2}`}
-                          className="block"
-                        >
-                          {previewQrCells.map((row, r) =>
-                            row.map((on, c) =>
-                              on ? (
-                                <rect
-                                  key={`${r}-${c}`}
-                                  x={c + 1}
-                                  y={r + 1}
-                                  width={0.92}
-                                  height={0.92}
-                                  rx={0.22}
-                                  fill="#0f172a"
-                                />
-                              ) : null
-                            )
-                          )}
-                        </svg>
+                        <ScannableQrCode value={previewVerifyUrl} size={76} />
                       </div>
-                    </div>
+                    </a>
                     <p
                       className="font-mono text-[8px] font-black tracking-widest mt-1.5"
                       style={{ color: palette.accent }}

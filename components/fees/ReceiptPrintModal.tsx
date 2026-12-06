@@ -10,10 +10,14 @@ import {
   Copy,
   FileText,
   ShieldCheck,
+  ExternalLink,
 } from 'lucide-react';
 import { FeeTransaction, Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
+import { useAuth } from '@/lib/auth-context';
 import { loadAdminConfig } from '@/components/settings/admin-store';
+import { buildRealQrSvgString, buildVerifyUrl } from '@/lib/qr-code';
+import { ScannableQrCode } from '@/components/ui/ScannableQrCode';
 import {
   formatBDPhoneForWhatsApp,
   getPaymentModeBadgeStyle,
@@ -35,6 +39,7 @@ export const ReceiptPrintModal: React.FC<Props> = ({
   transaction,
 }) => {
   const { schoolSettings, currentSession } = useAcademic();
+  const { activeSchool } = useAuth();
   const [copyMode, setCopyMode] = useState<'dual' | 'single'>('dual');
 
   const adminConfig = useMemo(() => loadAdminConfig(), []);
@@ -52,7 +57,13 @@ export const ReceiptPrintModal: React.FC<Props> = ({
   const netPaid = transaction.paid;
   const amountWords = numberToWordsBDT(netPaid);
   const modeColors = getPaymentModePrintColors(transaction.mode);
+  const schoolCode = activeSchool?.schoolCode || 'DVPS';
   const verifyCode = `AP-${transaction.receiptNo.replace(/[^A-Z0-9]/gi, '').slice(-8)}-${student.admissionNo}`;
+  const verifyUrl = buildVerifyUrl({
+    type: 'receipt',
+    schoolCode,
+    ref: transaction.receiptNo,
+  });
 
   const handleWhatsAppShare = () => {
     const phone = formatBDPhoneForWhatsApp(student.contact);
@@ -66,6 +77,7 @@ export const ReceiptPrintModal: React.FC<Props> = ({
       `Paid Amount: *৳${netPaid.toLocaleString()}* (${transaction.mode})`,
       transaction.referenceNo ? `Trx ID: ${transaction.referenceNo}` : '',
       `Remaining Session Balance: ৳${student.fees.balance.toLocaleString()}`,
+      `Verify Online: ${verifyUrl}`,
       '',
       `Thank you for your payment!`,
     ]
@@ -196,9 +208,15 @@ export const ReceiptPrintModal: React.FC<Props> = ({
               <div style="border-top:1.5px solid #475569;padding-top:3px;font-weight:800;color:#1e293b;">${transaction.collectedBy || 'Accounts Desk'}</div>
               <div style="color:#64748b;font-size:8.5px;">Authorized Collector</div>
             </div>
-            <div style="text-align:center;color:#64748b;font-size:8.5px;">
-              <div style="font-family:monospace;font-weight:800;color:#0f766e;background:#f0fdfa;padding:3px 8px;border-radius:6px;border:1px solid #99f6e4;display:inline-block;">VERIFY: ${verifyCode}</div>
-              <div style="margin-top:3px;">${adminConfig.printBranding.receiptFooter || 'Computer-generated official money receipt.'}</div>
+            <div style="display:flex;align-items:center;gap:8px;color:#64748b;font-size:8.5px;text-align:left;">
+              <div style="padding:3px;border-radius:8px;border:1px solid #99f6e4;background:#ffffff;flex-shrink:0;">
+                ${buildRealQrSvgString(verifyUrl, compact ? 54 : 68, '#0f172a', '#ffffff')}
+              </div>
+              <div>
+                <div style="font-family:monospace;font-weight:800;color:#0f766e;background:#f0fdfa;padding:2px 7px;border-radius:6px;border:1px solid #99f6e4;display:inline-block;">SCAN TO VERIFY</div>
+                <div style="font-family:monospace;font-weight:700;color:#334155;margin-top:2px;">${verifyCode}</div>
+                <div style="margin-top:2px;">${adminConfig.printBranding.receiptFooter || 'Computer-generated official money receipt.'}</div>
+              </div>
             </div>
             <div style="text-align:center;min-width:140px;">
               ${signatureHtml}
@@ -490,11 +508,28 @@ export const ReceiptPrintModal: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* Verification Code & Signatures */}
+              {/* Scannable Verification QR & Signatures */}
               <div className="pt-2 flex flex-wrap items-end justify-between gap-4 text-[11px] text-slate-600">
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 font-mono font-bold">
-                  <ShieldCheck className="w-4 h-4 text-teal-600" />
-                  <span>{verifyCode}</span>
+                <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-teal-50 border border-teal-200">
+                  <div className="p-1 bg-white rounded-xl border border-teal-200 shadow-sm flex-shrink-0">
+                    <ScannableQrCode value={verifyUrl} size={56} />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1 text-teal-800 font-mono font-black text-[10.5px]">
+                      <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
+                      <span>SCAN TO VERIFY RECEIPT</span>
+                    </div>
+                    <p className="font-mono text-[10px] text-slate-600">{verifyCode}</p>
+                    <a
+                      href={verifyUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 hover:underline"
+                    >
+                      <span>Open Live Verify Page</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
                 </div>
                 <div className="text-right">
                   {adminConfig.printBranding.autoIncludeSignature && adminConfig.printBranding.signatureUrl && (

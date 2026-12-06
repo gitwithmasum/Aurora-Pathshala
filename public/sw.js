@@ -1,7 +1,12 @@
-// Aurora Pathshala Service Worker (PWA & TWA Google Play Store Ready)
-const CACHE_NAME = 'aurora-pathshala-v2.1';
+// Aurora Pathshala Service Worker (Installable Android/iOS PWA + Safe Offline Fallback)
+const CACHE_NAME = 'aurora-pathshala-v2.3';
+const OFFLINE_URL = '/offline.html';
+
 const STATIC_ASSETS = [
   '/',
+  '/student',
+  '/verify',
+  '/offline.html',
   '/manifest.json',
   '/favicon.ico',
   '/icon.png',
@@ -10,47 +15,63 @@ const STATIC_ASSETS = [
   '/icons/icon-512x512.png',
   '/icons/maskable-icon-192x192.png',
   '/icons/maskable-icon-512x512.png',
-  '/logos/aurora_pathshala_brand.png'
+  '/logos/aurora_pathshala_brand.png',
 ];
 
-// Install Event - Pre-cache vital shell assets
+// Install Event - Pre-cache vital shell & offline assets
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS).catch((err) => {
-        console.warn('Pre-caching warning:', err);
-      });
+      return Promise.allSettled(
+        STATIC_ASSETS.map((asset) =>
+          cache.add(asset).catch(() => {
+            // Skip individual optional pre-cache failures silently
+          })
+        )
+      );
     })
   );
   self.skipWaiting();
 });
 
-// Activate Event - Clean old caches
+// Activate Event - Clean outdated caches cleanly
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
+    caches.keys().then((keys) =>
+      Promise.all(
         keys.map((key) => {
           if (key !== CACHE_NAME) {
             return caches.delete(key);
           }
+          return undefined;
         })
-      );
-    })
+      )
+    )
   );
   self.clients.claim();
 });
 
-// Fetch Event - Network-First for HTML navigation, Cache-First for static assets
+// Allow client app to request immediate activation
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
+// Fetch Event - Never cache /api/ or /auth/; Network-First for pages; Cache-First for immutable assets
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  const url = new URL(request.url);
-
-  // Skip non-GET requests and external APIs
   if (request.method !== 'GET') return;
-  if (!url.origin.includes(self.location.origin)) return;
 
-  // Static Assets (Images, Icons, Fonts) -> Cache First
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Critical: NEVER intercept API routes or OAuth callback routes
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) {
+    return;
+  }
+
+  // Immutable static assets -> Cache First with background fill
   if (
     request.destination === 'image' ||
     request.destination === 'font' ||
@@ -61,19 +82,48 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;
-        return fetch(request).then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          }
-          return response;
-        });
+        return fetch(request)
+          .then((response) => {
+            if (response && response.status === 200) {
+              const clone = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+            }
+            return response;
+          })
+          .catch(() => caches.match('/icon.png'));
       })
     );
     return;
   }
 
-  // HTML Page Navigation -> Network First with Cache Fallback
+  // HTML Navigation -> Network First -> Cached route -> Cached root -> /offline.html
+  if (request.mode === 'navigate' || request.headers.get('accept')?.includes('text/html')) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const exactMatch = await caches.match(request);
+          if (exactMatch) return exactMatch;
+          const rootMatch = await caches.match('/');
+          if (rootMatch) return rootMatch;
+          const offlineMatch = await caches.match(OFFLINE_URL);
+          if (offlineMatch) return offlineMatch;
+          return new Response('Offline — please reconnect to load Aurora Pathshala.', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain' },
+          });
+        })
+    );
+    return;
+  }
+
+  // Other same-origin GET assets -> Network First with Cache Fallback
   event.respondWith(
     fetch(request)
       .then((response) => {
@@ -83,11 +133,6 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => {
-        return caches.match(request).then((cached) => {
-          if (cached) return cached;
-          return caches.match('/');
-        });
-      })
+      .catch(() => caches.match(request))
   );
 });
