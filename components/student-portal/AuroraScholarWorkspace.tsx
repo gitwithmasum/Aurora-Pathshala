@@ -63,8 +63,9 @@ import {
   ScholarBloodSearchTab,
   ScholarLibraryTab,
   ScholarNoticesTab,
+  ScholarProfileQuickStrip,
   ScholarUtilitiesTab,
-} from './ScholarTabs';
+} from './ScholarCampusModules';
 import { ScholarFinanceTab } from './ScholarFinanceModules';
 import {
   ScholarAttendanceTab,
@@ -1246,17 +1247,27 @@ export const AuroraScholarWorkspace: React.FC = () => {
               scholar={scholar}
               subjects={scholarSubjects}
               leaves={leaves}
+              schoolName={schoolName}
+              schoolAddress={schoolSettings.address}
+              currentSession={currentSession}
               onAddLeave={handleAddLeave}
               onDeleteLeave={handleDeleteLeave}
             />
           )}
 
           {activeTab === 'notices' && (
-            <ScholarNoticesTab notices={scholarNotices} onMarkRead={markNoticeRead} />
+            <ScholarNoticesTab
+              notices={scholarNotices}
+              scholar={scholar}
+              schoolCode={schoolCode}
+              schoolName={schoolName}
+              onMarkRead={markNoticeRead}
+            />
           )}
 
           {activeTab === 'profile' && (
-            <div className="animate-fade-in">
+            <div className="space-y-5 animate-fade-in">
+              <ScholarProfileQuickStrip scholar={scholar} />
               <AuroraAnnexView initialTab="profile" />
             </div>
           )}
