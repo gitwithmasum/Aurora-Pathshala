@@ -60,16 +60,18 @@ import { ScholarAdmitCardModal } from './ScholarAdmitCardModal';
 import { ScholarFeeReceiptModal } from './ScholarFeeReceiptModal';
 import { ScholarDashboardWidgets } from './ScholarDashboardWidgets';
 import {
-  ScholarAttendanceTab,
   ScholarBloodSearchTab,
   ScholarFeesTab,
   ScholarLibraryTab,
   ScholarNoticesTab,
+  ScholarUtilitiesTab,
+} from './ScholarTabs';
+import {
+  ScholarAttendanceTab,
   ScholarResultsTab,
   ScholarRoutineTab,
   ScholarSubjectsTab,
-  ScholarUtilitiesTab,
-} from './ScholarTabs';
+} from './ScholarAcademicModules';
 
 type ScholarTab =
   | 'home'
@@ -1163,6 +1165,7 @@ export const AuroraScholarWorkspace: React.FC = () => {
             <ScholarSubjectsTab
               scholar={scholar}
               subjects={scholarSubjects}
+              schoolCode={schoolCode}
               currentSession={currentSession}
             />
           )}
@@ -1170,9 +1173,13 @@ export const AuroraScholarWorkspace: React.FC = () => {
           {activeTab === 'routine' && (
             <ScholarRoutineTab
               scholar={scholar}
+              subjects={scholarSubjects}
               exams={exams}
               routinesByExam={routinesByExam}
               upcomingExams={upcomingExams}
+              schoolName={schoolName}
+              schoolCode={schoolCode}
+              currentSession={currentSession}
               onOpenAdmitCard={(exam, slots) =>
                 setAdmitModalState({ open: true, exam, slots })
               }
@@ -1184,7 +1191,9 @@ export const AuroraScholarWorkspace: React.FC = () => {
               scholar={scholar}
               attendance={attendanceReport}
               calendarEvents={calendarEvents}
+              schoolName={schoolName}
               currentSession={currentSession}
+              onApplyLeave={() => navigateTo('utilities')}
             />
           )}
 
