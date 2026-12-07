@@ -58,6 +58,7 @@ import {
 } from './scholar-data';
 import { ScholarAdmitCardModal } from './ScholarAdmitCardModal';
 import { ScholarFeeReceiptModal } from './ScholarFeeReceiptModal';
+import { ScholarDashboardWidgets } from './ScholarDashboardWidgets';
 import {
   ScholarAttendanceTab,
   ScholarBloodSearchTab,
@@ -1089,6 +1090,24 @@ export const AuroraScholarWorkspace: React.FC = () => {
                   })}
                 </div>
               </div>
+
+              {/* 7 PERSONAL SMART DASHBOARD WIDGETS (100% PRIVACY-ISOLATED) */}
+              <ScholarDashboardWidgets
+                scholar={scholar}
+                schoolCode={schoolCode}
+                attendance={attendanceReport}
+                latestResult={latestResult}
+                feeSummary={feeSummary}
+                nextExam={nextExam}
+                subjects={scholarSubjects}
+                onOpenSmartId={() => navigateTo('profile')}
+                onOpenAdmitCard={openDefaultAdmitCard}
+                onOpenReportCard={() => navigateTo('results')}
+                onOpenFees={() => navigateTo('fees')}
+                onOpenLibrary={() => navigateTo('library')}
+                onOpenReceipt={(tx) => setSelectedReceiptTx(tx)}
+                onOpenReceiptsTab={() => navigateTo('receipts')}
+              />
 
               {/* Campus Circulars (Strictly Student/Parent Filtered) */}
               <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-3">
