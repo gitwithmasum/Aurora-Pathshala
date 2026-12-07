@@ -5,7 +5,6 @@ import {
   BookOpen,
   Calendar,
   CalendarCheck,
-  Award,
   CreditCard,
   Receipt,
   Droplets,
@@ -20,7 +19,6 @@ import {
   ChevronRight,
   Search,
   CheckCircle2,
-  XCircle,
   AlertCircle,
   Flame,
   Phone,
@@ -40,8 +38,10 @@ import {
   calculateBangladeshGrade,
   ExamRoutineSlot,
 } from '@/components/academics/academics-store';
-import { ScannableQrCode } from '@/components/ui/ScannableQrCode';
-import { buildVerifyUrl } from '@/lib/qr-code';
+import {
+  ExecutiveReportCard,
+  ExecutiveReportRow,
+} from '@/components/academics/ExecutiveReportCard';
 import {
   AnonymousBloodGroupStat,
   ScholarAttendanceSummary,
@@ -598,171 +598,109 @@ export const ScholarAttendanceTab: React.FC<{
 };
 
 // ============================================================================
-// 4. RESULTS & OFFICIAL NCTB 5.00 MARKSHEET (SELF-ONLY + VERIFY QR)
+// 4. RESULTS & OFFICIAL NCTB 5.00 EXECUTIVE REPORT CARD (SELF-ONLY + CLEAN PRINT)
 // ============================================================================
 export const ScholarResultsTab: React.FC<{
   scholar: Student;
   resultSheets: ScholarExamResultSheet[];
+  subjects: ScholarSubjectItem[];
+  exams: ExamRecord[];
+  attendance: ScholarAttendanceSummary;
+  schoolSettings: SchoolSettings;
   schoolCode: string;
   schoolName: string;
-}> = ({ scholar, resultSheets, schoolCode, schoolName }) => {
-  const [selectedExamId, setSelectedExamId] = useState<string>(resultSheets[0]?.examId || '');
+  currentSession: string;
+}> = ({
+  scholar,
+  resultSheets,
+  subjects,
+  exams,
+  attendance,
+  schoolSettings,
+  schoolCode,
+  schoolName,
+  currentSession,
+}) => {
+  const [selectedExamId, setSelectedExamId] = useState<string>(
+    resultSheets[0]?.examId || exams[0]?.id || 'default'
+  );
+
+  const examOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    resultSheets.forEach((sh) => map.set(sh.examId, sh.examName));
+    exams.forEach((ex) => {
+      if (!map.has(ex.id)) map.set(ex.id, ex.name);
+    });
+    if (map.size === 0) {
+      map.set('default', `Session ${currentSession} Examination`);
+    }
+    return Array.from(map.entries()).map(([id, label]) => ({ id, label }));
+  }, [resultSheets, exams, currentSession]);
 
   const activeSheet = useMemo(
-    () => resultSheets.find((s) => s.examId === selectedExamId) || resultSheets[0] || null,
+    () => resultSheets.find((s) => s.examId === selectedExamId) || null,
     [resultSheets, selectedExamId]
   );
 
-  const verifyUrl = buildVerifyUrl({
-    type: 'student',
-    schoolCode,
-    ref: scholar.admissionNo,
-  });
+  const activeExamLabel = useMemo(() => {
+    const opt = examOptions.find((o) => o.id === selectedExamId) || examOptions[0];
+    return opt?.label || `Session ${currentSession} Examination`;
+  }, [examOptions, selectedExamId, currentSession]);
+
+  const reportRows: ExecutiveReportRow[] = useMemo(() => {
+    if (activeSheet) {
+      return activeSheet.rows.map((r) => ({
+        id: r.subjectId,
+        code: r.code,
+        name: r.name,
+        fullMarks: r.fullMarks,
+        passMarks: r.passMarks,
+        obtainedMarks: r.obtainedMarks,
+        gpa: r.gpa,
+        grade: r.grade,
+        passed: r.passed,
+      }));
+    }
+    return subjects.map((sub) => ({
+      id: sub.id,
+      code: sub.code,
+      name: sub.name,
+      fullMarks: sub.fullMarks,
+      passMarks: sub.passMarks,
+      obtainedMarks: null,
+      gpa: null,
+      grade: '—',
+      passed: null,
+    }));
+  }, [activeSheet, subjects]);
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <div className="glass-panel rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-black text-[var(--text-main)] flex items-center gap-2">
-            <Award className="w-5 h-5 text-violet-500" />
-            <span>My Academic Results &amp; Transcript</span>
-          </h2>
-          <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            {scholar.name} • ID {scholar.admissionNo} • Roll #{scholar.roll} • Class {scholar.class} (
-            {scholar.section})
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          {activeSheet && (
-            <span className="px-3.5 py-1.5 rounded-full text-xs font-black bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/35">
-              GPA {activeSheet.gpa} / 5.00 ({activeSheet.grade})
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="px-4 py-2 rounded-full text-xs font-bold bg-[var(--primary)] text-white flex items-center gap-1.5 shadow-sm no-print"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            <span>Print Marksheet</span>
-          </button>
-        </div>
-      </div>
-
-      {resultSheets.length > 1 && (
-        <div className="flex flex-wrap gap-2 no-print">
-          {resultSheets.map((sh) => (
-            <button
-              key={sh.examId}
-              type="button"
-              onClick={() => setSelectedExamId(sh.examId)}
-              className={`px-4 py-2 rounded-full text-xs font-bold border transition-all ${
-                activeSheet?.examId === sh.examId
-                  ? 'bg-violet-600 text-white border-transparent shadow-sm'
-                  : 'glass-panel text-[var(--text-main)]'
-              }`}
-            >
-              {sh.examName}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {!activeSheet ? (
-        <div className="glass-panel rounded-3xl p-10 text-center space-y-2">
-          <Award className="w-9 h-9 text-violet-400 mx-auto opacity-60" />
-          <p className="text-sm font-black text-[var(--text-main)]">No Published Results Yet</p>
-          <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
-            Your subject-wise marks and official NCTB 5.00 GPA transcript will appear here
-            automatically once published by your school.
-          </p>
-        </div>
-      ) : (
-        <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-5">
-          {/* Transcript Header + Verified QR */}
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
-            <div className="space-y-1">
-              <p className="text-[10.5px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                {schoolName} • {activeSheet.term}
-              </p>
-              <h3 className="text-base font-black text-[var(--text-main)]">
-                {activeSheet.examName}
-              </h3>
-              <div className="flex flex-wrap items-center gap-2 text-xs pt-1">
-                <span className="px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 font-bold">
-                  Total: {activeSheet.totalObtained} / {activeSheet.totalFull} (
-                  {activeSheet.percentage}%)
-                </span>
-                <span
-                  className={`px-2.5 py-0.5 rounded-full font-black ${
-                    activeSheet.passed
-                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                      : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                  }`}
-                >
-                  {activeSheet.passed ? 'PASSED' : 'NEEDS IMPROVEMENT'}
-                </span>
-              </div>
-            </div>
-
-            <div className="p-2 rounded-2xl bg-white border border-slate-200 flex items-center gap-2.5">
-              <ScannableQrCode value={verifyUrl} size={62} />
-              <div className="pr-1 text-[10px] text-slate-600">
-                <p className="font-black text-slate-900">QR Verified</p>
-                <p className="font-mono">{scholar.admissionNo}</p>
-                <p className="text-[9px] text-emerald-700 font-bold">NCTB 5.00</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Subject Rows */}
-          <div className="space-y-2.5">
-            {activeSheet.rows.map((row) => (
-              <div
-                key={row.subjectId}
-                className="p-3.5 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] border border-[var(--border-subtle)] space-y-2"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div>
-                    <p className="font-black text-[var(--text-main)]">{row.name}</p>
-                    <p className="text-[10.5px] text-[var(--text-muted)]">
-                      {row.code} • Teacher: {row.teacherName}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-black text-[var(--text-main)]">
-                      {row.obtainedMarks} / {row.fullMarks}
-                    </span>
-                    <span className="font-mono text-[10.5px] text-[var(--text-muted)]">
-                      GP {row.gpa.toFixed(1)}
-                    </span>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border ${
-                        row.passed
-                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-400/35'
-                          : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-400/35'
-                      }`}
-                    >
-                      {row.grade}
-                    </span>
-                  </div>
-                </div>
-                <div className="h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full ${
-                      row.passed
-                        ? 'bg-gradient-to-r from-sky-500 to-violet-500'
-                        : 'bg-gradient-to-r from-rose-500 to-orange-500'
-                    }`}
-                    style={{ width: `${Math.min(100, row.percentage)}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <ExecutiveReportCard
+        schoolSettings={schoolSettings}
+        schoolCode={schoolCode}
+        schoolName={schoolName}
+        currentSession={currentSession}
+        examTitle={activeSheet ? activeSheet.examName : activeExamLabel}
+        student={scholar}
+        rows={reportRows}
+        hasPublishedMarks={Boolean(activeSheet)}
+        totalObtained={activeSheet?.totalObtained ?? 0}
+        totalFull={activeSheet?.totalFull ?? 0}
+        percentage={activeSheet?.percentage ?? 0}
+        gpaText={activeSheet?.gpa ?? '0.00'}
+        overallGrade={activeSheet?.grade ?? '—'}
+        passed={activeSheet?.passed ?? false}
+        attendance={{
+          totalDays: attendance.totalTrackedDays,
+          presentDays: attendance.presentCount,
+          absentDays: attendance.absentCount,
+          percentage: attendance.averagePercent,
+        }}
+        examOptions={examOptions}
+        selectedExamId={selectedExamId}
+        onSelectExam={setSelectedExamId}
+      />
     </div>
   );
 };

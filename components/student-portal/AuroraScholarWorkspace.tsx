@@ -1173,8 +1173,13 @@ export const AuroraScholarWorkspace: React.FC = () => {
             <ScholarResultsTab
               scholar={scholar}
               resultSheets={resultSheets}
+              subjects={scholarSubjects}
+              exams={exams}
+              attendance={attendanceReport}
+              schoolSettings={schoolSettings}
               schoolCode={schoolCode}
               schoolName={schoolName}
+              currentSession={currentSession}
             />
           )}
 
