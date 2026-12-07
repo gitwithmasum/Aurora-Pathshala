@@ -1089,7 +1089,35 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({ initialTab }) 
 
         {/* TAB 1: OVERVIEW & SMART ID */}
         {studentTab === 'overview' && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="space-y-5">
+            {/* Full-Width Dual-Sided Futuristic PVC Smart ID Showcase (Front + Back) */}
+            <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+              <StudentSmartIdPreview student={activeStudent} schoolSettings={schoolSettings} />
+              {meta.correctionRequests.length > 0 && (
+                <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
+                  <p className="text-[11px] font-black text-[var(--text-main)]">
+                    Recent Correction Requests ({meta.correctionRequests.length})
+                  </p>
+                  {meta.correctionRequests.slice(0, 3).map((req) => (
+                    <div
+                      key={req.id}
+                      className="p-2.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--border-subtle)] flex items-center justify-between gap-2 text-[11px]"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-[var(--text-main)] truncate">
+                          {req.field} → {req.requestedValue}
+                        </p>
+                        <p className="text-[10px] text-[var(--text-muted)]">{req.submittedAt}</p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300">
+                        {req.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Official Read-Only Info + Editable Contact */}
             <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-5">
               <div className="flex items-center justify-between gap-2">
@@ -1227,34 +1255,6 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({ initialTab }) 
                   Save Contact Info
                 </button>
               </form>
-            </div>
-
-            {/* Right: Live Digital Smart ID Card */}
-            <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
-              <StudentSmartIdPreview student={activeStudent} schoolSettings={schoolSettings} />
-              {meta.correctionRequests.length > 0 && (
-                <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
-                  <p className="text-[11px] font-black text-[var(--text-main)]">
-                    Recent Correction Requests ({meta.correctionRequests.length})
-                  </p>
-                  {meta.correctionRequests.slice(0, 3).map((req) => (
-                    <div
-                      key={req.id}
-                      className="p-2.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--border-subtle)] flex items-center justify-between gap-2 text-[11px]"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-bold text-[var(--text-main)] truncate">
-                          {req.field} → {req.requestedValue}
-                        </p>
-                        <p className="text-[10px] text-[var(--text-muted)]">{req.submittedAt}</p>
-                      </div>
-                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300">
-                        {req.status}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
         )}
