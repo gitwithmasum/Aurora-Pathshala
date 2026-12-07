@@ -176,6 +176,7 @@ export const StudentSmartIdPreview: React.FC<StudentSmartIdPreviewProps> = ({
   <meta charset="utf-8" />
   <title>${escapeHtml(student.name)} — Smart ID Card (Front + Back)</title>
   <style>
+    @page { size: A4 portrait; margin: 0; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     body {
       margin: 0; padding: 28px;
