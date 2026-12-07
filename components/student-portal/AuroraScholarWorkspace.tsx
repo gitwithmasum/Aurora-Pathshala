@@ -28,8 +28,9 @@ import {
   GraduationCap,
   Grid,
   X,
+  RefreshCw,
 } from 'lucide-react';
-import { ExamRecord, FeeTransaction } from '@/types';
+import { ExamRecord, FeeTransaction, NoticeItem, SchoolSettings, Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
 import { useAuth } from '@/lib/auth-context';
 import { useTheme } from '@/lib/theme-context';
@@ -41,8 +42,13 @@ import {
   loadAcademicsBundle,
 } from '@/components/academics/academics-store';
 import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
-import { fetchSchoolAttendanceRows } from '@/lib/supabase/row-sync';
 import {
+  fetchSchoolAttendanceRows,
+  subscribeToRowLevelRealtime,
+} from '@/lib/supabase/row-sync';
+import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import {
+  AnonymousBloodGroupStat,
   buildAnonymousBloodCounts,
   buildScholarAttendanceReport,
   buildScholarCalendarEvents,
@@ -52,6 +58,7 @@ import {
   buildScholarSubjects,
   filterStudentNotices,
   loadScholarLeaves,
+  normalizeAdmissionKey,
   resolveOwnScholarRecord,
   saveScholarLeaves,
   ScholarLeaveRequest,
@@ -155,6 +162,18 @@ export const AuroraScholarWorkspace: React.FC = () => {
   // Live Academics bundle (Attendance, Exams, Exam Routines, Marks Ledger, Subjects)
   const [academics, setAcademics] = useState<AcademicsBundle>(() => loadAcademicsBundle());
 
+  // Server-enforced live-synced student payload (bypasses RLS/cache lag & strictly isolates student data)
+  const [liveStudent, setLiveStudent] = useState<Student | null>(null);
+  const [liveNotices, setLiveNotices] = useState<NoticeItem[] | null>(null);
+  const [liveSchoolSettingsPatch, setLiveSchoolSettingsPatch] =
+    useState<Partial<SchoolSettings> | null>(null);
+  const [liveSessionOverride, setLiveSessionOverride] = useState<string | null>(null);
+  const [liveBloodCountsMap, setLiveBloodCountsMap] = useState<Record<string, number> | null>(
+    null
+  );
+  const [isRefreshingLive, setIsRefreshingLive] = useState<boolean>(false);
+  const [liveSyncToast, setLiveSyncToast] = useState<string | null>(null);
+
   // Printable Modals (Admit Card + Money Receipt)
   const [admitModalState, setAdmitModalState] = useState<{
     open: boolean;
@@ -163,48 +182,209 @@ export const AuroraScholarWorkspace: React.FC = () => {
   }>({ open: false, exam: null, slots: [] });
   const [selectedReceiptTx, setSelectedReceiptTx] = useState<FeeTransaction | null>(null);
 
-  // Hydrate live academics + cloud row-level attendance automatically
-  const refreshAcademics = useCallback(async () => {
-    const localBundle = loadAcademicsBundle();
-    if (!isDemoMode && activeSchool?.schoolId) {
-      const remoteAttendance = await fetchSchoolAttendanceRows(activeSchool.schoolId);
-      if (remoteAttendance && Object.keys(remoteAttendance).length > 0) {
-        setAcademics({
-          ...localBundle,
-          attendance: { ...localBundle.attendance, ...remoteAttendance },
-        });
+  const flashLiveToast = useCallback((msg: string) => {
+    setLiveSyncToast(msg);
+    setTimeout(() => {
+      setLiveSyncToast((cur) => (cur === msg ? null : cur));
+    }, 2800);
+  }, []);
+
+  // Pulls strictly THIS student's freshest merged record from server (/api/student/live-sync)
+  const pullLiveStudentSync = useCallback(
+    async (showNotice = false) => {
+      const localBundle = loadAcademicsBundle();
+
+      if (isDemoMode || !activeSchool?.schoolId) {
+        setAcademics(localBundle);
         return;
       }
-    }
-    setAcademics(localBundle);
-  }, [isDemoMode, activeSchool?.schoolId]);
 
-  useEffect(() => {
-    void refreshAcademics();
-    const unsub = onCloudModuleSync(['academics', 'students', 'notices', 'school_settings'], () => {
-      void refreshAcademics();
-    });
-    return unsub;
-  }, [refreshAcademics]);
+      setIsRefreshingLive(true);
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const sessionRes = supabase ? await supabase.auth.getSession() : null;
+        const accessToken = sessionRes?.data?.session?.access_token || '';
 
-  const schoolCode = activeSchool?.schoolCode || 'DVPS';
-  const schoolName = activeSchool?.schoolName || schoolSettings.schoolName;
+        if (accessToken) {
+          const res = await fetch('/api/student/live-sync', {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${accessToken}` },
+            cache: 'no-store',
+          });
+          if (res.ok) {
+            const payload = (await res.json()) as {
+              ok?: boolean;
+              student?: Student | null;
+              notices?: NoticeItem[];
+              academics?: Partial<AcademicsBundle>;
+              schoolSettings?: Partial<SchoolSettings> | null;
+              currentSession?: string | null;
+              anonymousBloodCounts?: Record<string, number>;
+            };
 
-  // STRICT SINGLE-STUDENT ISOLATION: Resolve ONLY the logged-in student's own record
-  const { scholar, isLinkedRecord } = useMemo(
-    () =>
-      resolveOwnScholarRecord({
-        students,
-        linkedAdmissionNo: activeSchool?.linkedAdmissionNo,
-        currentUser,
-        schoolSettings,
-        currentSession,
-      }),
-    [students, activeSchool?.linkedAdmissionNo, currentUser, schoolSettings, currentSession]
+            if (payload.ok) {
+              if (payload.student) {
+                setLiveStudent(payload.student);
+              }
+              if (Array.isArray(payload.notices)) {
+                setLiveNotices(payload.notices);
+              }
+              if (payload.schoolSettings) {
+                setLiveSchoolSettingsPatch(payload.schoolSettings);
+              }
+              if (payload.currentSession) {
+                setLiveSessionOverride(payload.currentSession);
+              }
+              if (payload.anonymousBloodCounts) {
+                setLiveBloodCountsMap(payload.anonymousBloodCounts);
+              }
+              if (payload.academics) {
+                setAcademics((prev) => ({
+                  ...prev,
+                  attendance: payload.academics?.attendance ?? prev.attendance,
+                  exams: payload.academics?.exams ?? prev.exams,
+                  examRoutines: payload.academics?.examRoutines ?? prev.examRoutines,
+                  subjects:
+                    payload.academics?.subjects && payload.academics.subjects.length > 0
+                      ? payload.academics.subjects
+                      : prev.subjects,
+                  classSubjectMap:
+                    payload.academics?.classSubjectMap &&
+                    Object.keys(payload.academics.classSubjectMap).length > 0
+                      ? payload.academics.classSubjectMap
+                      : prev.classSubjectMap,
+                  marks: payload.academics?.marks ?? prev.marks,
+                }));
+              }
+              if (showNotice) {
+                flashLiveToast('Live synced from school office');
+              }
+              return;
+            }
+          }
+        }
+
+        // Fallback if server API unavailable: hydrate from local + row-level attendance
+        const remoteAttendance = await fetchSchoolAttendanceRows(activeSchool.schoolId);
+        if (remoteAttendance && Object.keys(remoteAttendance).length > 0) {
+          setAcademics({
+            ...localBundle,
+            attendance: { ...localBundle.attendance, ...remoteAttendance },
+          });
+        } else {
+          setAcademics(localBundle);
+        }
+      } catch {
+        setAcademics(localBundle);
+      } finally {
+        setIsRefreshingLive(false);
+      }
+    },
+    [isDemoMode, activeSchool?.schoolId, flashLiveToast]
   );
 
-  // Strictly student/parent/all notices (zero Staff/Teacher/Admin internal circulars)
-  const scholarNotices = useMemo(() => filterStudentNotices(notices), [notices]);
+  // Realtime Engine: Mount + <300ms Cloud Snapshot WS + <300ms Row-Level WS + Focus + 15s Safety Heartbeat
+  useEffect(() => {
+    void pullLiveStudentSync(false);
+
+    const unsubSnapshots = onCloudModuleSync(
+      ['academics', 'students', 'notices', 'school_settings', 'fees', 'session_config'],
+      () => {
+        void pullLiveStudentSync(true);
+      }
+    );
+
+    const cloudId = !isDemoMode && activeSchool?.schoolId ? activeSchool.schoolId : null;
+    const targetAdmNorm = normalizeAdmissionKey(activeSchool?.linkedAdmissionNo);
+
+    const unsubRows = cloudId
+      ? subscribeToRowLevelRealtime(cloudId, {
+          onStudentUpsert: (remoteStudent) => {
+            const matchesMe =
+              (targetAdmNorm && normalizeAdmissionKey(remoteStudent.admissionNo) === targetAdmNorm) ||
+              (liveStudent && remoteStudent.id === liveStudent.id);
+            if (matchesMe) {
+              setLiveStudent(remoteStudent);
+              flashLiveToast('Profile & fees updated live');
+            }
+          },
+          onNoticeUpsert: () => {
+            void pullLiveStudentSync(true);
+          },
+          onNoticeDelete: () => {
+            void pullLiveStudentSync(false);
+          },
+          onAttendanceUpsert: (attKey, status) => {
+            setAcademics((prev) => ({
+              ...prev,
+              attendance: { ...prev.attendance, [attKey]: status },
+            }));
+            void pullLiveStudentSync(false);
+          },
+        })
+      : () => {};
+
+    const handleFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void pullLiveStudentSync(false);
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleFocus);
+
+    const intervalId = cloudId
+      ? window.setInterval(() => {
+          if (document.visibilityState === 'visible') {
+            void pullLiveStudentSync(false);
+          }
+        }, 15000)
+      : null;
+
+    return () => {
+      unsubSnapshots();
+      unsubRows();
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleFocus);
+      if (intervalId !== null) window.clearInterval(intervalId);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pullLiveStudentSync, isDemoMode, activeSchool?.schoolId, activeSchool?.linkedAdmissionNo]);
+
+  const effectiveSchoolSettings = useMemo<SchoolSettings>(
+    () => ({ ...schoolSettings, ...(liveSchoolSettingsPatch || {}) }),
+    [schoolSettings, liveSchoolSettingsPatch]
+  );
+  const effectiveSession = liveSessionOverride || currentSession;
+
+  const schoolCode = activeSchool?.schoolCode || 'DVPS';
+  const schoolName = activeSchool?.schoolName || effectiveSchoolSettings.schoolName;
+
+  // STRICT SINGLE-STUDENT ISOLATION: Prefer live server-synced student, fallback to local resolver
+  const { scholar, isLinkedRecord } = useMemo(() => {
+    if (liveStudent) {
+      return { scholar: liveStudent, isLinkedRecord: true };
+    }
+    return resolveOwnScholarRecord({
+      students,
+      linkedAdmissionNo: activeSchool?.linkedAdmissionNo,
+      currentUser,
+      schoolSettings: effectiveSchoolSettings,
+      currentSession: effectiveSession,
+    });
+  }, [
+    liveStudent,
+    students,
+    activeSchool?.linkedAdmissionNo,
+    currentUser,
+    effectiveSchoolSettings,
+    effectiveSession,
+  ]);
+
+  // Strictly student/parent/all notices (prefer server-filtered liveNotices)
+  const scholarNotices = useMemo(
+    () => filterStudentNotices(liveNotices ?? notices),
+    [liveNotices, notices]
+  );
   const unreadScholarNotices = useMemo(
     () => scholarNotices.filter((n) => !n.isRead).length,
     [scholarNotices]
@@ -239,10 +419,17 @@ export const AuroraScholarWorkspace: React.FC = () => {
   const feeSummary = useMemo(() => buildScholarFeeSummary(scholar), [scholar]);
 
   // Privacy-Safe anonymous campus blood availability counts (zero names/phones)
-  const bloodStats = useMemo(
-    () => buildAnonymousBloodCounts(students, scholar.bloodGroup),
-    [students, scholar.bloodGroup]
-  );
+  const bloodStats = useMemo<AnonymousBloodGroupStat[]>(() => {
+    if (liveBloodCountsMap) {
+      const ownNorm = (scholar.bloodGroup || '').trim().toUpperCase().replace(/\s+/g, '');
+      return ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((group) => ({
+        group,
+        count: liveBloodCountsMap[group] || 0,
+        isOwnGroup: ownNorm === group,
+      }));
+    }
+    return buildAnonymousBloodCounts(students, scholar.bloodGroup);
+  }, [liveBloodCountsMap, students, scholar.bloodGroup]);
   const totalBloodDonors = useMemo(
     () => bloodStats.reduce((sum, b) => sum + b.count, 0),
     [bloodStats]
@@ -753,6 +940,24 @@ export const AuroraScholarWorkspace: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+                {/* 1-Tap Live Cloud Sync Trigger */}
+                <button
+                  type="button"
+                  onClick={() => void pullLiveStudentSync(true)}
+                  disabled={isRefreshingLive}
+                  className="glass-pill h-8 px-2.5 rounded-full flex items-center gap-1.5 text-[10.5px] font-bold text-[var(--text-main)] hover:border-emerald-400 transition-colors"
+                  title="Sync latest updates from School Office"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 text-emerald-500 ${
+                      isRefreshingLive ? 'animate-spin' : ''
+                    }`}
+                  />
+                  <span className="hidden md:inline">
+                    {isRefreshingLive ? 'Syncing...' : 'Live'}
+                  </span>
+                </button>
+
                 {/* Quick Admit Card Button (Desktop) */}
                 <button
                   type="button"
@@ -1167,7 +1372,7 @@ export const AuroraScholarWorkspace: React.FC = () => {
               scholar={scholar}
               subjects={scholarSubjects}
               schoolCode={schoolCode}
-              currentSession={currentSession}
+              currentSession={effectiveSession}
             />
           )}
 
@@ -1180,7 +1385,7 @@ export const AuroraScholarWorkspace: React.FC = () => {
               upcomingExams={upcomingExams}
               schoolName={schoolName}
               schoolCode={schoolCode}
-              currentSession={currentSession}
+              currentSession={effectiveSession}
               onOpenAdmitCard={(exam, slots) =>
                 setAdmitModalState({ open: true, exam, slots })
               }
@@ -1193,7 +1398,7 @@ export const AuroraScholarWorkspace: React.FC = () => {
               attendance={attendanceReport}
               calendarEvents={calendarEvents}
               schoolName={schoolName}
-              currentSession={currentSession}
+              currentSession={effectiveSession}
               onApplyLeave={() => navigateTo('utilities')}
             />
           )}
@@ -1205,10 +1410,10 @@ export const AuroraScholarWorkspace: React.FC = () => {
               subjects={scholarSubjects}
               exams={exams}
               attendance={attendanceReport}
-              schoolSettings={schoolSettings}
+              schoolSettings={effectiveSchoolSettings}
               schoolCode={schoolCode}
               schoolName={schoolName}
-              currentSession={currentSession}
+              currentSession={effectiveSession}
             />
           )}
 
@@ -1216,10 +1421,10 @@ export const AuroraScholarWorkspace: React.FC = () => {
             <ScholarFinanceTab
               scholar={scholar}
               feeSummary={feeSummary}
-              schoolSettings={schoolSettings}
+              schoolSettings={effectiveSchoolSettings}
               schoolCode={schoolCode}
               schoolName={schoolName}
-              currentSession={currentSession}
+              currentSession={effectiveSession}
               initialSection={activeTab === 'receipts' ? 'receipts' : 'fees'}
               onSelectReceipt={(tx) => setSelectedReceiptTx(tx)}
             />
@@ -1229,7 +1434,7 @@ export const AuroraScholarWorkspace: React.FC = () => {
             <ScholarBloodSearchTab
               scholar={scholar}
               bloodStats={bloodStats}
-              schoolSettings={schoolSettings}
+              schoolSettings={effectiveSchoolSettings}
               schoolName={schoolName}
             />
           )}
@@ -1248,8 +1453,8 @@ export const AuroraScholarWorkspace: React.FC = () => {
               subjects={scholarSubjects}
               leaves={leaves}
               schoolName={schoolName}
-              schoolAddress={schoolSettings.address}
-              currentSession={currentSession}
+              schoolAddress={effectiveSchoolSettings.address}
+              currentSession={effectiveSession}
               onAddLeave={handleAddLeave}
               onDeleteLeave={handleDeleteLeave}
             />
@@ -1268,7 +1473,11 @@ export const AuroraScholarWorkspace: React.FC = () => {
           {activeTab === 'profile' && (
             <div className="space-y-5 animate-fade-in">
               <ScholarProfileQuickStrip scholar={scholar} />
-              <AuroraAnnexView initialTab="profile" />
+              <AuroraAnnexView
+                initialTab="profile"
+                overrideStudent={scholar}
+                overrideSchoolSettings={effectiveSchoolSettings}
+              />
             </div>
           )}
         </main>
@@ -1372,15 +1581,23 @@ export const AuroraScholarWorkspace: React.FC = () => {
         </div>
       </nav>
 
+      {/* LIVE SYNC NOTIFICATION TOAST */}
+      {liveSyncToast && (
+        <div className="fixed top-20 right-4 z-[95] px-4 py-2 rounded-full bg-emerald-600 text-white text-xs font-black shadow-xl flex items-center gap-2 animate-fade-in no-print">
+          <span className="w-2 h-2 rounded-full bg-amber-300 animate-pulse" />
+          <span>{liveSyncToast}</span>
+        </div>
+      )}
+
       {/* PRINTABLE OFFICIAL QR-VERIFIED ADMIT CARD MODAL */}
       <ScholarAdmitCardModal
         open={admitModalState.open}
         onClose={() => setAdmitModalState((prev) => ({ ...prev, open: false }))}
         scholar={scholar}
-        schoolSettings={schoolSettings}
+        schoolSettings={effectiveSchoolSettings}
         schoolCode={schoolCode}
         schoolName={schoolName}
-        currentSession={currentSession}
+        currentSession={effectiveSession}
         exam={admitModalState.exam}
         routineSlots={admitModalState.slots}
       />
@@ -1390,10 +1607,10 @@ export const AuroraScholarWorkspace: React.FC = () => {
         transaction={selectedReceiptTx}
         onClose={() => setSelectedReceiptTx(null)}
         scholar={scholar}
-        schoolSettings={schoolSettings}
+        schoolSettings={effectiveSchoolSettings}
         schoolCode={schoolCode}
         schoolName={schoolName}
-        currentSession={currentSession}
+        currentSession={effectiveSession}
       />
     </div>
   );

@@ -270,6 +270,8 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
   }, [hydrated, lastRemoteSyncAt, hydrateFromLocalCache]);
 
   const cloudSchoolId = !isDemoMode && activeSchool?.schoolId ? activeSchool.schoolId : null;
+  const isScholarRole =
+    activeSchool?.role === 'student' || activeSchool?.role === 'parent';
 
   // Phase 2: Row-Level PostgreSQL Hydration & <300ms Per-Row Realtime Merging
   // Eliminates concurrent Last-Write-Wins overwrites across 100+ teachers & accountants!
@@ -293,8 +295,8 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         } catch {
           // ignore
         }
-      } else if (studentRows && studentRows.length === 0) {
-        // First-time seamless migration: seed existing cached students into row-level table once
+      } else if (studentRows && studentRows.length === 0 && !isScholarRole) {
+        // First-time seamless migration (staff/admin only): seed existing cached students into row-level table once
         try {
           const raw = localStorage.getItem(STUDENTS_STORAGE_KEY);
           const cached = raw ? (JSON.parse(raw) as Student[]) : [];
@@ -313,7 +315,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         } catch {
           // ignore
         }
-      } else if (noticeRows && noticeRows.length === 0) {
+      } else if (noticeRows && noticeRows.length === 0 && !isScholarRole) {
         try {
           const raw = localStorage.getItem(NOTICES_STORAGE_KEY);
           const cached = raw ? (JSON.parse(raw) as NoticeItem[]) : [];
@@ -392,7 +394,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
       active = false;
       unsubscribeRows();
     };
-  }, [hydrated, cloudSchoolId]);
+  }, [hydrated, cloudSchoolId, isScholarRole]);
 
   // Keep active cloud school's display name synced in workspace header & sidebar
   useEffect(() => {
@@ -420,7 +422,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
       if (skipSessionPushRef.current) {
         skipSessionPushRef.current = false;
-      } else {
+      } else if (!isScholarRole) {
         pushCloudModule('session_config', payload);
       }
     } catch {
@@ -434,23 +436,24 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
     customSessions,
     pinnedSessions,
     archivedSessions,
+    isScholarRole,
     pushCloudModule,
   ]);
 
-  // Persist students to fast local cache (Cloud persistence now uses atomic row-level upserts!)
+  // Persist students to fast local cache AND dual-write snapshot for staff/admin so Student Portal stays 100% live
   useEffect(() => {
     if (!hydrated) return;
     try {
       localStorage.setItem(STUDENTS_STORAGE_KEY, JSON.stringify(students));
       if (skipStudentsPushRef.current) {
         skipStudentsPushRef.current = false;
-      } else if (!cloudSchoolId) {
+      } else if (!isScholarRole) {
         pushCloudModule('students', students);
       }
     } catch {
       // Ignore storage write errors
     }
-  }, [hydrated, students, cloudSchoolId, pushCloudModule]);
+  }, [hydrated, students, isScholarRole, pushCloudModule]);
 
   const autoSessions = useMemo(
     () => (autoGenerateSessions ? buildAutoSessions(sessionStartMonth, 2, 5) : []),
@@ -615,14 +618,14 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
     (next: NoticeItem[]) => {
       try {
         localStorage.setItem(NOTICES_STORAGE_KEY, JSON.stringify(next));
-        if (!cloudSchoolId) {
+        if (!isScholarRole) {
           pushCloudModule('notices', next);
         }
       } catch {
         // Ignore storage quota errors
       }
     },
-    [cloudSchoolId, pushCloudModule]
+    [isScholarRole, pushCloudModule]
   );
 
   const unreadNoticeCount = useMemo(

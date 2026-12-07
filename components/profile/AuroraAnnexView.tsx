@@ -39,7 +39,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react';
-import { UserRole } from '@/types';
+import { SchoolSettings, Student, UserRole } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
 import { PendingApprovalRequest, useAuth } from '@/lib/auth-context';
 import { uploadSchoolMedia } from '@/lib/supabase/media-storage';
@@ -58,6 +58,8 @@ import { StudentSmartIdPreview } from './StudentSmartIdPreview';
 
 interface AuroraAnnexViewProps {
   initialTab?: 'profile' | 'schools' | 'security' | 'preferences';
+  overrideStudent?: Student;
+  overrideSchoolSettings?: SchoolSettings;
 }
 
 type StaffTabKey = 'profile' | 'schools' | 'security' | 'preferences';
@@ -123,16 +125,21 @@ function computeGpaFromSubjects(
   return avg.toFixed(2);
 }
 
-export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({ initialTab }) => {
+export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
+  initialTab,
+  overrideStudent,
+  overrideSchoolSettings,
+}) => {
   const {
     currentUser,
-    schoolSettings,
+    schoolSettings: ctxSchoolSettings,
     students,
     updateStudent,
     language,
     setLanguage,
     currentSession,
   } = useAcademic();
+  const schoolSettings = overrideSchoolSettings || ctxSchoolSettings;
   const {
     user: authUser,
     activeSchool,
@@ -322,9 +329,10 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({ initialTab }) 
   }, [students, selectedChildId, linkedStudentDefault]);
 
   const activeStudent = useMemo(() => {
+    if (isRealStudentLogin && overrideStudent) return overrideStudent;
     if (isRealStudentLogin) return linkedStudentDefault;
     return students.find((s) => s.id === selectedChildId) || linkedStudentDefault;
-  }, [isRealStudentLogin, linkedStudentDefault, students, selectedChildId]);
+  }, [isRealStudentLogin, overrideStudent, linkedStudentDefault, students, selectedChildId]);
 
   // Student Editable Contact + Correction Request
   const [stuContactDraft, setStuContactDraft] = useState(activeStudent?.contact || '');
