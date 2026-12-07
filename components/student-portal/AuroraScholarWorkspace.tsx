@@ -61,11 +61,11 @@ import { ScholarFeeReceiptModal } from './ScholarFeeReceiptModal';
 import { ScholarDashboardWidgets } from './ScholarDashboardWidgets';
 import {
   ScholarBloodSearchTab,
-  ScholarFeesTab,
   ScholarLibraryTab,
   ScholarNoticesTab,
   ScholarUtilitiesTab,
 } from './ScholarTabs';
+import { ScholarFinanceTab } from './ScholarFinanceModules';
 import {
   ScholarAttendanceTab,
   ScholarResultsTab,
@@ -1212,8 +1212,13 @@ export const AuroraScholarWorkspace: React.FC = () => {
           )}
 
           {(activeTab === 'fees' || activeTab === 'receipts') && (
-            <ScholarFeesTab
+            <ScholarFinanceTab
+              scholar={scholar}
               feeSummary={feeSummary}
+              schoolSettings={schoolSettings}
+              schoolCode={schoolCode}
+              schoolName={schoolName}
+              currentSession={currentSession}
               initialSection={activeTab === 'receipts' ? 'receipts' : 'fees'}
               onSelectReceipt={(tx) => setSelectedReceiptTx(tx)}
             />
