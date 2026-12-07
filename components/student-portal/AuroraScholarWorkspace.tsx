@@ -1,71 +1,96 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   LayoutDashboard,
+  BookOpen,
+  Calendar,
   CalendarCheck,
   Award,
   CreditCard,
-  UserCircle2,
+  Receipt,
+  Droplets,
+  Library,
+  Wrench,
   Bell,
+  UserCircle2,
   Sun,
   Sparkles,
   Moon,
   LogOut,
   ChevronDown,
   ChevronUp,
-  Printer,
+  PanelLeftClose,
+  PanelLeftOpen,
   ShieldCheck,
-  CheckCircle2,
+  FileBadge2,
   Clock,
-  BookOpen,
-  Receipt,
   GraduationCap,
+  Grid,
+  X,
 } from 'lucide-react';
-import { Student } from '@/types';
+import { ExamRecord, FeeTransaction } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
 import { useAuth } from '@/lib/auth-context';
 import { useTheme } from '@/lib/theme-context';
 import { AuroraBackground } from '@/components/layout/AuroraBackground';
 import { AuroraAnnexView } from '@/components/profile/AuroraAnnexView';
+import {
+  AcademicsBundle,
+  ExamRoutineSlot,
+  loadAcademicsBundle,
+} from '@/components/academics/academics-store';
+import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
+import { fetchSchoolAttendanceRows } from '@/lib/supabase/row-sync';
+import {
+  buildAnonymousBloodCounts,
+  buildScholarAttendanceReport,
+  buildScholarCalendarEvents,
+  buildScholarExamResults,
+  buildScholarExamRoutines,
+  buildScholarFeeSummary,
+  buildScholarSubjects,
+  filterStudentNotices,
+  loadScholarLeaves,
+  resolveOwnScholarRecord,
+  saveScholarLeaves,
+  ScholarLeaveRequest,
+} from './scholar-data';
+import { ScholarAdmitCardModal } from './ScholarAdmitCardModal';
+import { ScholarFeeReceiptModal } from './ScholarFeeReceiptModal';
+import {
+  ScholarAttendanceTab,
+  ScholarBloodSearchTab,
+  ScholarFeesTab,
+  ScholarLibraryTab,
+  ScholarNoticesTab,
+  ScholarResultsTab,
+  ScholarRoutineTab,
+  ScholarSubjectsTab,
+  ScholarUtilitiesTab,
+} from './ScholarTabs';
 
-type ScholarTab = 'home' | 'attendance' | 'results' | 'fees' | 'annex';
+type ScholarTab =
+  | 'home'
+  | 'subjects'
+  | 'routine'
+  | 'attendance'
+  | 'results'
+  | 'fees'
+  | 'receipts'
+  | 'blood'
+  | 'library'
+  | 'utilities'
+  | 'notices'
+  | 'profile';
 
-function computeScholarGpa(
-  subjects: { percentage?: number; obtainedMarks?: number; maxMarks: number }[]
-): { gpa: string; letter: string } {
-  if (!subjects || subjects.length === 0) return { gpa: '0.00', letter: 'N/A' };
-  const pts: number[] = subjects.map((s): number => {
-    const pct =
-      typeof s.percentage === 'number'
-        ? s.percentage
-        : typeof s.obtainedMarks === 'number' && s.maxMarks > 0
-        ? (s.obtainedMarks / s.maxMarks) * 100
-        : 0;
-    if (pct >= 80) return 5.0;
-    if (pct >= 70) return 4.0;
-    if (pct >= 60) return 3.5;
-    if (pct >= 50) return 3.0;
-    if (pct >= 40) return 2.0;
-    if (pct >= 33) return 1.0;
-    return 0.0;
-  });
-  const avg = pts.reduce((a, b) => a + b, 0) / pts.length;
-  const letter =
-    avg >= 5.0
-      ? 'A+'
-      : avg >= 4.0
-      ? 'A'
-      : avg >= 3.5
-      ? 'A-'
-      : avg >= 3.0
-      ? 'B'
-      : avg >= 2.0
-      ? 'C'
-      : avg >= 1.0
-      ? 'D'
-      : 'F';
-  return { gpa: avg.toFixed(2), letter };
+interface NavItemConfig {
+  id: ScholarTab;
+  label: string;
+  short: string;
+  icon: React.ElementType;
+  accent: string;
+  badge?: number | string;
 }
 
 const ScholarRing: React.FC<{ percent: number; color: string; label: string }> = ({
@@ -101,7 +126,7 @@ const ScholarRing: React.FC<{ percent: number; color: string; label: string }> =
           strokeDashoffset={offset}
         />
       </svg>
-      <span className="absolute text-[10.5px] font-black text-[var(--text-main)]">{label}</span>
+      <span className="absolute text-[10px] font-black text-[var(--text-main)]">{label}</span>
     </div>
   );
 };
@@ -115,145 +140,355 @@ export const AuroraScholarWorkspace: React.FC = () => {
     currentSession,
     currentUser,
   } = useAcademic();
-  const { activeSchool, syncStatus, signOut } = useAuth();
+  const { activeSchool, syncStatus, signOut, isDemoMode } = useAuth();
   const { theme, setTheme } = useTheme();
 
   const [activeTab, setActiveTab] = useState<ScholarTab>('home');
-  const [annexSubTab, setAnnexSubTab] = useState<'notices' | 'profile'>('profile');
+  const [sidebarCompact, setSidebarCompact] = useState<boolean>(false);
   const [hudOpen, setHudOpen] = useState<boolean>(true);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState<boolean>(false);
 
-  // Strictly resolve ONLY the logged-in student's own record (zero cross-student leakage!)
-  const scholar = useMemo<Student>(() => {
-    const linkedAdm = activeSchool?.linkedAdmissionNo?.trim().toUpperCase();
-    if (linkedAdm) {
-      const exact = students.find((s) => s.admissionNo.trim().toUpperCase() === linkedAdm);
-      if (exact) return exact;
+  // Live Academics bundle (Attendance, Exams, Exam Routines, Marks Ledger, Subjects)
+  const [academics, setAcademics] = useState<AcademicsBundle>(() => loadAcademicsBundle());
+
+  // Printable Modals (Admit Card + Money Receipt)
+  const [admitModalState, setAdmitModalState] = useState<{
+    open: boolean;
+    exam: ExamRecord | null;
+    slots: ExamRoutineSlot[];
+  }>({ open: false, exam: null, slots: [] });
+  const [selectedReceiptTx, setSelectedReceiptTx] = useState<FeeTransaction | null>(null);
+
+  // Hydrate live academics + cloud row-level attendance automatically
+  const refreshAcademics = useCallback(async () => {
+    const localBundle = loadAcademicsBundle();
+    if (!isDemoMode && activeSchool?.schoolId) {
+      const remoteAttendance = await fetchSchoolAttendanceRows(activeSchool.schoolId);
+      if (remoteAttendance && Object.keys(remoteAttendance).length > 0) {
+        setAcademics({
+          ...localBundle,
+          attendance: { ...localBundle.attendance, ...remoteAttendance },
+        });
+        return;
+      }
     }
-    // Fallback strictly synthesized for this logged-in scholar (never leaks another student's data)
-    return {
-      id: currentUser.id || 'scholar-self',
-      admissionNo: linkedAdm || 'SCHOLAR',
-      name: currentUser.name || 'Student Scholar',
-      photoUrl:
-        currentUser.avatarUrl ||
-        'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80',
-      fatherName: 'Registered Guardian',
-      motherName: 'Registered Guardian',
-      guardianName: 'Registered Guardian',
-      contact: 'Listed at School Office',
-      email: currentUser.email,
-      dateOfBirth: 'On File',
-      gender: 'Other',
-      bloodGroup: 'On File',
-      address: schoolSettings.address || 'Campus Records',
-      status: 'Active',
-      academicSession: currentSession,
-      medium: 'Standard',
-      shift: 'Morning',
-      class: '—',
-      section: '—',
-      roll: '—',
-      admissionDate: new Date().toISOString().split('T')[0],
-      fees: {
-        totalFee: 0,
-        paidAmount: 0,
-        balance: 0,
-        admissionFee: 0,
-        tuitionFee: 0,
-        others: 0,
-        currency: '৳',
-      },
-      assignedSubjects: [],
-      feeTransactions: [],
-      attendanceMonthly: [],
-    };
-  }, [activeSchool?.linkedAdmissionNo, students, currentUser, schoolSettings.address, currentSession]);
+    setAcademics(localBundle);
+  }, [isDemoMode, activeSchool?.schoolId]);
 
-  // Strictly filter notices to student/parent/all audience (hide internal Staff/Teachers-only circulars)
-  const scholarNotices = useMemo(
+  useEffect(() => {
+    void refreshAcademics();
+    const unsub = onCloudModuleSync(['academics', 'students', 'notices', 'school_settings'], () => {
+      void refreshAcademics();
+    });
+    return unsub;
+  }, [refreshAcademics]);
+
+  const schoolCode = activeSchool?.schoolCode || 'DVPS';
+  const schoolName = activeSchool?.schoolName || schoolSettings.schoolName;
+
+  // STRICT SINGLE-STUDENT ISOLATION: Resolve ONLY the logged-in student's own record
+  const { scholar, isLinkedRecord } = useMemo(
     () =>
-      notices.filter((n) => {
-        if (n.isArchived) return false;
-        const role = (n.targetRole || 'All').toLowerCase();
-        return (
-          role === 'all' ||
-          role.includes('student') ||
-          role.includes('parent') ||
-          role.includes('guardian')
-        );
+      resolveOwnScholarRecord({
+        students,
+        linkedAdmissionNo: activeSchool?.linkedAdmissionNo,
+        currentUser,
+        schoolSettings,
+        currentSession,
       }),
-    [notices]
+    [students, activeSchool?.linkedAdmissionNo, currentUser, schoolSettings, currentSession]
   );
 
+  // Strictly student/parent/all notices (zero Staff/Teacher/Admin internal circulars)
+  const scholarNotices = useMemo(() => filterStudentNotices(notices), [notices]);
   const unreadScholarNotices = useMemo(
     () => scholarNotices.filter((n) => !n.isRead).length,
     [scholarNotices]
   );
 
-  const avgAttendance = useMemo(() => {
-    const arr = scholar.attendanceMonthly || [];
-    if (arr.length === 0) return 0;
-    return Math.round(arr.reduce((sum, item) => sum + item.percentage, 0) / arr.length);
-  }, [scholar.attendanceMonthly]);
-
-  const { gpa, letter } = useMemo(
-    () => computeScholarGpa(scholar.assignedSubjects || []),
-    [scholar.assignedSubjects]
+  // Strict class-scoped subjects (teacher display name only — zero HR/contact leakage)
+  const scholarSubjects = useMemo(
+    () => buildScholarSubjects(scholar, academics),
+    [scholar, academics]
   );
 
-  const feePaidPct =
-    scholar.fees.totalFee > 0
-      ? Math.round((scholar.fees.paidAmount / scholar.fees.totalFee) * 100)
-      : 100;
+  // Strict self-only daily + monthly attendance report
+  const attendanceReport = useMemo(
+    () => buildScholarAttendanceReport(scholar, academics),
+    [scholar, academics]
+  );
 
-  const navItems: {
-    id: ScholarTab;
-    label: string;
-    short: string;
-    icon: React.ElementType;
-    accent: string;
-    badge?: number;
-  }[] = [
+  // Strict class-scoped exam routines & next exam countdown
+  const { exams, routinesByExam, upcomingExams, nextExam } = useMemo(
+    () => buildScholarExamRoutines(scholar, academics),
+    [scholar, academics]
+  );
+
+  // Strict self-only exam results & NCTB 5.00 GPA
+  const resultSheets = useMemo(
+    () => buildScholarExamResults(scholar, academics, scholarSubjects),
+    [scholar, academics, scholarSubjects]
+  );
+  const latestResult = resultSheets[0] || null;
+
+  // Strict self-only fee & waiver breakdown (no false 100% Paid when totalFee === 0)
+  const feeSummary = useMemo(() => buildScholarFeeSummary(scholar), [scholar]);
+
+  // Privacy-Safe anonymous campus blood availability counts (zero names/phones)
+  const bloodStats = useMemo(
+    () => buildAnonymousBloodCounts(students, scholar.bloodGroup),
+    [students, scholar.bloodGroup]
+  );
+  const totalBloodDonors = useMemo(
+    () => bloodStats.reduce((sum, b) => sum + b.count, 0),
+    [bloodStats]
+  );
+
+  // Student-visible Academic Calendar events
+  const calendarEvents = useMemo(
+    () => buildScholarCalendarEvents(upcomingExams, scholarNotices),
+    [upcomingExams, scholarNotices]
+  );
+
+  // Strict per-student Leave Requests store
+  const [leaves, setLeaves] = useState<ScholarLeaveRequest[]>([]);
+  useEffect(() => {
+    setLeaves(loadScholarLeaves(schoolCode, scholar.admissionNo));
+  }, [schoolCode, scholar.admissionNo]);
+
+  const handleAddLeave = (item: ScholarLeaveRequest) => {
+    setLeaves((prev) => {
+      const next = [item, ...prev];
+      saveScholarLeaves(schoolCode, scholar.admissionNo, next);
+      return next;
+    });
+  };
+
+  const handleDeleteLeave = (id: string) => {
+    setLeaves((prev) => {
+      const next = prev.filter((x) => x.id !== id);
+      saveScholarLeaves(schoolCode, scholar.admissionNo, next);
+      return next;
+    });
+  };
+
+  const openDefaultAdmitCard = () => {
+    const defaultExam = exams[0] || null;
+    const defaultSlots = defaultExam ? routinesByExam[defaultExam.id] || [] : [];
+    setAdmitModalState({ open: true, exam: defaultExam, slots: defaultSlots });
+  };
+
+  // Categorized Sidebar Navigation Groups (ZERO Admin / Finance / HR / Backup modules)
+  const navGroups: { title: string; dotColor: string; items: NavItemConfig[] }[] = [
     {
-      id: 'home',
-      label: 'Aurora Annex',
-      short: 'Home',
-      icon: LayoutDashboard,
-      accent: 'from-sky-500 to-cyan-400',
+      title: 'OVERVIEW',
+      dotColor: 'bg-sky-400',
+      items: [
+        {
+          id: 'home',
+          label: 'Dashboard',
+          short: 'Home',
+          icon: LayoutDashboard,
+          accent: 'from-sky-500 to-cyan-400',
+        },
+      ],
     },
     {
-      id: 'attendance',
-      label: 'My Attendance',
-      short: 'Attend',
-      icon: CalendarCheck,
-      accent: 'from-emerald-500 to-teal-400',
+      title: 'ACADEMICS',
+      dotColor: 'bg-emerald-400',
+      items: [
+        {
+          id: 'subjects',
+          label: 'My Subjects',
+          short: 'Subjects',
+          icon: BookOpen,
+          accent: 'from-sky-500 to-blue-500',
+          badge: scholarSubjects.length > 0 ? scholarSubjects.length : undefined,
+        },
+        {
+          id: 'routine',
+          label: 'Routine & Admit Card',
+          short: 'Routine',
+          icon: Calendar,
+          accent: 'from-indigo-500 to-violet-500',
+        },
+        {
+          id: 'attendance',
+          label: 'Attendance & Calendar',
+          short: 'Attend',
+          icon: CalendarCheck,
+          accent: 'from-emerald-500 to-teal-400',
+        },
+        {
+          id: 'results',
+          label: 'Results & Marksheet',
+          short: 'Results',
+          icon: Award,
+          accent: 'from-violet-500 to-purple-500',
+        },
+      ],
     },
     {
-      id: 'results',
-      label: 'Exams & Results',
-      short: 'Results',
-      icon: Award,
-      accent: 'from-violet-500 to-indigo-400',
+      title: 'FINANCE',
+      dotColor: 'bg-amber-400',
+      items: [
+        {
+          id: 'fees',
+          label: 'Fees & Waivers',
+          short: 'Fees',
+          icon: CreditCard,
+          accent: 'from-amber-500 to-orange-500',
+          badge: feeSummary.balance > 0 ? 'Due' : undefined,
+        },
+        {
+          id: 'receipts',
+          label: 'Money Receipts',
+          short: 'Receipts',
+          icon: Receipt,
+          accent: 'from-teal-500 to-emerald-500',
+          badge: feeSummary.transactions.length > 0 ? feeSummary.transactions.length : undefined,
+        },
+      ],
     },
     {
-      id: 'fees',
-      label: 'My Fees & Receipts',
-      short: 'Fees',
-      icon: CreditCard,
-      accent: 'from-amber-500 to-orange-400',
-    },
-    {
-      id: 'annex',
-      label: 'Notices & Profile',
-      short: 'Profile',
-      icon: UserCircle2,
-      accent: 'from-cyan-500 to-emerald-400',
-      badge: unreadScholarNotices,
+      title: 'CAMPUS SERVICES',
+      dotColor: 'bg-rose-400',
+      items: [
+        {
+          id: 'blood',
+          label: 'Blood Search',
+          short: 'Blood',
+          icon: Droplets,
+          accent: 'from-rose-500 to-red-500',
+          badge: totalBloodDonors > 0 ? totalBloodDonors : undefined,
+        },
+        {
+          id: 'library',
+          label: 'Library & Study Hub',
+          short: 'Library',
+          icon: Library,
+          accent: 'from-teal-600 to-cyan-500',
+        },
+        {
+          id: 'utilities',
+          label: 'Utilities & Leave',
+          short: 'Utilities',
+          icon: Wrench,
+          accent: 'from-cyan-500 to-sky-500',
+        },
+        {
+          id: 'notices',
+          label: 'Campus Notices',
+          short: 'Notices',
+          icon: Bell,
+          accent: 'from-blue-500 to-indigo-500',
+          badge: unreadScholarNotices > 0 ? unreadScholarNotices : undefined,
+        },
+        {
+          id: 'profile',
+          label: 'Smart ID & Profile',
+          short: 'Profile',
+          icon: UserCircle2,
+          accent: 'from-emerald-500 to-cyan-500',
+        },
+      ],
     },
   ];
 
-  const activeNavObj = navItems.find((n) => n.id === activeTab) || navItems[0];
+  const allNavItems = navGroups.flatMap((g) => g.items);
+  const activeNavObj = allNavItems.find((n) => n.id === activeTab) || allNavItems[0];
   const ActiveIcon = activeNavObj.icon;
+
+  // Highlighted Activity Launcher Tiles (University-Portal clarity + Aurora Glass UI)
+  const highlightedTiles: {
+    id: ScholarTab;
+    title: string;
+    subtitle: string;
+    icon: React.ElementType;
+    gradient: string;
+    badge?: string | number;
+    onClick?: () => void;
+  }[] = [
+    {
+      id: 'subjects',
+      title: 'My Subjects',
+      subtitle: `${scholarSubjects.length} class subjects`,
+      icon: BookOpen,
+      gradient: 'from-sky-500 to-blue-600',
+    },
+    {
+      id: 'routine',
+      title: 'Exam Routine',
+      subtitle: nextExam
+        ? `${nextExam.daysUntil === 0 ? 'Today' : `${nextExam.daysUntil}d`} • ${nextExam.subjectName}`
+        : `${exams.length} exam(s)`,
+      icon: Calendar,
+      gradient: 'from-indigo-500 to-violet-600',
+    },
+    {
+      id: 'receipts',
+      title: 'Money Receipts',
+      subtitle: `${feeSummary.transactions.length} QR receipt(s)`,
+      icon: Receipt,
+      gradient: 'from-emerald-500 to-teal-600',
+    },
+    {
+      id: 'results',
+      title: 'Results & GPA',
+      subtitle: latestResult ? `GPA ${latestResult.gpa} (${latestResult.grade})` : 'NCTB 5.00',
+      icon: Award,
+      gradient: 'from-violet-500 to-purple-600',
+    },
+    {
+      id: 'fees',
+      title: 'Fees & Waivers',
+      subtitle: feeSummary.hasBilledFees
+        ? feeSummary.balance > 0
+          ? `Due ৳${feeSummary.balance.toLocaleString()}`
+          : 'All dues cleared'
+        : 'No dues billed',
+      icon: CreditCard,
+      gradient: 'from-amber-500 to-orange-600',
+    },
+    {
+      id: 'attendance',
+      title: 'Academic Calendar',
+      subtitle: attendanceReport.hasRecords
+        ? `${attendanceReport.averagePercent}% attendance`
+        : 'Daily & holidays',
+      icon: CalendarCheck,
+      gradient: 'from-teal-500 to-emerald-600',
+    },
+    {
+      id: 'blood',
+      title: 'Blood Search',
+      subtitle: `My group: ${scholar.bloodGroup || '—'}`,
+      icon: Droplets,
+      gradient: 'from-rose-500 to-red-600',
+      badge: totalBloodDonors > 0 ? totalBloodDonors : undefined,
+    },
+    {
+      id: 'library',
+      title: 'Library & Notes',
+      subtitle: `Class ${scholar.class} syllabus`,
+      icon: Library,
+      gradient: 'from-cyan-600 to-teal-600',
+    },
+    {
+      id: 'utilities',
+      title: 'Utilities & Leave',
+      subtitle: 'Leave & GPA Calc',
+      icon: Wrench,
+      gradient: 'from-slate-600 to-sky-700',
+    },
+    {
+      id: 'profile',
+      title: 'Smart ID & PIN',
+      subtitle: 'Digital ID Pass',
+      icon: ShieldCheck,
+      gradient: 'from-[#063D3A] to-emerald-600',
+    },
+  ];
 
   const handleCycleTheme = () => {
     if (theme === 'white') setTheme('aurora');
@@ -261,15 +496,22 @@ export const AuroraScholarWorkspace: React.FC = () => {
     else setTheme('white');
   };
 
+  const navigateTo = (tab: ScholarTab) => {
+    setActiveTab(tab);
+    setMobileMoreOpen(false);
+  };
+
   return (
     <div className="min-h-screen relative flex overflow-x-clip">
       <AuroraBackground />
 
       {/* ================================================================= */}
-      {/* DESKTOP FLOATING iOS SCHOLAR SIDEBAR (ZERO ADMIN MODULES)         */}
+      {/* DESKTOP CATEGORIZED COLLAPSIBLE GLASS SIDEBAR (ZERO ADMIN DATA)   */}
       {/* ================================================================= */}
       <aside
-        className="hidden lg:flex fixed top-3 left-3 bottom-3 w-[256px] z-40 flex-col justify-between select-none rounded-[32px] overflow-hidden no-print"
+        className={`hidden lg:flex fixed top-3 left-3 bottom-3 z-40 flex-col justify-between select-none rounded-[32px] overflow-hidden no-print transition-all duration-300 ${
+          sidebarCompact ? 'w-[86px]' : 'w-[262px]'
+        }`}
         style={{
           backgroundColor: 'var(--bg-sidebar)',
           backdropFilter: 'blur(14px) saturate(150%)',
@@ -279,19 +521,61 @@ export const AuroraScholarWorkspace: React.FC = () => {
             '0 18px 42px -10px rgba(0, 0, 0, 0.45), inset 0 1px 1px 0 rgba(255, 255, 255, 0.22)',
         }}
       >
-        {/* Top Crest + Scholar Identity Pod */}
-        <div className="p-4 border-b border-[var(--sidebar-border)] space-y-3">
-          <div className="flex items-center justify-center py-1">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logos/aurora_pathshala_brand.png"
-              alt="Aurora Pathshala"
-              className="h-14 w-auto object-contain filter drop-shadow-[0_4px_14px_rgba(245,158,11,0.35)]"
-            />
+        {/* Top Crest + Collapse Toggle + Scholar Mini-Card */}
+        <div className="p-3.5 border-b border-[var(--sidebar-border)] space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            {!sidebarCompact ? (
+              <div className="flex items-center justify-center flex-1 pl-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/logos/aurora_pathshala_brand.png"
+                  alt="Aurora Pathshala"
+                  className="h-12 w-auto object-contain filter drop-shadow-[0_4px_14px_rgba(245,158,11,0.35)]"
+                />
+              </div>
+            ) : (
+              <div className="w-10 h-10 rounded-2xl overflow-hidden ring-1 ring-amber-400/50 bg-[#000317] mx-auto">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/icon.png"
+                  alt="Aurora Pathshala"
+                  className="w-full h-full object-cover scale-110"
+                />
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setSidebarCompact((v) => !v)}
+              className={`w-7 h-7 rounded-xl bg-white/10 hover:bg-white/20 text-white/80 flex items-center justify-center flex-shrink-0 transition-colors ${
+                sidebarCompact ? 'hidden' : ''
+              }`}
+              title="Compact Sidebar"
+            >
+              <PanelLeftClose className="w-3.5 h-3.5" />
+            </button>
           </div>
 
-          <div className="p-2.5 rounded-2xl bg-black/30 border border-white/10 flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl overflow-hidden border border-cyan-300/50 flex-shrink-0 bg-slate-900">
+          {sidebarCompact && (
+            <button
+              type="button"
+              onClick={() => setSidebarCompact(false)}
+              className="w-full py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white/85 flex items-center justify-center transition-colors"
+              title="Expand Sidebar"
+            >
+              <PanelLeftOpen className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {/* Student Identity Pod */}
+          <button
+            type="button"
+            onClick={() => navigateTo('profile')}
+            className={`w-full p-2 rounded-2xl bg-black/30 hover:bg-black/40 border border-white/10 flex items-center gap-2.5 text-left transition-colors ${
+              sidebarCompact ? 'justify-center' : ''
+            }`}
+            title={`${scholar.name} • ${scholar.admissionNo}`}
+          >
+            <div className="w-9 h-9 rounded-xl overflow-hidden border border-amber-400/60 flex-shrink-0 bg-slate-900">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={scholar.photoUrl}
@@ -299,88 +583,122 @@ export const AuroraScholarWorkspace: React.FC = () => {
                 className="w-full h-full object-cover"
               />
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-black text-white truncate leading-tight">
-                {scholar.name}
-              </p>
-              <p className="text-[10px] font-mono text-cyan-300/90 truncate mt-0.5">
-                {scholar.admissionNo} • Cls {scholar.class} ({scholar.section})
-              </p>
-            </div>
-          </div>
+            {!sidebarCompact && (
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-black text-white truncate leading-tight">
+                  {scholar.name}
+                </p>
+                <p className="text-[10px] font-mono text-cyan-300/90 truncate mt-0.5">
+                  {scholar.admissionNo} • Cls {scholar.class} ({scholar.section})
+                </p>
+              </div>
+            )}
+          </button>
         </div>
 
-        {/* 5 Exclusive Scholar Navigation Pods */}
-        <nav className="flex-1 overflow-y-auto ios-scroll p-3 space-y-1.5">
-          <p className="px-3 pb-1 text-[9.5px] font-black uppercase tracking-widest text-[var(--sidebar-muted)] flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-            <span>AURORA ANNEX</span>
-          </p>
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-2xl text-xs font-bold transition-all ${
-                  isActive
-                    ? `bg-gradient-to-r ${item.accent} text-white shadow-lg ring-1 ring-white/25`
-                    : 'text-[var(--sidebar-text)] hover:bg-white/10'
-                }`}
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <span
-                    className={`w-7 h-7 rounded-xl flex items-center justify-center flex-shrink-0 ${
+        {/* Categorized Scholar Navigation Groups */}
+        <nav className="flex-1 overflow-y-auto ios-scroll p-3 space-y-4">
+          {navGroups.map((group) => (
+            <div key={group.title} className="space-y-1">
+              {!sidebarCompact && (
+                <p className="px-3 pb-0.5 text-[9px] font-black uppercase tracking-widest text-[var(--sidebar-muted)] flex items-center gap-1.5">
+                  <span className={`w-1.5 h-1.5 rounded-full ${group.dotColor}`} />
+                  <span>{group.title}</span>
+                </p>
+              )}
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateTo(item.id)}
+                    title={sidebarCompact ? item.label : undefined}
+                    className={`w-full flex items-center ${
+                      sidebarCompact ? 'justify-center px-1.5 py-2' : 'justify-between px-2.5 py-2'
+                    } rounded-2xl text-xs font-bold transition-all ${
                       isActive
-                        ? 'bg-white/20 text-white'
-                        : 'bg-white/5 border border-white/10 text-[var(--sidebar-muted)]'
+                        ? `bg-gradient-to-r ${item.accent} text-white shadow-lg ring-1 ring-white/25`
+                        : 'text-[var(--sidebar-text)] hover:bg-white/10'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" />
-                  </span>
-                  <span className="truncate">{item.label}</span>
-                </span>
-                {item.badge && item.badge > 0 ? (
-                  <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-black">
-                    {item.badge}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-7 h-7 rounded-xl flex items-center justify-center flex-shrink-0 ${
+                          isActive
+                            ? 'bg-white/20 text-white'
+                            : 'bg-white/5 border border-white/10 text-[var(--sidebar-muted)]'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                      </span>
+                      {!sidebarCompact && <span className="truncate">{item.label}</span>}
+                    </span>
+                    {!sidebarCompact && item.badge !== undefined ? (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[9px] font-black flex-shrink-0 ${
+                          item.badge === 'Due' || item.id === 'notices' || item.id === 'blood'
+                            ? 'bg-rose-500 text-white'
+                            : 'bg-white/15 text-white'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         {/* Bottom School Info + Sign Out */}
         <div className="p-3 border-t border-[var(--sidebar-border)] bg-black/15 space-y-2">
-          <div className="px-3 py-2 rounded-2xl bg-black/30 border border-white/10">
-            <p className="text-[11px] font-black text-white truncate">
-              {activeSchool?.schoolName || schoolSettings.schoolName}
-            </p>
-            <p className="text-[9.5px] font-mono text-emerald-300 flex items-center gap-1.5 mt-0.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              <span>
-                {syncStatus === 'synced' ? 'Cloud Live' : 'Aurora Annex'} • {currentSession}
-              </span>
-            </p>
-          </div>
+          {!sidebarCompact && (
+            <div className="px-3 py-2 rounded-2xl bg-black/30 border border-white/10 flex items-center gap-2.5">
+              {schoolSettings.schoolLogoUrl && (
+                <div className="w-8 h-8 rounded-xl overflow-hidden border border-amber-400/70 flex-shrink-0 bg-slate-900">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={schoolSettings.schoolLogoUrl}
+                    alt={schoolName}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="text-[11px] font-black text-white truncate">{schoolName}</p>
+                <p className="text-[9.5px] font-mono text-emerald-300 flex items-center gap-1.5 mt-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  <span>
+                    {syncStatus === 'synced' ? 'Cloud Live' : 'Scholar OS'} • {currentSession}
+                  </span>
+                </p>
+              </div>
+            </div>
+          )}
 
           <button
             type="button"
             onClick={() => void signOut()}
+            title="Sign Out"
             className="w-full py-2 px-3 rounded-xl text-xs font-bold text-rose-300 hover:bg-rose-500/20 border border-rose-400/25 flex items-center justify-center gap-1.5 transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span>Sign Out</span>
+            {!sidebarCompact && <span>Sign Out</span>}
           </button>
         </div>
       </aside>
 
       {/* ================================================================= */}
-      {/* MAIN CONTENT AREA WITH COLLAPSIBLE DYNAMIC ISLAND TOP HUD         */}
+      {/* MAIN CONTENT VIEWPORT + COLLAPSIBLE DYNAMIC ISLAND TOP HUD        */}
       {/* ================================================================= */}
-      <div className="flex-1 flex flex-col min-h-screen lg:pl-[272px] relative z-10 w-full min-w-0 max-w-full">
+      <div
+        className={`flex-1 flex flex-col min-h-screen relative z-10 w-full min-w-0 max-w-full transition-all duration-300 ${
+          sidebarCompact ? 'lg:pl-[102px]' : 'lg:pl-[278px]'
+        }`}
+      >
         {/* Top Collapsible Scholar HUD */}
         {!hudOpen ? (
           <div className="sticky top-0 z-30 pt-2 pb-1 px-3 flex justify-center pointer-events-none w-full no-print">
@@ -431,6 +749,16 @@ export const AuroraScholarWorkspace: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+                {/* Quick Admit Card Button (Desktop) */}
+                <button
+                  type="button"
+                  onClick={openDefaultAdmitCard}
+                  className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full glass-pill text-[11px] font-bold text-[var(--text-main)] hover:border-[var(--primary)] transition-colors"
+                >
+                  <FileBadge2 className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Admit Card</span>
+                </button>
+
                 {/* Mobile 1-Tap Theme Cycle */}
                 <button
                   type="button"
@@ -490,10 +818,7 @@ export const AuroraScholarWorkspace: React.FC = () => {
                 {/* Notices Shortcut */}
                 <button
                   type="button"
-                  onClick={() => {
-                    setActiveTab('annex');
-                    setAnnexSubTab('notices');
-                  }}
+                  onClick={() => navigateTo('notices')}
                   className="glass-pill relative w-8 h-8 rounded-full flex items-center justify-center text-[var(--text-main)]"
                   title="Campus Notices"
                 >
@@ -532,527 +857,422 @@ export const AuroraScholarWorkspace: React.FC = () => {
 
         {/* MAIN SCHOLAR MODULE VIEWPORT */}
         <main className="flex-1 px-3 pt-2 pb-28 sm:p-6 sm:pb-28 lg:p-8 max-w-[1380px] w-full mx-auto min-w-0 space-y-5">
-          {/* ==================== TAB 1: SCHOLAR HOME ==================== */}
+          {/* ==================== TAB: DASHBOARD HOME ==================== */}
           {activeTab === 'home' && (
             <div className="space-y-5 animate-fade-in">
-              {/* Futuristic Scholar Hero Card */}
-              <div className="rounded-[30px] overflow-hidden border border-sky-400/35 bg-gradient-to-br from-[#051d2e] via-[#08324a] to-[#0a455a] text-white shadow-xl relative">
-                <div className="h-1.5 w-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400" />
-                <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              {/* Royal Emerald & Gold Scholar Hero Card (dark-card-preserve guarantees crisp White Theme contrast!) */}
+              <div className="dark-card-preserve rounded-[30px] overflow-hidden border border-amber-400/35 bg-gradient-to-br from-[#063D3A] via-[#07313B] to-[#05232E] text-white shadow-xl relative">
+                <div className="h-1.5 w-full bg-gradient-to-r from-amber-400 via-emerald-400 to-sky-400" />
+                <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-center gap-4 min-w-0">
-                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border-2 border-cyan-300/60 bg-slate-900 flex-shrink-0 shadow-lg">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={scholar.photoUrl}
-                        alt={scholar.name}
-                        className="w-full h-full object-cover"
-                      />
+                    <div className="relative flex-shrink-0">
+                      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border-2 border-amber-400/80 bg-slate-900 shadow-lg">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={scholar.photoUrl}
+                          alt={scholar.name}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      {schoolSettings.schoolLogoUrl && (
+                        <div className="w-7 h-7 rounded-lg overflow-hidden border border-amber-300 bg-[#063D3A] absolute -bottom-1.5 -right-1.5 shadow-md">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={schoolSettings.schoolLogoUrl}
+                            alt={schoolName}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      )}
                     </div>
-                    <div className="min-w-0 space-y-1">
+                    <div className="min-w-0 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-sky-400/20 text-sky-200 border border-sky-300/40">
-                          {activeSchool?.schoolName || schoolSettings.schoolName}
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-400/20 text-amber-200 border border-amber-300/40">
+                          {schoolName}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400/20 text-emerald-300 border border-emerald-400/35">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400/20 text-emerald-200 border border-emerald-300/40">
                           Session {currentSession}
                         </span>
+                        {!isLinkedRecord && (
+                          <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-sky-400/20 text-sky-200 border border-sky-300/40">
+                            Syncing Class Record
+                          </span>
+                        )}
                       </div>
-                      <h1 className="text-xl sm:text-2xl font-black tracking-tight truncate">
+                      <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white truncate">
                         Welcome, {scholar.name}
                       </h1>
-                      <p className="text-xs font-mono text-sky-100/85 flex flex-wrap items-center gap-x-2">
-                        <span>Class {scholar.class} ({scholar.section})</span>
+                      <p className="text-xs font-mono text-emerald-100/90 flex flex-wrap items-center gap-x-2">
+                        <span>
+                          Class {scholar.class} ({scholar.section})
+                        </span>
                         <span>•</span>
                         <span>Roll #{scholar.roll}</span>
                         <span>•</span>
                         <span>ID: {scholar.admissionNo}</span>
+                        {scholar.bloodGroup && scholar.bloodGroup !== 'Not Set' && (
+                          <>
+                            <span>•</span>
+                            <span className="text-amber-300 font-bold">{scholar.bloodGroup}</span>
+                          </>
+                        )}
                       </p>
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab('annex');
-                      setAnnexSubTab('profile');
-                    }}
-                    className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-black flex items-center justify-center gap-1.5 transition-colors flex-shrink-0"
-                  >
-                    <ShieldCheck className="w-4 h-4 text-cyan-300" />
-                    <span>Open Smart ID Card</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+                    <button
+                      type="button"
+                      onClick={openDefaultAdmitCard}
+                      className="px-4 py-2.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 transition-colors shadow-md"
+                    >
+                      <FileBadge2 className="w-4 h-4" />
+                      <span>Admit Card</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('profile')}
+                      className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-black flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <ShieldCheck className="w-4 h-4 text-cyan-300" />
+                      <span>Smart ID Card</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {/* 4 Futuristic iOS Glass KPI Cards */}
+              {/* 4 Live Student KPI Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="glass-panel rounded-3xl p-4 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigateTo('attendance')}
+                  className="glass-panel rounded-3xl p-4 flex items-center justify-between gap-3 text-left hover:border-emerald-400/60 transition-colors"
+                >
                   <div>
                     <p className="text-[11px] font-bold text-[var(--text-muted)]">My Attendance</p>
                     <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
-                      {avgAttendance > 0 ? `${avgAttendance}%` : '—'}
+                      {attendanceReport.hasRecords ? `${attendanceReport.averagePercent}%` : '—'}
                     </p>
                     <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
-                      {avgAttendance >= 90 ? 'Excellent standing' : 'Session average'}
+                      {attendanceReport.currentStreak > 0
+                        ? `${attendanceReport.currentStreak}-day streak`
+                        : 'Session average'}
                     </p>
                   </div>
                   <ScholarRing
-                    percent={avgAttendance}
+                    percent={attendanceReport.averagePercent}
                     color="#10b981"
-                    label={avgAttendance > 0 ? `${avgAttendance}%` : '—'}
+                    label={attendanceReport.hasRecords ? `${attendanceReport.averagePercent}%` : '—'}
                   />
-                </div>
+                </button>
 
-                <div className="glass-panel rounded-3xl p-4 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigateTo('results')}
+                  className="glass-panel rounded-3xl p-4 flex items-center justify-between gap-3 text-left hover:border-violet-400/60 transition-colors"
+                >
                   <div>
                     <p className="text-[11px] font-bold text-[var(--text-muted)]">Latest GPA</p>
-                    <p className="text-2xl font-black text-sky-600 dark:text-sky-400 mt-0.5">
-                      {gpa}
+                    <p className="text-2xl font-black text-violet-600 dark:text-violet-400 mt-0.5">
+                      {latestResult ? latestResult.gpa : '—'}
                     </p>
                     <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
-                      Grade {letter} • NCTB 5.00
+                      Grade {latestResult ? latestResult.grade : 'N/A'} • NCTB 5.00
                     </p>
                   </div>
                   <ScholarRing
-                    percent={(Number(gpa) / 5) * 100}
-                    color="#0ea5e9"
-                    label={letter}
+                    percent={latestResult ? (Number(latestResult.gpa) / 5) * 100 : 0}
+                    color="#8b5cf6"
+                    label={latestResult ? latestResult.grade : 'N/A'}
                   />
-                </div>
+                </button>
 
-                <div className="glass-panel rounded-3xl p-4 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigateTo('fees')}
+                  className="glass-panel rounded-3xl p-4 flex items-center justify-between gap-3 text-left hover:border-amber-400/60 transition-colors"
+                >
                   <div>
-                    <p className="text-[11px] font-bold text-[var(--text-muted)]">Fees Paid</p>
-                    <p className="text-2xl font-black text-[var(--primary)] mt-0.5">
-                      ৳{scholar.fees.paidAmount.toLocaleString()}
-                    </p>
-                    <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
-                      of ৳{scholar.fees.totalFee.toLocaleString()} total
-                    </p>
-                  </div>
-                  <ScholarRing percent={feePaidPct} color="#14b8a6" label={`${feePaidPct}%`} />
-                </div>
-
-                <div className="glass-panel rounded-3xl p-4 flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-bold text-[var(--text-muted)]">Fee Balance</p>
+                    <p className="text-[11px] font-bold text-[var(--text-muted)]">Fees &amp; Dues</p>
                     <p
                       className={`text-2xl font-black mt-0.5 ${
-                        scholar.fees.balance > 0
+                        !feeSummary.hasBilledFees
+                          ? 'text-[var(--text-main)]'
+                          : feeSummary.balance > 0
                           ? 'text-rose-600 dark:text-rose-400'
                           : 'text-emerald-600 dark:text-emerald-400'
                       }`}
                     >
-                      {scholar.fees.balance > 0
-                        ? `৳${scholar.fees.balance.toLocaleString()}`
-                        : 'Paid'}
+                      {!feeSummary.hasBilledFees
+                        ? '৳0'
+                        : feeSummary.balance > 0
+                        ? `৳${feeSummary.balance.toLocaleString()}`
+                        : 'Cleared'}
                     </p>
                     <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
-                      {scholar.fees.balance > 0 ? 'Payable at school desk' : 'All dues cleared'}
+                      {feeSummary.statusLabel}
                     </p>
                   </div>
-                  <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/35 text-amber-500 flex items-center justify-center flex-shrink-0">
-                    <Receipt className="w-5 h-5" />
+                  <ScholarRing
+                    percent={feeSummary.hasBilledFees ? feeSummary.paidPercent : 0}
+                    color="#f59e0b"
+                    label={feeSummary.hasBilledFees ? `${feeSummary.paidPercent}%` : '—'}
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigateTo('routine')}
+                  className="glass-panel rounded-3xl p-4 flex items-center justify-between gap-3 text-left hover:border-sky-400/60 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-[var(--text-muted)]">Next Exam</p>
+                    <p className="text-xl font-black text-sky-600 dark:text-sky-400 mt-0.5 truncate">
+                      {nextExam
+                        ? nextExam.daysUntil === 0
+                          ? 'Today'
+                          : `${nextExam.daysUntil} Days`
+                        : 'All Clear'}
+                    </p>
+                    <p className="text-[10.5px] text-[var(--text-muted)] mt-0.5 truncate">
+                      {nextExam ? `${nextExam.subjectName} • Rm ${nextExam.room}` : 'No upcoming slot'}
+                    </p>
                   </div>
+                  <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 border border-indigo-400/35 text-indigo-500 flex items-center justify-center flex-shrink-0">
+                    <Clock className="w-5 h-5" />
+                  </div>
+                </button>
+              </div>
+
+              {/* HIGHLIGHTED ACTIVITY VISUAL LAUNCHER (University Portal Clarity × Aurora Glass) */}
+              <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
+                    <GraduationCap className="w-4 h-4 text-[var(--primary)]" />
+                    <span>Highlighted Activity</span>
+                  </h2>
+                  <span className="text-[10.5px] font-bold text-[var(--text-muted)]">
+                    Personal Student Hub • 10 Modules
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                  {highlightedTiles.map((tile) => {
+                    const Icon = tile.icon;
+                    return (
+                      <button
+                        key={tile.id}
+                        type="button"
+                        onClick={() => navigateTo(tile.id)}
+                        className="group relative p-4 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] border border-[var(--border-subtle)] hover:border-[var(--primary)] hover:-translate-y-0.5 active:scale-[0.98] transition-all flex flex-col items-center text-center gap-2.5"
+                      >
+                        {tile.badge !== undefined && (
+                          <span className="absolute top-2.5 right-2.5 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center shadow-sm">
+                            {tile.badge}
+                          </span>
+                        )}
+                        <div
+                          className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${tile.gradient} text-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform`}
+                        >
+                          <Icon className="w-6 h-6" />
+                        </div>
+                        <div className="min-w-0 w-full">
+                          <p className="text-xs font-black text-[var(--text-main)] truncate">
+                            {tile.title}
+                          </p>
+                          <p className="text-[10px] text-[var(--text-muted)] truncate mt-0.5">
+                            {tile.subtitle}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Quick Actions + Filtered Campus Notices */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                {/* Quick Links */}
-                <div className="glass-panel rounded-3xl p-5 space-y-3.5">
+              {/* Campus Circulars (Strictly Student/Parent Filtered) */}
+              <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-3">
+                <div className="flex items-center justify-between">
                   <h2 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
-                    <GraduationCap className="w-4 h-4 text-[var(--primary)]" />
-                    <span>Aurora Annex Quick Dock</span>
+                    <Bell className="w-4 h-4 text-sky-500" />
+                    <span>Campus Circulars</span>
                   </h2>
-                  <div className="grid grid-cols-2 gap-2.5 text-xs">
-                    {[
-                      {
-                        label: 'Attendance Report',
-                        sub: `${avgAttendance}% average`,
-                        tab: 'attendance' as ScholarTab,
-                        cls: 'from-emerald-500/15 to-teal-500/5 border-emerald-400/35 text-emerald-700 dark:text-emerald-300',
-                      },
-                      {
-                        label: 'Exam Results',
-                        sub: `GPA ${gpa} (${letter})`,
-                        tab: 'results' as ScholarTab,
-                        cls: 'from-violet-500/15 to-indigo-500/5 border-violet-400/35 text-violet-700 dark:text-violet-300',
-                      },
-                      {
-                        label: 'Fee Receipts',
-                        sub: `${scholar.feeTransactions.length} records`,
-                        tab: 'fees' as ScholarTab,
-                        cls: 'from-amber-500/15 to-orange-500/5 border-amber-400/35 text-amber-700 dark:text-amber-300',
-                      },
-                      {
-                        label: 'Smart ID & PIN',
-                        sub: 'Aurora Annex',
-                        tab: 'annex' as ScholarTab,
-                        cls: 'from-sky-500/15 to-cyan-500/5 border-sky-400/35 text-sky-700 dark:text-sky-300',
-                      },
-                    ].map((card) => (
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('notices')}
+                    className="text-[11px] font-bold text-[var(--primary)] hover:underline"
+                  >
+                    View all ({scholarNotices.length}) →
+                  </button>
+                </div>
+
+                {scholarNotices.length === 0 ? (
+                  <p className="text-xs text-[var(--text-muted)] py-4 text-center">
+                    No active notices for students right now.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                    {scholarNotices.slice(0, 4).map((n) => (
                       <button
-                        key={card.label}
+                        key={n.id}
                         type="button"
-                        onClick={() => setActiveTab(card.tab)}
-                        className={`p-3.5 rounded-2xl border bg-gradient-to-br text-left hover:scale-[1.02] active:scale-[0.98] transition-transform ${card.cls}`}
+                        onClick={() => {
+                          markNoticeRead(n.id);
+                          navigateTo('notices');
+                        }}
+                        className="w-full text-left p-3.5 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] border border-[var(--border-subtle)] hover:border-[var(--primary)] transition-colors"
                       >
-                        <p className="font-black text-[var(--text-main)]">{card.label}</p>
-                        <p className="text-[10.5px] opacity-85 mt-0.5">{card.sub}</p>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-bold text-[var(--text-main)] truncate">{n.title}</p>
+                          <span className="text-[10px] font-mono text-[var(--text-muted)] flex-shrink-0">
+                            {n.date}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[var(--text-muted)] line-clamp-1 mt-1">
+                          {n.content}
+                        </p>
                       </button>
                     ))}
                   </div>
-                </div>
-
-                {/* Filtered Student & Parent Notices */}
-                <div className="glass-panel rounded-3xl p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
-                      <Bell className="w-4 h-4 text-sky-500" />
-                      <span>Campus Circulars</span>
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('annex');
-                        setAnnexSubTab('notices');
-                      }}
-                      className="text-[11px] font-bold text-[var(--primary)] hover:underline"
-                    >
-                      View all →
-                    </button>
-                  </div>
-                  <div className="space-y-2 text-xs">
-                    {scholarNotices.length === 0 ? (
-                      <p className="text-[var(--text-muted)] text-xs py-4 text-center">
-                        No active notices for students right now.
-                      </p>
-                    ) : (
-                      scholarNotices.slice(0, 3).map((n) => (
-                        <button
-                          key={n.id}
-                          type="button"
-                          onClick={() => {
-                            markNoticeRead(n.id);
-                            setActiveTab('annex');
-                            setAnnexSubTab('notices');
-                          }}
-                          className="w-full text-left p-3 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--border-subtle)] hover:border-[var(--primary)] transition-colors"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="font-bold text-[var(--text-main)] truncate">{n.title}</p>
-                            <span className="text-[10px] font-mono text-[var(--text-muted)] flex-shrink-0">
-                              {n.date}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-[var(--text-muted)] line-clamp-1 mt-0.5">
-                            {n.content}
-                          </p>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </div>
+                )}
               </div>
             </div>
           )}
 
-          {/* ==================== TAB 2: MY ATTENDANCE ==================== */}
+          {/* ==================== DEDICATED FEATURE TABS ==================== */}
+          {activeTab === 'subjects' && (
+            <ScholarSubjectsTab
+              scholar={scholar}
+              subjects={scholarSubjects}
+              currentSession={currentSession}
+            />
+          )}
+
+          {activeTab === 'routine' && (
+            <ScholarRoutineTab
+              scholar={scholar}
+              exams={exams}
+              routinesByExam={routinesByExam}
+              upcomingExams={upcomingExams}
+              onOpenAdmitCard={(exam, slots) =>
+                setAdmitModalState({ open: true, exam, slots })
+              }
+            />
+          )}
+
           {activeTab === 'attendance' && (
-            <div className="space-y-5 animate-fade-in">
-              <div className="glass-panel rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-lg font-black text-[var(--text-main)] flex items-center gap-2">
-                    <CalendarCheck className="w-5 h-5 text-emerald-500" />
-                    <span>My Attendance Record — {scholar.name}</span>
-                  </h2>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                    Personal monthly attendance analytics for Class {scholar.class} ({scholar.section})
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <ScholarRing
-                    percent={avgAttendance}
-                    color="#10b981"
-                    label={avgAttendance > 0 ? `${avgAttendance}%` : '—'}
-                  />
-                  <div>
-                    <p className="text-xs font-black text-[var(--text-main)]">
-                      {avgAttendance >= 90 ? 'Excellent Attendance' : 'Session Average'}
-                    </p>
-                    <p className="text-[11px] text-[var(--text-muted)]">Session {currentSession}</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-3.5">
-                <h3 className="text-sm font-black text-[var(--text-main)]">Monthly Breakdown</h3>
-                {(scholar.attendanceMonthly || []).length === 0 ? (
-                  <p className="text-xs text-[var(--text-muted)] py-6 text-center">
-                    Monthly attendance data will appear here as classes are recorded.
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {scholar.attendanceMonthly.map((m) => (
-                      <div
-                        key={m.month}
-                        className="p-4 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--border-subtle)] space-y-2"
-                      >
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold text-[var(--text-main)]">{m.month}</span>
-                          <span className="font-mono font-black text-emerald-600 dark:text-emerald-400">
-                            {m.percentage}%
-                          </span>
-                        </div>
-                        <div className="h-2 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400"
-                            style={{ width: `${Math.min(100, m.percentage)}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
+            <ScholarAttendanceTab
+              scholar={scholar}
+              attendance={attendanceReport}
+              calendarEvents={calendarEvents}
+              currentSession={currentSession}
+            />
           )}
 
-          {/* ==================== TAB 3: EXAMS & RESULTS ==================== */}
           {activeTab === 'results' && (
-            <div className="space-y-5 animate-fade-in">
-              <div className="glass-panel rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-lg font-black text-[var(--text-main)] flex items-center gap-2">
-                    <Award className="w-5 h-5 text-violet-500" />
-                    <span>My Academic Results &amp; Transcript</span>
-                  </h2>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                    {scholar.name} • Roll #{scholar.roll} • Class {scholar.class} ({scholar.section})
-                  </p>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <span className="px-3.5 py-1.5 rounded-full text-xs font-black bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/35">
-                    GPA {gpa} / 5.00 ({letter})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="px-4 py-1.5 rounded-full text-xs font-bold bg-[var(--primary)] text-white flex items-center gap-1.5 shadow-sm no-print"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>Print Result</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-3">
-                <h3 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-[var(--primary)]" />
-                  <span>Subject-Wise Marks</span>
-                </h3>
-                {(scholar.assignedSubjects || []).length === 0 ? (
-                  <p className="text-xs text-[var(--text-muted)] py-6 text-center">
-                    Published subject marks will appear here after exam grading.
-                  </p>
-                ) : (
-                  <div className="space-y-2.5">
-                    {scholar.assignedSubjects.map((sub) => {
-                      const pct =
-                        typeof sub.percentage === 'number'
-                          ? sub.percentage
-                          : typeof sub.obtainedMarks === 'number' && sub.maxMarks > 0
-                          ? Math.round((sub.obtainedMarks / sub.maxMarks) * 100)
-                          : 0;
-                      return (
-                        <div
-                          key={sub.id}
-                          className="p-3.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--border-subtle)] space-y-2"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div>
-                              <p className="font-black text-[var(--text-main)]">{sub.name}</p>
-                              <p className="text-[10.5px] text-[var(--text-muted)]">
-                                {sub.code} • Instructor: {sub.teacher}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono font-black text-[var(--text-main)]">
-                                {sub.obtainedMarks ?? '—'} / {sub.maxMarks}
-                              </span>
-                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-400/35">
-                                {sub.grade || 'A+'}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-gradient-to-r from-sky-500 to-violet-500"
-                              style={{ width: `${Math.min(100, pct)}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
+            <ScholarResultsTab
+              scholar={scholar}
+              resultSheets={resultSheets}
+              schoolCode={schoolCode}
+              schoolName={schoolName}
+            />
           )}
 
-          {/* ==================== TAB 4: MY FEES & RECEIPTS ==================== */}
-          {activeTab === 'fees' && (
-            <div className="space-y-5 animate-fade-in">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="glass-panel rounded-3xl p-5">
-                  <p className="text-[11px] font-bold text-[var(--text-muted)] uppercase">
-                    Total Session Fee
-                  </p>
-                  <p className="text-2xl font-black text-[var(--text-main)] mt-1">
-                    ৳{scholar.fees.totalFee.toLocaleString()}
-                  </p>
-                </div>
-                <div className="glass-panel rounded-3xl p-5 border-emerald-400/30">
-                  <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase">
-                    Paid Amount
-                  </p>
-                  <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
-                    ৳{scholar.fees.paidAmount.toLocaleString()}
-                  </p>
-                </div>
-                <div className="glass-panel rounded-3xl p-5 border-rose-400/30">
-                  <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 uppercase">
-                    Remaining Balance
-                  </p>
-                  <p className="text-2xl font-black text-rose-600 dark:text-rose-400 mt-1">
-                    ৳{scholar.fees.balance.toLocaleString()}
-                  </p>
-                </div>
-              </div>
-
-              <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-3.5">
-                <h3 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
-                  <Receipt className="w-4 h-4 text-[var(--primary)]" />
-                  <span>My Payment Receipts</span>
-                </h3>
-                {(scholar.feeTransactions || []).length === 0 ? (
-                  <p className="text-xs text-[var(--text-muted)] py-6 text-center">
-                    No fee payment receipts recorded yet for this session.
-                  </p>
-                ) : (
-                  <div className="space-y-2.5 text-xs">
-                    {scholar.feeTransactions.map((tx) => (
-                      <div
-                        key={tx.id}
-                        className="p-3.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3"
-                      >
-                        <div>
-                          <p className="font-black text-[var(--text-main)]">{tx.feeType}</p>
-                          <p className="text-[10.5px] font-mono text-[var(--text-muted)] mt-0.5">
-                            Receipt: {tx.receiptNo} • {tx.date} • {tx.mode}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">
-                            ৳{tx.paid.toLocaleString()}
-                          </span>
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-400/35">
-                            {tx.status}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
+          {(activeTab === 'fees' || activeTab === 'receipts') && (
+            <ScholarFeesTab
+              feeSummary={feeSummary}
+              initialSection={activeTab === 'receipts' ? 'receipts' : 'fees'}
+              onSelectReceipt={(tx) => setSelectedReceiptTx(tx)}
+            />
           )}
 
-          {/* ==================== TAB 5: NOTICES & AURORA ANNEX ==================== */}
-          {activeTab === 'annex' && (
-            <div className="space-y-5 animate-fade-in">
-              <div className="glass-panel rounded-2xl p-1.5 flex items-center gap-1.5 max-w-md no-print">
-                <button
-                  type="button"
-                  onClick={() => setAnnexSubTab('profile')}
-                  className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                    annexSubTab === 'profile'
-                      ? 'bg-[var(--primary)] text-white shadow-sm'
-                      : 'text-[var(--text-muted)]'
-                  }`}
-                >
-                  <UserCircle2 className="w-3.5 h-3.5" />
-                  <span>Aurora Annex &amp; ID</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAnnexSubTab('notices')}
-                  className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                    annexSubTab === 'notices'
-                      ? 'bg-sky-500 text-white shadow-sm'
-                      : 'text-[var(--text-muted)]'
-                  }`}
-                >
-                  <Bell className="w-3.5 h-3.5" />
-                  <span>Campus Notices ({scholarNotices.length})</span>
-                </button>
-              </div>
+          {activeTab === 'blood' && (
+            <ScholarBloodSearchTab
+              scholar={scholar}
+              bloodStats={bloodStats}
+              schoolSettings={schoolSettings}
+              schoolName={schoolName}
+            />
+          )}
 
-              {annexSubTab === 'profile' ? (
-                <AuroraAnnexView initialTab="profile" />
-              ) : (
-                <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-3">
-                  <h2 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
-                    <Bell className="w-4 h-4 text-sky-500" />
-                    <span>Official Notices for Students &amp; Parents</span>
-                  </h2>
-                  {scholarNotices.length === 0 ? (
-                    <p className="text-xs text-[var(--text-muted)] py-6 text-center">
-                      No active campus notices right now.
-                    </p>
-                  ) : (
-                    <div className="space-y-2.5 text-xs">
-                      {scholarNotices.map((n) => (
-                        <div
-                          key={n.id}
-                          onClick={() => markNoticeRead(n.id)}
-                          className={`p-4 rounded-2xl border cursor-pointer transition-colors ${
-                            !n.isRead
-                              ? 'bg-sky-500/[0.08] border-sky-400/35'
-                              : 'bg-black/[0.03] dark:bg-white/[0.04] border-[var(--border-subtle)]'
-                          }`}
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="font-black text-[var(--text-main)] flex items-center gap-1.5">
-                              {!n.isRead ? (
-                                <Clock className="w-3.5 h-3.5 text-sky-500" />
-                              ) : (
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                              )}
-                              <span>{n.title}</span>
-                            </p>
-                            <span className="text-[10px] font-mono text-[var(--text-muted)]">
-                              {n.date} • {n.targetRole}
-                            </span>
-                          </div>
-                          <p className="text-[11.5px] text-[var(--text-muted)] mt-1.5 leading-relaxed">
-                            {n.content}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
+          {activeTab === 'library' && (
+            <ScholarLibraryTab
+              scholar={scholar}
+              subjects={scholarSubjects}
+              schoolCode={schoolCode}
+            />
+          )}
+
+          {activeTab === 'utilities' && (
+            <ScholarUtilitiesTab
+              scholar={scholar}
+              subjects={scholarSubjects}
+              leaves={leaves}
+              onAddLeave={handleAddLeave}
+              onDeleteLeave={handleDeleteLeave}
+            />
+          )}
+
+          {activeTab === 'notices' && (
+            <ScholarNoticesTab notices={scholarNotices} onMarkRead={markNoticeRead} />
+          )}
+
+          {activeTab === 'profile' && (
+            <div className="animate-fade-in">
+              <AuroraAnnexView initialTab="profile" />
             </div>
           )}
         </main>
       </div>
 
       {/* ================================================================= */}
-      {/* MOBILE-ONLY FLOATING COLORFUL iOS GLASS BOTTOM DOCK               */}
+      {/* MOBILE FLOATING iOS GLASS BOTTOM DOCK + MORE LAUNCHER SHEET       */}
       {/* ================================================================= */}
+      {mobileMoreOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden bg-slate-950/60 backdrop-blur-sm flex items-end p-3 no-print"
+          onClick={() => setMobileMoreOpen(false)}
+        >
+          <div
+            className="w-full glass-panel rounded-[28px] p-5 space-y-4 shadow-2xl mb-16"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black text-[var(--text-main)]">All Student Services</h3>
+              <button
+                type="button"
+                onClick={() => setMobileMoreOpen(false)}
+                className="w-8 h-8 rounded-full glass-pill flex items-center justify-center text-[var(--text-main)]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2.5">
+              {highlightedTiles.map((tile) => {
+                const Icon = tile.icon;
+                return (
+                  <button
+                    key={tile.id}
+                    type="button"
+                    onClick={() => navigateTo(tile.id)}
+                    className="p-3 rounded-2xl bg-black/[0.03] dark:bg-white/[0.05] border border-[var(--border-subtle)] flex flex-col items-center gap-1.5 text-center"
+                  >
+                    <div
+                      className={`w-9 h-9 rounded-xl bg-gradient-to-br ${tile.gradient} text-white flex items-center justify-center`}
+                    >
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <span className="text-[10px] font-bold text-[var(--text-main)] leading-tight">
+                      {tile.title}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       <nav
         aria-label="Scholar mobile navigation"
         className="fixed bottom-3 left-3 right-3 z-50 lg:hidden no-print"
@@ -1060,36 +1280,72 @@ export const AuroraScholarWorkspace: React.FC = () => {
       >
         <div className="mobile-glass-dock rounded-[28px] px-2 py-1.5 flex items-center justify-between gap-1 relative overflow-hidden">
           <div className="absolute top-0 left-5 right-5 h-[1.5px] bg-gradient-to-r from-sky-400/60 via-emerald-400/65 to-amber-400/60 pointer-events-none" />
-          {navItems.map((item) => {
+          {(
+            [
+              { id: 'home', short: 'Home', icon: LayoutDashboard },
+              { id: 'attendance', short: 'Attend', icon: CalendarCheck },
+              { id: 'results', short: 'Results', icon: Award },
+              { id: 'fees', short: 'Fees', icon: CreditCard },
+            ] as const
+          ).map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => navigateTo(item.id)}
                 className={`relative flex-1 py-1.5 px-1 rounded-[22px] flex flex-col items-center justify-center gap-0.5 border transition-all active:scale-95 ${
                   isActive
                     ? 'bg-sky-500/20 text-sky-600 dark:text-sky-300 border-sky-400/50 shadow-sm'
                     : 'border-transparent text-[var(--text-muted)]'
                 }`}
               >
-                <div className="relative">
-                  <Icon className="w-[18px] h-[18px]" />
-                  {item.badge && item.badge > 0 ? (
-                    <span className="absolute -top-1 -right-2 min-w-[14px] h-3.5 px-1 rounded-full bg-rose-500 text-white text-[8px] font-black flex items-center justify-center">
-                      {item.badge}
-                    </span>
-                  ) : null}
-                </div>
+                <Icon className="w-[18px] h-[18px]" />
                 <span className="text-[9.5px] font-extrabold tracking-tight leading-none">
                   {item.short}
                 </span>
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setMobileMoreOpen((v) => !v)}
+            className={`relative flex-1 py-1.5 px-1 rounded-[22px] flex flex-col items-center justify-center gap-0.5 border transition-all active:scale-95 ${
+              mobileMoreOpen
+                ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border-emerald-400/50 shadow-sm'
+                : 'border-transparent text-[var(--text-muted)]'
+            }`}
+          >
+            <Grid className="w-[18px] h-[18px]" />
+            <span className="text-[9.5px] font-extrabold tracking-tight leading-none">Apps</span>
+          </button>
         </div>
       </nav>
+
+      {/* PRINTABLE OFFICIAL QR-VERIFIED ADMIT CARD MODAL */}
+      <ScholarAdmitCardModal
+        open={admitModalState.open}
+        onClose={() => setAdmitModalState((prev) => ({ ...prev, open: false }))}
+        scholar={scholar}
+        schoolSettings={schoolSettings}
+        schoolCode={schoolCode}
+        schoolName={schoolName}
+        currentSession={currentSession}
+        exam={admitModalState.exam}
+        routineSlots={admitModalState.slots}
+      />
+
+      {/* PRINTABLE OFFICIAL QR-VERIFIED MONEY RECEIPT MODAL */}
+      <ScholarFeeReceiptModal
+        transaction={selectedReceiptTx}
+        onClose={() => setSelectedReceiptTx(null)}
+        scholar={scholar}
+        schoolSettings={schoolSettings}
+        schoolCode={schoolCode}
+        schoolName={schoolName}
+        currentSession={currentSession}
+      />
     </div>
   );
 };

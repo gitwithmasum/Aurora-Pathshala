@@ -254,9 +254,15 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({ initialTab }) 
 
   const linkedStudentDefault = useMemo(() => {
     if (activeSchool?.linkedAdmissionNo) {
-      const match = students.find(
-        (s) => s.admissionNo.toLowerCase() === activeSchool.linkedAdmissionNo?.toLowerCase()
-      );
+      const targetRaw = activeSchool.linkedAdmissionNo.trim().toLowerCase();
+      const targetNorm = targetRaw.replace(/[^a-z0-9]/g, '');
+      const match =
+        students.find((s) => (s.admissionNo || '').trim().toLowerCase() === targetRaw) ||
+        (targetNorm
+          ? students.find(
+              (s) => (s.admissionNo || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '') === targetNorm
+            )
+          : undefined);
       if (match) return match;
     }
     if (isRealStudentLogin) {
