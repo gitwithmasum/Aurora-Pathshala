@@ -43,6 +43,7 @@ import {
   compressImageFile,
 } from './admin-store';
 import { RolesPermissionsTab } from './RolesPermissionsTab';
+import { CloudPortalAccountsPanel } from './CloudPortalAccountsPanel';
 import { ClassesCalendarTab } from './ClassesCalendarTab';
 import { PrintGatewaysTab } from './PrintGatewaysTab';
 import { BackupAuditTab } from './BackupAuditTab';
@@ -1076,19 +1077,35 @@ export const SchoolSettingsView: React.FC = () => {
       )}
 
       {/* ================================================================== */}
-      {/* TAB 2: ROLES & PERMISSIONS (RBAC)                                  */}
+      {/* TAB 2: ROLES, PORTAL ACCOUNTS & PERMISSIONS (RBAC)                 */}
       {/* ================================================================== */}
       {activeTab === 'roles' && (
-        <RolesPermissionsTab
-          roles={adminConfig.roles}
-          onUpdateRoles={(nextRoles, detail) =>
-            setAdminConfig((prev) => ({
-              ...prev,
-              roles: nextRoles,
-              auditLogs: appendAudit('Security', 'info', 'Role Permission Updated', detail, prev.auditLogs),
-            }))
-          }
-        />
+        <div className="space-y-6">
+          <CloudPortalAccountsPanel
+            onAuditLog={(action, detail, severity = 'info') =>
+              setAdminConfig((prev) => ({
+                ...prev,
+                auditLogs: appendAudit('Security', severity, action, detail, prev.auditLogs),
+              }))
+            }
+          />
+          <RolesPermissionsTab
+            roles={adminConfig.roles}
+            onUpdateRoles={(nextRoles, detail) =>
+              setAdminConfig((prev) => ({
+                ...prev,
+                roles: nextRoles,
+                auditLogs: appendAudit(
+                  'Security',
+                  'info',
+                  'Role Permission Updated',
+                  detail,
+                  prev.auditLogs
+                ),
+              }))
+            }
+          />
+        </div>
       )}
 
       {/* ================================================================== */}
