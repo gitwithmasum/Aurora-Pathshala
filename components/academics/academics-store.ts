@@ -11,6 +11,80 @@ export type AttendanceLedger = Record<string, AttendanceStatus>;
 
 export type ExamPaperType = 'Written + MCQ' | 'Written' | 'MCQ' | 'Practical';
 
+export type RoutineDay =
+  | 'Sunday'
+  | 'Monday'
+  | 'Tuesday'
+  | 'Wednesday'
+  | 'Thursday'
+  | 'Saturday';
+
+export const ROUTINE_DAYS: RoutineDay[] = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Saturday',
+];
+
+export const ROUTINE_PERIOD_PRESETS: {
+  label: string;
+  startTime: string;
+  endTime: string;
+}[] = [
+  { label: '1st Period', startTime: '08:30 AM', endTime: '09:15 AM' },
+  { label: '2nd Period', startTime: '09:15 AM', endTime: '10:00 AM' },
+  { label: '3rd Period', startTime: '10:00 AM', endTime: '10:45 AM' },
+  { label: '4th Period', startTime: '11:15 AM', endTime: '12:00 PM' },
+  { label: '5th Period', startTime: '12:00 PM', endTime: '12:45 PM' },
+  { label: '6th Period', startTime: '12:45 PM', endTime: '01:30 PM' },
+  { label: '7th Period', startTime: '01:30 PM', endTime: '02:15 PM' },
+];
+
+export interface WeeklyClassRoutineSlot {
+  id: string;
+  day: RoutineDay;
+  periodLabel: string;
+  startTime: string;
+  endTime: string;
+  className: string;
+  subject: string;
+  teacherName: string;
+  teacherEmail?: string;
+  room?: string;
+  source: 'admin' | 'teacher';
+  note?: string;
+}
+
+export function getTodayRoutineDay(): RoutineDay {
+  const idx = new Date().getDay();
+  const map: Record<number, RoutineDay> = {
+    0: 'Sunday',
+    1: 'Monday',
+    2: 'Tuesday',
+    3: 'Wednesday',
+    4: 'Thursday',
+    5: 'Sunday', // Friday weekend -> default preview to Sunday
+    6: 'Saturday',
+  };
+  return map[idx] || 'Sunday';
+}
+
+export function matchesTeacherRoutineSlot(
+  slot: WeeklyClassRoutineSlot,
+  teacherName?: string,
+  teacherEmail?: string
+): boolean {
+  const email = (teacherEmail || '').trim().toLowerCase();
+  const slotEmail = (slot.teacherEmail || '').trim().toLowerCase();
+  if (email && slotEmail && email === slotEmail) return true;
+  const name = (teacherName || '').trim().toLowerCase();
+  const slotName = (slot.teacherName || '').trim().toLowerCase();
+  if (!name || !slotName) return false;
+  return slotName === name || slotName.includes(name) || name.includes(slotName);
+}
+
 export interface ExamRoutineSlot {
   id: string;
   examId: string;
@@ -47,6 +121,7 @@ export interface AcademicsBundle {
   attendance: AttendanceLedger;
   exams: ExamRecord[];
   examRoutines: ExamRoutineSlot[];
+  weeklyRoutines: WeeklyClassRoutineSlot[];
   subjects: CurriculumSubject[];
   classSubjectMap: ClassSubjectMap;
   marks: MarksLedger;
@@ -270,6 +345,7 @@ export function getDefaultAcademicsBundle(): AcademicsBundle {
     attendance: {},
     exams: sampleExamsList,
     examRoutines: DEFAULT_EXAM_ROUTINES,
+    weeklyRoutines: [],
     subjects: DEFAULT_SUBJECTS,
     classSubjectMap: DEFAULT_CLASS_SUBJECT_MAP,
     marks: DEFAULT_MARKS,
@@ -287,6 +363,7 @@ export function loadAcademicsBundle(): AcademicsBundle {
       attendance: parsed.attendance && typeof parsed.attendance === 'object' ? parsed.attendance : defaults.attendance,
       exams: Array.isArray(parsed.exams) && parsed.exams.length > 0 ? parsed.exams : defaults.exams,
       examRoutines: Array.isArray(parsed.examRoutines) ? parsed.examRoutines : defaults.examRoutines,
+      weeklyRoutines: Array.isArray(parsed.weeklyRoutines) ? parsed.weeklyRoutines : defaults.weeklyRoutines,
       subjects: Array.isArray(parsed.subjects) && parsed.subjects.length > 0 ? parsed.subjects : defaults.subjects,
       classSubjectMap:
         parsed.classSubjectMap && typeof parsed.classSubjectMap === 'object'

@@ -242,10 +242,40 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    const normOwnClass = (ownStudent?.class || '').trim().toLowerCase();
+    const safeWeeklyRoutines = Array.isArray(rawAcademics?.weeklyRoutines)
+      ? rawAcademics!.weeklyRoutines
+          .filter((slot) => {
+            if (!slot || typeof slot !== 'object' || !normOwnClass) return false;
+            const sc = String(slot.className || '').trim().toLowerCase();
+            return (
+              sc === normOwnClass ||
+              sc === `class ${normOwnClass}` ||
+              sc.startsWith(`class ${normOwnClass} `) ||
+              sc.startsWith(`class ${normOwnClass}(`) ||
+              sc.startsWith(`${normOwnClass} `) ||
+              sc.startsWith(`${normOwnClass}(`)
+            );
+          })
+          .map((slot) => ({
+            id: slot.id,
+            day: slot.day,
+            periodLabel: slot.periodLabel,
+            startTime: slot.startTime,
+            endTime: slot.endTime,
+            className: slot.className,
+            subject: slot.subject,
+            teacherName: slot.teacherName,
+            room: slot.room,
+            source: slot.source,
+          }))
+      : [];
+
     const safeAcademics: Partial<AcademicsBundle> = {
       attendance: ownAttendance,
       exams: Array.isArray(rawAcademics?.exams) ? rawAcademics!.exams : [],
       examRoutines: Array.isArray(rawAcademics?.examRoutines) ? rawAcademics!.examRoutines : [],
+      weeklyRoutines: safeWeeklyRoutines,
       subjects: Array.isArray(rawAcademics?.subjects) ? rawAcademics!.subjects : [],
       classSubjectMap:
         rawAcademics?.classSubjectMap && typeof rawAcademics.classSubjectMap === 'object'

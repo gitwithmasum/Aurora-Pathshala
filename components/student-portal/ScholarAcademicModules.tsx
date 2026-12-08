@@ -30,7 +30,13 @@ import {
   Award,
 } from 'lucide-react';
 import { ExamRecord, SchoolSettings, Student } from '@/types';
-import { AttendanceStatus, ExamRoutineSlot } from '@/components/academics/academics-store';
+import {
+  AttendanceStatus,
+  ExamRoutineSlot,
+  WeeklyClassRoutineSlot,
+  loadAcademicsBundle,
+} from '@/components/academics/academics-store';
+import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
 import {
   ExecutiveReportCard,
   ExecutiveReportRow,
@@ -432,6 +438,34 @@ export const ScholarRoutineTab: React.FC<{
     return WEEK_DAYS[dayIdx] || 'Sunday';
   }, []);
   const [selectedDay, setSelectedDay] = useState<string>(todayName);
+  const [liveWeeklySlots, setLiveWeeklySlots] = useState<WeeklyClassRoutineSlot[]>([]);
+
+  useEffect(() => {
+    const syncWeekly = () => {
+      const b = loadAcademicsBundle();
+      setLiveWeeklySlots(b.weeklyRoutines || []);
+    };
+    syncWeekly();
+    return onCloudModuleSync('academics', syncWeekly);
+  }, []);
+
+  const officialClassSlotsForSelectedDay = useMemo(() => {
+    const normClass = (scholar.class || '').trim().toLowerCase();
+    return liveWeeklySlots
+      .filter((slot) => {
+        if (slot.day !== selectedDay) return false;
+        const sc = slot.className.trim().toLowerCase();
+        return (
+          sc === normClass ||
+          sc === `class ${normClass}` ||
+          sc.startsWith(`class ${normClass} `) ||
+          sc.startsWith(`class ${normClass}(`) ||
+          sc.startsWith(`${normClass} `) ||
+          sc.startsWith(`${normClass}(`)
+        );
+      })
+      .sort((a, b) => a.periodLabel.localeCompare(b.periodLabel, undefined, { numeric: true }));
+  }, [liveWeeklySlots, scholar.class, selectedDay]);
 
   const checklistKey = `aurora-scholar-exam-checklist::${(schoolCode || 'SCHOOL')
     .trim()
@@ -666,42 +700,73 @@ export const ScholarRoutineTab: React.FC<{
           </div>
 
           <div className="space-y-2.5">
-            {(weeklySchedule[selectedDay] || []).map((slot) =>
-              slot.isBreak ? (
+            {officialClassSlotsForSelectedDay.length > 0 ? (
+              officialClassSlotsForSelectedDay.map((slot) => (
                 <div
-                  key={slot.period}
-                  className="py-2.5 px-4 rounded-2xl bg-amber-500/10 border border-amber-400/30 text-center text-xs font-black text-amber-700 dark:text-amber-300"
-                >
-                  ☕ {slot.period} • {slot.time}
-                </div>
-              ) : (
-                <div
-                  key={slot.period}
-                  className="p-3.5 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3"
+                  key={slot.id}
+                  className="p-3.5 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] border border-emerald-400/30 flex flex-wrap items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/30 text-[11px] font-mono font-black text-sky-700 dark:text-sky-300 min-w-[92px] text-center">
-                      {slot.period}
+                    <span className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-mono font-black text-emerald-700 dark:text-emerald-300 min-w-[92px] text-center">
+                      {slot.periodLabel}
                     </span>
                     <div>
-                      <p className="text-xs font-black text-[var(--text-main)]">
-                        {slot.subject ? slot.subject.name : 'General Study / Homeroom'}
-                        {slot.subject && (
-                          <span className="font-mono text-[10.5px] text-[var(--text-muted)] ml-1.5">
-                            ({slot.subject.code})
-                          </span>
-                        )}
+                      <p className="text-xs font-black text-[var(--text-main)] flex flex-wrap items-center gap-1.5">
+                        <span>{slot.subject}</span>
+                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                          Official Schedule
+                        </span>
                       </p>
                       <p className="text-[11px] text-[var(--text-muted)]">
-                        {slot.subject ? `Instructor: ${slot.subject.teacherName}` : 'Class Activity'}
+                        Instructor: {slot.teacherName}
+                        {slot.room ? ` • ${slot.room}` : ''}
                       </p>
                     </div>
                   </div>
                   <span className="text-[11px] font-mono font-bold text-[var(--text-muted)] flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-sky-500" />
-                    {slot.time}
+                    <Clock className="w-3.5 h-3.5 text-emerald-500" />
+                    {slot.startTime} – {slot.endTime}
                   </span>
                 </div>
+              ))
+            ) : (
+              (weeklySchedule[selectedDay] || []).map((slot) =>
+                slot.isBreak ? (
+                  <div
+                    key={slot.period}
+                    className="py-2.5 px-4 rounded-2xl bg-amber-500/10 border border-amber-400/30 text-center text-xs font-black text-amber-700 dark:text-amber-300"
+                  >
+                    ☕ {slot.period} • {slot.time}
+                  </div>
+                ) : (
+                  <div
+                    key={slot.period}
+                    className="p-3.5 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/30 text-[11px] font-mono font-black text-sky-700 dark:text-sky-300 min-w-[92px] text-center">
+                        {slot.period}
+                      </span>
+                      <div>
+                        <p className="text-xs font-black text-[var(--text-main)]">
+                          {slot.subject ? slot.subject.name : 'General Study / Homeroom'}
+                          {slot.subject && (
+                            <span className="font-mono text-[10.5px] text-[var(--text-muted)] ml-1.5">
+                              ({slot.subject.code})
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          {slot.subject ? `Instructor: ${slot.subject.teacherName}` : 'Class Activity'}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-mono font-bold text-[var(--text-muted)] flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-sky-500" />
+                      {slot.time}
+                    </span>
+                  </div>
+                )
               )
             )}
           </div>

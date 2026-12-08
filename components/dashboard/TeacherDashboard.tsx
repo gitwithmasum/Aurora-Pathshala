@@ -20,7 +20,9 @@ import { useAcademic } from '@/lib/academic-context';
 import {
   AcademicsBundle,
   getDefaultAcademicsBundle,
+  getTodayRoutineDay,
   loadAcademicsBundle,
+  matchesTeacherRoutineSlot,
 } from '@/components/academics/academics-store';
 import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
 
@@ -61,6 +63,19 @@ export const TeacherDashboard: React.FC = () => {
         year: 'numeric',
       }),
     []
+  );
+
+  const todayRoutineDay = useMemo(() => getTodayRoutineDay(), []);
+  const todayTeachingSlots = useMemo(
+    () =>
+      (academics.weeklyRoutines || [])
+        .filter(
+          (slot) =>
+            slot.day === todayRoutineDay &&
+            matchesTeacherRoutineSlot(slot, currentUser.name, currentUser.email)
+        )
+        .sort((a, b) => a.periodLabel.localeCompare(b.periodLabel, undefined, { numeric: true })),
+    [academics.weeklyRoutines, todayRoutineDay, currentUser.name, currentUser.email]
   );
 
   const activeStudents = useMemo(
@@ -450,6 +465,73 @@ export const TeacherDashboard: React.FC = () => {
             </div>
           )}
         </div>
+      </div>
+
+      {/* 4B. TODAY'S TEACHING SCHEDULE (Synced with Admin Master + Teacher Manual Routine) */}
+      <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
+              <Clock className="w-4 h-4 text-sky-500" />
+              <span>Today&apos;s Class Routine ({todayRoutineDay})</span>
+            </h2>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Synced from Official Campus Routine &amp; your Aurora Annex personal timetable
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveView('my-profile')}
+            className="text-[11px] font-bold text-[var(--primary)] hover:underline"
+          >
+            Add / Manage Routine →
+          </button>
+        </div>
+
+        {todayTeachingSlots.length === 0 ? (
+          <div className="p-5 rounded-2xl border border-dashed border-[var(--border-strong)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold text-[var(--text-main)]">
+                No periods scheduled for {todayRoutineDay} yet
+              </p>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Open Aurora Annex → Campus &amp; Lesson Diary to add your day-by-day class periods.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveView('my-profile')}
+              className="px-4 py-2 rounded-full bg-sky-600 hover:bg-sky-500 text-white text-xs font-black flex-shrink-0 transition-colors"
+            >
+              Set My Routine
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+            {todayTeachingSlots.map((slot) => (
+              <div
+                key={slot.id}
+                className="p-3.5 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] border border-[var(--border-subtle)] space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-black text-[var(--primary)]">{slot.periodLabel}</span>
+                  <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-400/35">
+                    {slot.source === 'admin' ? 'Official' : 'My Routine'}
+                  </span>
+                </div>
+                <p className="font-black text-[var(--text-main)] text-[13px]">
+                  {slot.className} • {slot.subject}
+                </p>
+                <p className="text-[10.5px] text-[var(--text-muted)] flex items-center gap-2">
+                  <span className="font-mono">
+                    {slot.startTime} – {slot.endTime}
+                  </span>
+                  {slot.room && <span>• {slot.room}</span>}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* 5. UPCOMING EXAM SCHEDULE + CAMPUS NOTICES */}

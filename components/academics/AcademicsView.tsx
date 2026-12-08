@@ -25,6 +25,7 @@ import {
 } from './academics-store';
 import { AttendanceTab } from './AttendanceTab';
 import { ExamsScheduleTab } from './ExamsScheduleTab';
+import { WeeklyRoutineManager } from './WeeklyRoutineManager';
 import { MarksResultsTab } from './MarksResultsTab';
 import { SubjectsMapTab } from './SubjectsMapTab';
 
@@ -65,6 +66,7 @@ export const AcademicsView: React.FC = () => {
 
   const [bundle, setBundle] = useState<AcademicsBundle>(getDefaultAcademicsBundle);
   const [hydrated, setHydrated] = useState(false);
+  const [routineSubMode, setRoutineSubMode] = useState<'exam' | 'weekly'>('exam');
   const lastAttendanceRef = useRef<Record<string, string>>({});
 
   const activeTab: AcademicsTabKey = viewToTab(activeView);
@@ -251,18 +253,58 @@ export const AcademicsView: React.FC = () => {
       )}
 
       {activeTab === 'exams' && (
-        <ExamsScheduleTab
-          exams={bundle.exams}
-          routines={bundle.examRoutines}
-          subjects={bundle.subjects}
-          students={students}
-          schoolSettings={schoolSettings}
-          currentSession={currentSession}
-          onUpdateExams={(nextExams) => setBundle((prev) => ({ ...prev, exams: nextExams }))}
-          onUpdateRoutines={(nextRoutines) =>
-            setBundle((prev) => ({ ...prev, examRoutines: nextRoutines }))
-          }
-        />
+        <div className="space-y-4">
+          {/* Sub-Mode Pill Switcher: Exam Routine vs Weekly Class Routine */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setRoutineSubMode('exam')}
+              className={`px-4 py-2 rounded-full text-xs font-bold border transition-all ${
+                routineSubMode === 'exam'
+                  ? 'bg-amber-500 text-white border-transparent shadow-md'
+                  : 'glass-pill text-[var(--text-main)] hover:border-[var(--primary)]'
+              }`}
+            >
+              Exam Routine &amp; Admit Cards ({bundle.examRoutines.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setRoutineSubMode('weekly')}
+              className={`px-4 py-2 rounded-full text-xs font-bold border transition-all ${
+                routineSubMode === 'weekly'
+                  ? 'bg-sky-600 text-white border-transparent shadow-md'
+                  : 'glass-pill text-[var(--text-main)] hover:border-[var(--primary)]'
+              }`}
+            >
+              Weekly Class Routine ({bundle.weeklyRoutines.length})
+            </button>
+          </div>
+
+          {routineSubMode === 'weekly' ? (
+            <WeeklyRoutineManager
+              weeklyRoutines={bundle.weeklyRoutines}
+              subjects={bundle.subjects}
+              schoolSettings={schoolSettings}
+              currentSession={currentSession}
+              onUpdateWeeklyRoutines={(nextWeekly) =>
+                setBundle((prev) => ({ ...prev, weeklyRoutines: nextWeekly }))
+              }
+            />
+          ) : (
+            <ExamsScheduleTab
+              exams={bundle.exams}
+              routines={bundle.examRoutines}
+              subjects={bundle.subjects}
+              students={students}
+              schoolSettings={schoolSettings}
+              currentSession={currentSession}
+              onUpdateExams={(nextExams) => setBundle((prev) => ({ ...prev, exams: nextExams }))}
+              onUpdateRoutines={(nextRoutines) =>
+                setBundle((prev) => ({ ...prev, examRoutines: nextRoutines }))
+              }
+            />
+          )}
+        </div>
       )}
 
       {(activeTab === 'marks-entry' || activeTab === 'class-result') && (

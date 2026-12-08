@@ -2062,6 +2062,7 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
             <TeacherLessonDiaryPanel
               teacherKey={currentUser.email || 'teacher'}
               teacherName={fullNameInput}
+              teacherEmail={currentUser.email}
               schoolName={activeSchool?.schoolName || schoolSettings.schoolName}
               assignedClasses={meta.assignedClasses}
               assignedSubjects={meta.assignedSubjects}

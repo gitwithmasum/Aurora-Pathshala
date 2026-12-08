@@ -11,9 +11,26 @@ import {
   Trash2,
   Printer,
   GraduationCap,
+  CalendarDays,
+  Clock,
+  MapPin,
+  Edit3,
+  Check,
+  X,
+  ArrowDownRight,
 } from 'lucide-react';
 import { Student } from '@/types';
-import { loadAcademicsBundle } from '@/components/academics/academics-store';
+import {
+  ROUTINE_DAYS,
+  ROUTINE_PERIOD_PRESETS,
+  RoutineDay,
+  WeeklyClassRoutineSlot,
+  getTodayRoutineDay,
+  loadAcademicsBundle,
+  matchesTeacherRoutineSlot,
+  saveAcademicsBundle,
+} from '@/components/academics/academics-store';
+import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
 
 interface LessonDiaryEntry {
   id: string;
@@ -151,10 +168,11 @@ export const TeacherAcademicPulseStrip: React.FC<{
 export const TeacherLessonDiaryPanel: React.FC<{
   teacherKey: string;
   teacherName: string;
+  teacherEmail?: string;
   schoolName: string;
   assignedClasses: string[];
   assignedSubjects: string[];
-}> = ({ teacherKey, teacherName, schoolName, assignedClasses, assignedSubjects }) => {
+}> = ({ teacherKey, teacherName, teacherEmail, schoolName, assignedClasses, assignedSubjects }) => {
   const storageKey = `aurora-teacher-lesson-diary-v1::${teacherKey}`;
   const [entries, setEntries] = useState<LessonDiaryEntry[]>([]);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -162,6 +180,29 @@ export const TeacherLessonDiaryPanel: React.FC<{
   const [subject, setSubject] = useState(assignedSubjects[0] || 'Mathematics');
   const [topic, setTopic] = useState('');
   const [homework, setHomework] = useState('');
+
+  // Day-by-Day Weekly Class Routine (synced with AcademicsBundle + Cloud Sync)
+  const todayDay = useMemo(() => getTodayRoutineDay(), []);
+  const [selectedDay, setSelectedDay] = useState<RoutineDay | 'All'>(todayDay);
+  const [allRoutineSlots, setAllRoutineSlots] = useState<WeeklyClassRoutineSlot[]>([]);
+  const [editingSlotId, setEditingSlotId] = useState<string | null>(null);
+  const [slotDay, setSlotDay] = useState<RoutineDay>(todayDay);
+  const [slotPeriod, setSlotPeriod] = useState<string>(ROUTINE_PERIOD_PRESETS[0].label);
+  const [slotStart, setSlotStart] = useState<string>(ROUTINE_PERIOD_PRESETS[0].startTime);
+  const [slotEnd, setSlotEnd] = useState<string>(ROUTINE_PERIOD_PRESETS[0].endTime);
+  const [slotClass, setSlotClass] = useState<string>(assignedClasses[0] || 'Class 10 (A)');
+  const [slotSubject, setSlotSubject] = useState<string>(assignedSubjects[0] || 'Mathematics');
+  const [slotRoom, setSlotRoom] = useState<string>('Room 201');
+  const [routineNotice, setRoutineNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncRoutine = () => {
+      const bundle = loadAcademicsBundle();
+      setAllRoutineSlots(bundle.weeklyRoutines || []);
+    };
+    syncRoutine();
+    return onCloudModuleSync('academics', syncRoutine);
+  }, []);
 
   useEffect(() => {
     try {
@@ -174,6 +215,171 @@ export const TeacherLessonDiaryPanel: React.FC<{
       // ignore
     }
   }, [storageKey]);
+
+  const myRoutineSlots = useMemo(
+    () =>
+      allRoutineSlots
+        .filter((slot) => matchesTeacherRoutineSlot(slot, teacherName, teacherEmail || teacherKey))
+        .sort((a, b) => {
+          const dayDiff = ROUTINE_DAYS.indexOf(a.day) - ROUTINE_DAYS.indexOf(b.day);
+          if (dayDiff !== 0) return dayDiff;
+          return a.periodLabel.localeCompare(b.periodLabel, undefined, { numeric: true });
+        }),
+    [allRoutineSlots, teacherName, teacherEmail, teacherKey]
+  );
+
+  const visibleRoutineSlots = useMemo(
+    () =>
+      selectedDay === 'All'
+        ? myRoutineSlots
+        : myRoutineSlots.filter((slot) => slot.day === selectedDay),
+    [myRoutineSlots, selectedDay]
+  );
+
+  const saveRoutineList = (nextAll: WeeklyClassRoutineSlot[]) => {
+    setAllRoutineSlots(nextAll);
+    const bundle = loadAcademicsBundle();
+    saveAcademicsBundle({ ...bundle, weeklyRoutines: nextAll });
+  };
+
+  const handlePeriodPresetChange = (label: string) => {
+    setSlotPeriod(label);
+    const preset = ROUTINE_PERIOD_PRESETS.find((p) => p.label === label);
+    if (preset) {
+      setSlotStart(preset.startTime);
+      setSlotEnd(preset.endTime);
+    }
+  };
+
+  const resetRoutineForm = () => {
+    setEditingSlotId(null);
+    setSlotDay(selectedDay === 'All' ? todayDay : selectedDay);
+    setSlotPeriod(ROUTINE_PERIOD_PRESETS[0].label);
+    setSlotStart(ROUTINE_PERIOD_PRESETS[0].startTime);
+    setSlotEnd(ROUTINE_PERIOD_PRESETS[0].endTime);
+    setSlotClass(assignedClasses[0] || 'Class 10 (A)');
+    setSlotSubject(assignedSubjects[0] || 'Mathematics');
+    setSlotRoom('Room 201');
+  };
+
+  const handleSaveRoutineSlot = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!slotClass.trim() || !slotSubject.trim()) return;
+
+    const payload: WeeklyClassRoutineSlot = {
+      id: editingSlotId || `wr-t-${Date.now()}`,
+      day: slotDay,
+      periodLabel: slotPeriod.trim() || '1st Period',
+      startTime: slotStart.trim() || '08:30 AM',
+      endTime: slotEnd.trim() || '09:15 AM',
+      className: slotClass.trim(),
+      subject: slotSubject.trim(),
+      teacherName: teacherName.trim() || 'Faculty Teacher',
+      teacherEmail: (teacherEmail || teacherKey || '').trim(),
+      room: slotRoom.trim() || undefined,
+      source: 'teacher',
+    };
+
+    const nextAll = editingSlotId
+      ? allRoutineSlots.map((s) => (s.id === editingSlotId ? payload : s))
+      : [...allRoutineSlots, payload];
+
+    saveRoutineList(nextAll);
+    setSelectedDay(slotDay);
+    setRoutineNotice(
+      editingSlotId
+        ? `Updated ${slotDay} • ${payload.periodLabel} (${payload.className})`
+        : `Added ${slotDay} • ${payload.periodLabel} (${payload.className} — ${payload.subject})`
+    );
+    window.setTimeout(() => setRoutineNotice(null), 3200);
+    resetRoutineForm();
+  };
+
+  const handleEditRoutineSlot = (slot: WeeklyClassRoutineSlot) => {
+    setEditingSlotId(slot.id);
+    setSlotDay(slot.day);
+    setSlotPeriod(slot.periodLabel);
+    setSlotStart(slot.startTime);
+    setSlotEnd(slot.endTime);
+    setSlotClass(slot.className);
+    setSlotSubject(slot.subject);
+    setSlotRoom(slot.room || '');
+  };
+
+  const handleDeleteRoutineSlot = (id: string) => {
+    saveRoutineList(allRoutineSlots.filter((s) => s.id !== id));
+    if (editingSlotId === id) resetRoutineForm();
+  };
+
+  const handlePrefillLessonFromSlot = (slot: WeeklyClassRoutineSlot) => {
+    setClassName(slot.className);
+    setSubject(slot.subject);
+    setDate(new Date().toISOString().slice(0, 10));
+    setRoutineNotice(`Lesson Diary pre-filled for ${slot.className} • ${slot.subject}`);
+    window.setTimeout(() => setRoutineNotice(null), 2800);
+  };
+
+  const handlePrintRoutine = () => {
+    if (typeof window === 'undefined') return;
+    const groupedHtml = ROUTINE_DAYS.map((day) => {
+      const items = myRoutineSlots.filter((s) => s.day === day);
+      if (items.length === 0) return '';
+      const rows = items
+        .map(
+          (s, i) => `
+          <tr style="background:${i % 2 === 1 ? '#f8fafc' : '#fff'};border-top:1px solid #e2e8f0;">
+            <td style="padding:7px 10px;font-weight:700;">${escHtml(s.periodLabel)}</td>
+            <td style="padding:7px 10px;font-family:ui-monospace,monospace;">${escHtml(s.startTime)} – ${escHtml(s.endTime)}</td>
+            <td style="padding:7px 10px;font-weight:700;">${escHtml(s.className)}</td>
+            <td style="padding:7px 10px;">${escHtml(s.subject)}</td>
+            <td style="padding:7px 10px;color:#475569;">${escHtml(s.room || '—')}</td>
+            <td style="padding:7px 10px;font-size:10px;font-weight:700;color:${s.source === 'admin' ? '#047857' : '#0369a1'};">${s.source === 'admin' ? 'Official' : 'Self'}</td>
+          </tr>`
+        )
+        .join('');
+      return `
+        <h3 style="margin:14px 0 6px;font-size:12.5px;font-weight:900;color:#063D3A;text-transform:uppercase;letter-spacing:0.06em;">${escHtml(day)} (${items.length})</h3>
+        <table style="width:100%;border-collapse:collapse;font-size:11.5px;border:1px solid #cbd5e1;">
+          <thead><tr style="background:#063D3A;color:#fff;"><th style="padding:7px 10px;text-align:left;">Period</th><th style="padding:7px 10px;text-align:left;">Time</th><th style="padding:7px 10px;text-align:left;">Class</th><th style="padding:7px 10px;text-align:left;">Subject</th><th style="padding:7px 10px;text-align:left;">Room</th><th style="padding:7px 10px;text-align:left;">Type</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    })
+      .filter(Boolean)
+      .join('');
+
+    const bodyContent =
+      groupedHtml ||
+      `<p style="padding:20px;text-align:center;color:#64748b;font-size:12px;">No weekly classes scheduled yet.</p>`;
+
+    const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${escHtml(schoolName)} — Weekly Teaching Routine</title>
+  <style>
+    @page { size: A4 portrait; margin: 0; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { margin: 0; padding: 15mm 14mm; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; }
+  </style>
+</head>
+<body>
+  <div style="max-width:740px;margin:0 auto;border:1.5px solid #cbd5e1;border-radius:16px;overflow:hidden;">
+    <div style="background:#063D3A;color:#fff;padding:18px 22px;border-bottom:4px solid #f59e0b;">
+      <h1 style="margin:0;font-size:19px;font-weight:900;text-transform:uppercase;">${escHtml(schoolName)}</h1>
+      <p style="margin:4px 0 0;font-size:12px;color:#fcd34d;font-weight:700;">Faculty Weekly Class Routine (Sun – Sat) • ${escHtml(teacherName)}</p>
+    </div>
+    <div style="padding:14px 22px 22px;">${bodyContent}</div>
+  </div>
+  <script>window.onload=function(){setTimeout(function(){window.print();},250);};</script>
+</body>
+</html>`;
+    const popup = window.open('', '_blank', 'width=840,height=920');
+    if (popup) {
+      popup.document.open();
+      popup.document.write(html);
+      popup.document.close();
+    }
+  };
 
   const persist = (next: LessonDiaryEntry[]) => {
     setEntries(next);
@@ -254,7 +460,285 @@ export const TeacherLessonDiaryPanel: React.FC<{
   };
 
   return (
-    <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+    <div className="space-y-5">
+      {/* 1. DAY-BY-DAY TEACHER WEEKLY CLASS ROUTINE (Official Admin + Manual Teacher Builder) */}
+      <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div>
+            <h3 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
+              <CalendarDays className="w-4 h-4 text-sky-500" />
+              <span>My Weekly Teaching Routine ({myRoutineSlots.length})</span>
+            </h3>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              View official school timetable &amp; manually schedule your day-by-day class periods
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handlePrintRoutine}
+            className="px-3.5 py-1.5 rounded-full glass-pill text-xs font-bold text-[var(--text-main)] hover:border-[var(--primary)] flex items-center gap-1.5"
+          >
+            <Printer className="w-3.5 h-3.5 text-sky-500" />
+            <span>Print Routine</span>
+          </button>
+        </div>
+
+        {/* Day Selector Pills (All Week + Sun..Thu, Sat with Today highlight & counts) */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setSelectedDay('All')}
+            className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
+              selectedDay === 'All'
+                ? 'bg-[var(--primary)] text-white border-transparent shadow-sm'
+                : 'glass-pill text-[var(--text-main)]'
+            }`}
+          >
+            All Week ({myRoutineSlots.length})
+          </button>
+          {ROUTINE_DAYS.map((day) => {
+            const count = myRoutineSlots.filter((s) => s.day === day).length;
+            const isToday = day === todayDay;
+            const active = selectedDay === day;
+            return (
+              <button
+                key={day}
+                type="button"
+                onClick={() => {
+                  setSelectedDay(day);
+                  if (!editingSlotId) setSlotDay(day);
+                }}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all flex items-center gap-1.5 ${
+                  active
+                    ? 'bg-[var(--primary)] text-white border-transparent shadow-sm'
+                    : isToday
+                    ? 'border-emerald-400/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    : 'glass-pill text-[var(--text-main)]'
+                }`}
+              >
+                <span>{day.slice(0, 3)}</span>
+                {isToday && (
+                  <span
+                    className={`text-[9px] font-black uppercase px-1.5 py-0.2 rounded-full ${
+                      active ? 'bg-white/20 text-white' : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300'
+                    }`}
+                  >
+                    Today
+                  </span>
+                )}
+                {count > 0 && (
+                  <span
+                    className={`text-[10px] font-mono font-black ${
+                      active ? 'text-white/90' : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {routineNotice && (
+          <div className="px-3.5 py-2 rounded-2xl bg-emerald-500/12 border border-emerald-400/35 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2">
+            <Check className="w-3.5 h-3.5 flex-shrink-0" />
+            <span>{routineNotice}</span>
+          </div>
+        )}
+
+        {/* Manual Day-Wise Period Builder Form */}
+        <form
+          onSubmit={handleSaveRoutineSlot}
+          className="p-3.5 rounded-2xl bg-black/[0.025] dark:bg-white/[0.03] border border-[var(--border-subtle)] space-y-2.5 text-xs"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)]">
+              {editingSlotId ? 'Edit Scheduled Period' : 'Add Manual Class Period'}
+            </p>
+            {editingSlotId && (
+              <button
+                type="button"
+                onClick={resetRoutineForm}
+                className="text-[11px] font-bold text-rose-500 hover:underline flex items-center gap-1"
+              >
+                <X className="w-3 h-3" />
+                <span>Cancel Edit</span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <select
+              value={slotDay}
+              onChange={(e) => setSlotDay(e.target.value as RoutineDay)}
+              className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+              aria-label="Select day of week"
+            >
+              {ROUTINE_DAYS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={slotPeriod}
+              onChange={(e) => handlePeriodPresetChange(e.target.value)}
+              className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+              aria-label="Select period"
+            >
+              {ROUTINE_PERIOD_PRESETS.map((p) => (
+                <option key={p.label} value={p.label}>
+                  {p.label} ({p.startTime})
+                </option>
+              ))}
+            </select>
+
+            <input
+              type="text"
+              required
+              value={slotStart}
+              onChange={(e) => setSlotStart(e.target.value)}
+              placeholder="Start (e.g. 08:30 AM)"
+              className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-mono"
+            />
+
+            <input
+              type="text"
+              required
+              value={slotEnd}
+              onChange={(e) => setSlotEnd(e.target.value)}
+              placeholder="End (e.g. 09:15 AM)"
+              className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-mono"
+            />
+
+            <input
+              type="text"
+              required
+              value={slotClass}
+              onChange={(e) => setSlotClass(e.target.value)}
+              placeholder="Class & Section (e.g. Class 10 A)"
+              className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
+            />
+
+            <input
+              type="text"
+              required
+              value={slotSubject}
+              onChange={(e) => setSlotSubject(e.target.value)}
+              placeholder="Subject (e.g. Mathematics)"
+              className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
+            />
+
+            <input
+              type="text"
+              value={slotRoom}
+              onChange={(e) => setSlotRoom(e.target.value)}
+              placeholder="Room (e.g. Room 204)"
+              className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
+            />
+
+            <button
+              type="submit"
+              className="py-2 px-4 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-black flex items-center justify-center gap-1.5 transition-all shadow-sm"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{editingSlotId ? 'Update Slot' : 'Add to Routine'}</span>
+            </button>
+          </div>
+        </form>
+
+        {/* Scheduled Period Cards */}
+        {visibleRoutineSlots.length === 0 ? (
+          <div className="p-6 rounded-2xl border border-dashed border-[var(--border-strong)] text-center space-y-1">
+            <CalendarDays className="w-6 h-6 text-sky-500/70 mx-auto" />
+            <p className="text-xs font-bold text-[var(--text-main)]">
+              No classes scheduled for {selectedDay === 'All' ? 'this week' : selectedDay} yet
+            </p>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Add your class periods manually above, or view official classes published by Admin.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {visibleRoutineSlots.map((slot) => (
+              <div
+                key={slot.id}
+                className="p-3.5 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] border border-[var(--border-subtle)] flex items-start justify-between gap-3 text-xs hover:border-[var(--primary)]/50 transition-colors"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-[var(--primary)]/15 text-[var(--primary)]">
+                      {slot.day}
+                    </span>
+                    <span className="font-black text-[var(--text-main)]">{slot.periodLabel}</span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold border ${
+                        slot.source === 'admin'
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-400/35'
+                          : 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-400/35'
+                      }`}
+                    >
+                      {slot.source === 'admin' ? 'Official • Admin' : 'My Routine'}
+                    </span>
+                  </div>
+                  <p className="font-black text-[var(--text-main)] text-[13px]">
+                    {slot.className} • {slot.subject}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-muted)] flex flex-wrap items-center gap-2.5">
+                    <span className="inline-flex items-center gap-1 font-mono">
+                      <Clock className="w-3 h-3 text-sky-500" />
+                      {slot.startTime} – {slot.endTime}
+                    </span>
+                    {slot.room && (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="w-3 h-3 text-amber-500" />
+                        {slot.room}
+                      </span>
+                    )}
+                  </p>
+                </div>
+
+                <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handlePrefillLessonFromSlot(slot)}
+                    className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-400/35 hover:bg-emerald-600 hover:text-white transition-colors flex items-center gap-1"
+                    title="Fill Class & Subject into Lesson Diary below"
+                  >
+                    <ArrowDownRight className="w-3 h-3" />
+                    <span>Log Lesson</span>
+                  </button>
+                  {slot.source === 'teacher' && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleEditRoutineSlot(slot)}
+                        className="p-1 text-sky-500 hover:bg-sky-500/10 rounded-lg"
+                        title="Edit slot"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteRoutineSlot(slot.id)}
+                        className="p-1 text-rose-500 hover:bg-rose-500/10 rounded-lg"
+                        title="Delete slot"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 2. DAILY LESSON PLAN & CLASS DIARY */}
+      <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
@@ -357,6 +841,7 @@ export const TeacherLessonDiaryPanel: React.FC<{
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 };
