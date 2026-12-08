@@ -70,6 +70,7 @@ import {
   TeacherAcademicPulseStrip,
   TeacherLessonDiaryPanel,
 } from './TeacherAnnexWidgets';
+import { AdminTransferPanel } from './AdminTransferPanel';
 
 interface AuroraAnnexViewProps {
   initialTab?: 'profile' | 'schools' | 'security' | 'preferences';
@@ -2094,8 +2095,19 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
         </div>
       )}
 
-      {/* TAB 3: SECURITY & REAL PASSWORD CHANGE */}
-      {staffTab === 'security' && renderPasswordSection(false)}
+      {/* TAB 3: SECURITY, PASSWORD & ADMIN-ONLY OWNERSHIP HANDOVER */}
+      {staffTab === 'security' && (
+        <div className="space-y-5">
+          {renderPasswordSection(false)}
+          {isPrincipalOrAdmin && (
+            <AdminTransferPanel
+              schoolId={activeSchool?.schoolId || 'demo-school'}
+              schoolName={schoolSettings.schoolName || activeSchool?.schoolName || 'Aurora Pathshala'}
+              currentAdminName={fullNameInput || currentUser.name}
+            />
+          )}
+        </div>
+      )}
 
       {/* TAB 4: PREFERENCES & AUDIT (ADMIN) OR PERSONAL ACTIVITY (TEACHER) */}
       {staffTab === 'preferences' && (
