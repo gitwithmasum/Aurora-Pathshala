@@ -78,12 +78,25 @@ const STAFF_ROLE_OPTIONS = [
 ];
 const CUSTOM_ROLE_OPT = '__custom_staff_role__';
 
+const SUPPORTED_PORTAL_ROLES = new Set<UserRole>([
+  'teacher',
+  'accountant',
+  'receptionist',
+  'principal',
+  'school_admin',
+]);
+
+function normalizePortalRole(role?: UserRole): UserRole {
+  if (role && SUPPORTED_PORTAL_ROLES.has(role)) return role;
+  return 'teacher';
+}
+
 function suggestPortalRoleFromStaffRole(label: string): UserRole {
   const lower = label.toLowerCase();
   if (lower.includes('account') || lower.includes('finance')) return 'accountant';
-  if (lower.includes('front') || lower.includes('reception')) return 'receptionist';
-  if (lower.includes('librar')) return 'librarian';
-  if (lower.includes('transport')) return 'transport_manager';
+  if (lower.includes('front') || lower.includes('reception') || lower.includes('office')) {
+    return 'receptionist';
+  }
   if (lower.includes('principal')) return 'principal';
   if (lower.includes('admin')) return 'school_admin';
   return 'teacher';
@@ -209,7 +222,11 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
       setDeductions(String(editingStaff.deductions));
       setAvatarUrl(editingStaff.avatarUrl || '');
       setInviteToCloud(false);
-      setStaffRole(editingStaff.portalRole || suggestRoleFromDepartment(editingStaff.department));
+      setStaffRole(
+        normalizePortalRole(
+          editingStaff.portalRole || suggestRoleFromDepartment(editingStaff.department)
+        )
+      );
       setRoleManuallyChosen(Boolean(editingStaff.portalRole));
     } else {
       setName('');
@@ -1035,11 +1052,6 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
                           {
                             value: 'receptionist',
                             label: 'Front Desk — Admissions & Fee Counter',
-                          },
-                          { value: 'librarian', label: 'Librarian — Library & Academic View' },
-                          {
-                            value: 'transport_manager',
-                            label: 'Transport Manager — Campus Transport & Roster',
                           },
                           { value: 'principal', label: 'Principal — Full Institutional Control' },
                           {
