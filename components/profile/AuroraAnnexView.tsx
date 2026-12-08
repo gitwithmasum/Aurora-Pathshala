@@ -55,6 +55,15 @@ import {
 } from './profile-store';
 import { DigitalSignaturePad } from './DigitalSignaturePad';
 import { StudentSmartIdPreview } from './StudentSmartIdPreview';
+import { loadAdminConfig, saveAdminConfig } from '@/components/settings/admin-store';
+import { loadStaffList } from '@/components/staff/staff-store';
+import {
+  AdminCampusCommandStrip,
+  AdminCorrectionInbox,
+  AdminExecutiveIdCard,
+  AdminLiveAuditLogPanel,
+  StudentPortalLaunchKit,
+} from './AdminExecutiveWidgets';
 
 interface AuroraAnnexViewProps {
   initialTab?: 'profile' | 'schools' | 'security' | 'preferences';
@@ -62,7 +71,7 @@ interface AuroraAnnexViewProps {
   overrideSchoolSettings?: SchoolSettings;
 }
 
-type StaffTabKey = 'profile' | 'schools' | 'security' | 'preferences';
+type StaffTabKey = 'profile' | 'idcard' | 'schools' | 'security' | 'preferences';
 type StudentTabKey = 'overview' | 'guardian' | 'academic' | 'security';
 
 const INPUT_PILL =
@@ -138,8 +147,11 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
     language,
     setLanguage,
     currentSession,
+    setActiveView,
   } = useAcademic();
   const schoolSettings = overrideSchoolSettings || ctxSchoolSettings;
+  const adminConfigSnapshot = useMemo(() => loadAdminConfig(), []);
+  const staffCount = useMemo(() => loadStaffList().length, []);
   const {
     user: authUser,
     activeSchool,
@@ -947,7 +959,7 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
         {RolePreviewBar}
 
         {/* Cyan-Sky Futuristic Scholar Hero */}
-        <div className="rounded-[30px] overflow-hidden border border-sky-400/35 bg-gradient-to-br from-[#062033] via-[#09324D] to-[#0A455C] text-white shadow-xl relative">
+        <div className="dark-card-preserve rounded-[30px] overflow-hidden border border-sky-400/35 bg-gradient-to-br from-[#062033] via-[#09324D] to-[#0A455C] text-white shadow-xl relative">
           <div className="h-1.5 w-full bg-gradient-to-r from-sky-400 via-cyan-300 to-indigo-400" />
           <div className="p-5 sm:p-6 space-y-5">
             {/* Parent Multi-Child Switcher (only shown when role === 'parent') */}
@@ -1471,8 +1483,8 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
     <div className="space-y-5 animate-fade-in">
       {RolePreviewBar}
 
-      {/* Executive Emerald-Teal Aurora Annex Hero */}
-      <div className="rounded-[30px] overflow-hidden border border-emerald-400/35 bg-gradient-to-br from-[#042322] via-[#073A3B] to-[#0A4D52] text-white shadow-xl relative">
+      {/* Executive Emerald-Teal Aurora Annex Hero (dark-card-preserve fixes White Theme contrast!) */}
+      <div className="dark-card-preserve rounded-[30px] overflow-hidden border border-emerald-400/35 bg-gradient-to-br from-[#042322] via-[#073A3B] to-[#0A4D52] text-white shadow-xl relative">
         <div className="h-1.5 w-full bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-400" />
         <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="flex items-center gap-4 min-w-0">
@@ -1560,18 +1572,28 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
         </div>
       </div>
 
-      {/* Admin / Staff 4-Tab Bar */}
+      {/* Live Campus Command Pulse Strip (Students, Staff, Fee %, Queue + Quick Actions) */}
+      <AdminCampusCommandStrip
+        students={students}
+        staffCount={staffCount}
+        pendingCount={pendingReqs.length}
+        correctionCount={meta.correctionRequests.filter((r) => r.status !== 'Reviewed').length}
+        onNavigate={(view) => setActiveView(view)}
+      />
+
+      {/* Admin / Staff 5-Tab Bar */}
       <div className="glass-panel rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto ios-scroll">
         {(
           [
             { id: 'profile' as const, label: 'Profile & Signature', icon: User },
+            { id: 'idcard' as const, label: 'Executive ID Card', icon: ShieldCheck },
             {
               id: 'schools' as const,
-              label: isPrincipalOrAdmin ? 'Schools & Approvals' : 'My Campus & Classes',
+              label: isPrincipalOrAdmin ? 'Schools & Portal Kit' : 'My Campus & Classes',
               icon: Building2,
             },
             { id: 'security' as const, label: 'Security & Password', icon: KeyRound },
-            { id: 'preferences' as const, label: 'Preferences & Activity', icon: SlidersHorizontal },
+            { id: 'preferences' as const, label: 'Preferences & Audit', icon: SlidersHorizontal },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -1704,28 +1726,70 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
             </button>
           </form>
 
-          {/* Right: Official Digital Signature Vault */}
+          {/* Right: Official Digital Signature Vault (Auto-Synced to Official Print Branding!) */}
           <div className="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-4">
             <DigitalSignaturePad
-              signatureUrl={meta.digitalSignatureUrl}
+              signatureUrl={meta.digitalSignatureUrl || adminConfigSnapshot.printBranding.signatureUrl}
               onChange={(dataUrl) => {
                 persistMeta((prev) => ({ ...prev, digitalSignatureUrl: dataUrl }));
-                showToast('success', dataUrl ? 'Official digital signature saved!' : 'Signature cleared.');
+                const cfg = loadAdminConfig();
+                saveAdminConfig({
+                  ...cfg,
+                  printBranding: {
+                    ...cfg.printBranding,
+                    signatureUrl: dataUrl,
+                    autoIncludeSignature: Boolean(dataUrl),
+                    principalName: fullNameInput.trim() || cfg.printBranding.principalName,
+                    principalTitle: meta.designation.trim() || cfg.printBranding.principalTitle,
+                  },
+                });
+                showToast(
+                  'success',
+                  dataUrl
+                    ? 'Digital signature saved & auto-synced to Report Cards, Smart IDs & Admit Cards!'
+                    : 'Digital signature cleared from documents.'
+                );
               }}
             />
 
             <div className="p-3.5 rounded-2xl bg-[var(--primary)]/[0.08] border border-[var(--primary)]/25 text-[11px] text-[var(--text-main)]">
-              <strong className="text-[var(--primary)]">Tip:</strong> Your signature stays stored
-              in your Aurora Annex vault for instant placement on official Admit Cards, Progress
-              Reports, TC &amp; Fee Receipts.
+              <strong className="text-[var(--primary)]">Auto-Sync Active:</strong> Any signature
+              drawn or uploaded here is automatically synced to official Report Cards, Smart ID
+              Cards, Admit Cards &amp; Fee Receipts across your campus.
             </div>
           </div>
         </div>
       )}
 
-      {/* TAB 2: MY SCHOOLS & PRINCIPAL APPROVAL QUEUE / TEACHER CLASSES */}
+      {/* TAB 1B: EXECUTIVE ADMIN / PRINCIPAL DUAL-SIDED SMART ID CARD */}
+      {staffTab === 'idcard' && (
+        <AdminExecutiveIdCard
+          fullName={fullNameInput}
+          roleLabel={ROLE_LABELS[effectiveRole]}
+          designation={meta.designation}
+          department={meta.department}
+          phone={meta.phone}
+          email={currentUser.email}
+          avatarUrl={!isDemoMode ? avatarDraft : ''}
+          initials={initials}
+          signatureUrl={meta.digitalSignatureUrl || adminConfigSnapshot.printBranding.signatureUrl}
+          schoolCode={activeSchool?.schoolCode || 'DVPS'}
+          schoolName={activeSchool?.schoolName || schoolSettings.schoolName}
+          schoolSettings={schoolSettings}
+          currentSession={currentSession}
+        />
+      )}
+
+      {/* TAB 2: MY SCHOOLS, STUDENT PORTAL LAUNCH KIT, APPROVALS & CORRECTION INBOX */}
       {staffTab === 'schools' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="space-y-5">
+          <StudentPortalLaunchKit
+            schoolCode={activeSchool?.schoolCode || 'DVPS'}
+            schoolName={activeSchool?.schoolName || schoolSettings.schoolName}
+            schoolSettings={schoolSettings}
+          />
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Active School Workspaces */}
           <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
@@ -1901,38 +1965,43 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
               </div>
             </div>
           )}
+          </div>
+
+          {isPrincipalOrAdmin && (
+            <AdminCorrectionInbox
+              requests={meta.correctionRequests}
+              onResolve={(id) => {
+                persistMeta((prev) => ({
+                  ...prev,
+                  correctionRequests: prev.correctionRequests.map((r) =>
+                    r.id === id ? { ...r, status: 'Reviewed' } : r
+                  ),
+                }));
+                showToast('success', 'Correction request marked as reviewed.');
+              }}
+              onDismiss={(id) => {
+                persistMeta((prev) => ({
+                  ...prev,
+                  correctionRequests: prev.correctionRequests.filter((r) => r.id !== id),
+                }));
+              }}
+            />
+          )}
         </div>
       )}
 
       {/* TAB 3: SECURITY & REAL PASSWORD CHANGE */}
       {staffTab === 'security' && renderPasswordSection(false)}
 
-      {/* TAB 4: PREFERENCES & ACCOUNT ACTIVITY TELEMETRY */}
+      {/* TAB 4: PREFERENCES & LIVE INSTITUTIONAL AUDIT TRAIL */}
       {staffTab === 'preferences' && (
         <div className="space-y-5">
           {renderPreferencesGrid()}
-          <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-3.5">
-            <h3 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
-              <Clock className="w-4 h-4 text-[var(--primary)]" />
-              <span>Recent Account Activity</span>
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
-              {meta.recentActivity.map((act) => (
-                <div
-                  key={act.id}
-                  className="p-3 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--border-subtle)] flex items-center justify-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <p className="font-bold text-[var(--text-main)] truncate">{act.title}</p>
-                    <p className="text-[10.5px] text-[var(--text-muted)] truncate">{act.detail}</p>
-                  </div>
-                  <span className="text-[10px] font-mono text-[var(--text-muted)] flex-shrink-0">
-                    {act.timestamp}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
+          <AdminLiveAuditLogPanel
+            auditLogs={adminConfigSnapshot.auditLogs}
+            recentActivity={meta.recentActivity}
+            schoolCode={activeSchool?.schoolCode || 'DVPS'}
+          />
         </div>
       )}
     </div>
