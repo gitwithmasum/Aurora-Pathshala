@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { FeeTransaction, Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
+import { canAccessView } from '@/lib/rbac';
 import { GlassSelect } from '@/components/ui/GlassSelect';
 import { StudentIdCardModal } from './StudentIdCardModal';
 import { ReportCardModal } from './ReportCardModal';
@@ -87,6 +88,14 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
 
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [subTab, setSubTab] = useState<ProfileSubTab>('bio');
+  const canManageAdmissions = canAccessView(currentUser.role, 'new-admission');
+  const canCollectFees = canAccessView(currentUser.role, 'fee-collection');
+
+  useEffect(() => {
+    if (!canCollectFees && subTab === 'fees') {
+      setSubTab('bio');
+    }
+  }, [canCollectFees, subTab]);
 
   // Persistent per-student metadata (conduct logs + document vault)
   const [meta, setMeta] = useState<StudentsMetaBundle>(getDefaultStudentsMeta);
@@ -303,7 +312,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
     }
   };
 
-  const subTabs: {
+  const allSubTabs: {
     id: ProfileSubTab;
     label: string;
     icon: React.ElementType;
@@ -340,6 +349,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
       activeClass: 'bg-violet-500/15 text-violet-400 border-violet-400/40',
     },
   ];
+  const subTabs = allSubTabs.filter((t) => !(t.id === 'fees' && !canCollectFees));
 
   return (
     <div className="w-full space-y-6 animate-fade-in">
@@ -419,21 +429,25 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                   className="w-full h-full object-cover"
                 />
               </div>
-              <input
-                ref={photoInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleQuickPhotoChange}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => photoInputRef.current?.click()}
-                className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-[var(--primary)] text-white shadow-lg flex items-center justify-center hover:scale-105 transition-transform"
-                title="Change Student Photo"
-              >
-                <Camera className="w-3.5 h-3.5" />
-              </button>
+              {canManageAdmissions && (
+                <>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleQuickPhotoChange}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-[var(--primary)] text-white shadow-lg flex items-center justify-center hover:scale-105 transition-transform"
+                    title="Change Student Photo"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              )}
             </div>
 
             <div className="space-y-2.5 text-center sm:text-left">
@@ -474,13 +488,17 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                 <span className="text-[var(--text-muted)]">
                   Attendance: <strong className="font-mono text-sky-400">{academicStats.avgAttendance}%</strong>
                 </span>
-                <span className="text-[var(--text-muted)]">•</span>
-                <span className="text-[var(--text-muted)]">
-                  Due:{' '}
-                  <strong className={`font-mono ${student.fees.balance > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
-                    ৳{student.fees.balance.toLocaleString()}
-                  </strong>
-                </span>
+                {canCollectFees && (
+                  <>
+                    <span className="text-[var(--text-muted)]">•</span>
+                    <span className="text-[var(--text-muted)]">
+                      Due:{' '}
+                      <strong className={`font-mono ${student.fees.balance > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                        ৳{student.fees.balance.toLocaleString()}
+                      </strong>
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -510,34 +528,40 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
               <IdCard className="w-3.5 h-3.5" />
               <span>ID Card</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setShowQuickFee(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-md transition-all"
-            >
-              <Zap className="w-3.5 h-3.5 fill-white" />
-              <span>Collect Fee</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowEditModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] hover:border-[var(--primary)] transition-all"
-            >
-              <Edit3 className="w-3.5 h-3.5 text-[var(--primary)]" />
-              <span>Edit Profile</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleToggleArchive}
-              className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-rose-500/10 border border-rose-400/30 text-rose-400 hover:bg-rose-500 hover:text-white transition-all"
-              title={student.status === 'Active' ? 'Move to Archive' : 'Restore to Active'}
-            >
-              {student.status === 'Active' ? (
-                <Archive className="w-3.5 h-3.5" />
-              ) : (
-                <RotateCcw className="w-3.5 h-3.5" />
-              )}
-            </button>
+            {canCollectFees && (
+              <button
+                type="button"
+                onClick={() => setShowQuickFee(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-md transition-all"
+              >
+                <Zap className="w-3.5 h-3.5 fill-white" />
+                <span>Collect Fee</span>
+              </button>
+            )}
+            {canManageAdmissions && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowEditModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] hover:border-[var(--primary)] transition-all"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-[var(--primary)]" />
+                  <span>Edit Profile</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleArchive}
+                  className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-rose-500/10 border border-rose-400/30 text-rose-400 hover:bg-rose-500 hover:text-white transition-all"
+                  title={student.status === 'Active' ? 'Move to Archive' : 'Restore to Active'}
+                >
+                  {student.status === 'Active' ? (
+                    <Archive className="w-3.5 h-3.5" />
+                  ) : (
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -926,8 +950,8 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
         </div>
       )}
 
-      {/* SUB-TAB 4: INDIVIDUAL FEE LEDGER */}
-      {subTab === 'fees' && (
+      {/* SUB-TAB 4: INDIVIDUAL FEE LEDGER (Strictly hidden for Teachers) */}
+      {subTab === 'fees' && canCollectFees && (
         <div className="space-y-6 animate-fade-in">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="glass-panel rounded-3xl p-5 border border-sky-500/25 bg-sky-500/[0.04]">
@@ -1050,6 +1074,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                 icon: IdCard,
                 color: 'text-sky-400 border-sky-400/30 bg-sky-500/[0.05]',
                 onClick: () => setShowIdCard(true),
+                allowed: true,
               },
               {
                 title: 'Character Certificate',
@@ -1057,6 +1082,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                 icon: Award,
                 color: 'text-amber-400 border-amber-400/30 bg-amber-500/[0.05]',
                 onClick: () => setCertMode('character'),
+                allowed: canManageAdmissions,
               },
               {
                 title: 'Transfer Certificate (TC)',
@@ -1064,6 +1090,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                 icon: FileCheck2,
                 color: 'text-violet-400 border-violet-400/30 bg-violet-500/[0.05]',
                 onClick: () => setCertMode('tc'),
+                allowed: canManageAdmissions,
               },
               {
                 title: 'Academic Report Card',
@@ -1071,8 +1098,11 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                 icon: GraduationCap,
                 color: 'text-emerald-400 border-emerald-400/30 bg-emerald-500/[0.05]',
                 onClick: () => setShowReportCard(true),
+                allowed: true,
               },
-            ].map((card) => {
+            ]
+              .filter((c) => c.allowed)
+              .map((card) => {
               const Icon = card.icon;
               return (
                 <button
@@ -1116,13 +1146,14 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
-                      onClick={() => handleToggleDocVerified(doc.id)}
-                      className={`w-6 h-6 rounded-full flex items-center justify-center border transition-all ${
+                      disabled={!canManageAdmissions}
+                      onClick={() => canManageAdmissions && handleToggleDocVerified(doc.id)}
+                      className={`w-6 h-6 rounded-full flex items-center justify-center border transition-all disabled:opacity-60 disabled:cursor-default ${
                         doc.verified
                           ? 'bg-emerald-500 border-emerald-500 text-white'
                           : 'border-[var(--border-subtle)] bg-black/5 dark:bg-white/5 text-transparent'
                       }`}
-                      title="Toggle Verified Status"
+                      title={canManageAdmissions ? 'Toggle Verified Status' : 'Verification managed by School Office'}
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                     </button>
@@ -1146,49 +1177,53 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                     >
                       {doc.verified ? 'Verified' : 'Pending'}
                     </span>
-                    <label className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-400 border border-sky-400/35 hover:bg-sky-500 hover:text-white cursor-pointer transition-all">
-                      <Upload className="w-3 h-3" />
-                      <span>Attach</span>
-                      <input
-                        type="file"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) handleAttachDocFile(doc.id, f);
-                        }}
-                      />
-                    </label>
+                    {canManageAdmissions && (
+                      <label className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-400 border border-sky-400/35 hover:bg-sky-500 hover:text-white cursor-pointer transition-all">
+                        <Upload className="w-3 h-3" />
+                        <span>Attach</span>
+                        <input
+                          type="file"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleAttachDocFile(doc.id, f);
+                          }}
+                        />
+                      </label>
+                    )}
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* Add Custom Document Requirement */}
-            <form onSubmit={handleAddCustomDoc} className="flex flex-wrap items-center gap-2.5 pt-2">
-              <input
-                type="text"
-                value={newDocTitle}
-                onChange={(e) => setNewDocTitle(e.target.value)}
-                placeholder="Add custom document (e.g. Scholarship Approval Letter)..."
-                className="flex-1 min-w-[200px] px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
-              />
-              <div className="min-w-[130px]">
-                <GlassSelect
-                  value={newDocCategory}
-                  onChange={(v) => setNewDocCategory(v as StudentDocumentRecord['category'])}
-                  options={['Identity', 'Academic', 'Guardian', 'Medical']}
-                  className={PILL_TRIGGER_CLASS}
-                  ariaLabel="Document category"
+            {/* Add Custom Document Requirement (Admin/Office Only) */}
+            {canManageAdmissions && (
+              <form onSubmit={handleAddCustomDoc} className="flex flex-wrap items-center gap-2.5 pt-2">
+                <input
+                  type="text"
+                  value={newDocTitle}
+                  onChange={(e) => setNewDocTitle(e.target.value)}
+                  placeholder="Add custom document (e.g. Scholarship Approval Letter)..."
+                  className="flex-1 min-w-[200px] px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
                 />
-              </div>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1 px-4 py-2 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-md"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Item</span>
-              </button>
-            </form>
+                <div className="min-w-[130px]">
+                  <GlassSelect
+                    value={newDocCategory}
+                    onChange={(v) => setNewDocCategory(v as StudentDocumentRecord['category'])}
+                    options={['Identity', 'Academic', 'Guardian', 'Medical']}
+                    className={PILL_TRIGGER_CLASS}
+                    ariaLabel="Document category"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1 px-4 py-2 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-md"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Item</span>
+                </button>
+              </form>
+            )}
           </div>
         </div>
       )}

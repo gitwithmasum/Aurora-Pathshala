@@ -64,6 +64,10 @@ import {
   AdminLiveAuditLogPanel,
   StudentPortalLaunchKit,
 } from './AdminExecutiveWidgets';
+import {
+  TeacherAcademicPulseStrip,
+  TeacherLessonDiaryPanel,
+} from './TeacherAnnexWidgets';
 
 interface AuroraAnnexViewProps {
   initialTab?: 'profile' | 'schools' | 'security' | 'preferences';
@@ -827,7 +831,7 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
     </div>
   );
 
-  const renderPreferencesGrid = () => (
+  const renderPreferencesGrid = (hideFeeAlert = false) => (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
       {/* Appearance & Language */}
       <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
@@ -917,7 +921,9 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
               desc: 'Exam routines, holidays & emergency campus announcements',
             },
           ] as const
-        ).map((item) => {
+        )
+          .filter((item) => !(hideFeeAlert && item.key === 'notifFeeAlerts'))
+          .map((item) => {
           const checked = meta[item.key];
           return (
             <div
@@ -1479,6 +1485,20 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
     effectiveRole === 'principal' ||
     effectiveRole === 'school_admin';
 
+  const displayDesignation =
+    !isPrincipalOrAdmin && meta.designation === 'Head of Institution / Principal'
+      ? ROLE_LABELS[effectiveRole]
+      : meta.designation;
+  const displayDepartment =
+    !isPrincipalOrAdmin && meta.department === 'Campus Administration'
+      ? 'Academic Faculty'
+      : meta.department;
+  const effectiveSignatureUrl = isPrincipalOrAdmin
+    ? meta.digitalSignatureUrl || adminConfigSnapshot.printBranding.signatureUrl
+    : meta.digitalSignatureUrl;
+  const hideFeeAlertToggle =
+    !isPrincipalOrAdmin && effectiveRole !== 'accountant' && effectiveRole !== 'receptionist';
+
   return (
     <div className="space-y-5 animate-fade-in">
       {RolePreviewBar}
@@ -1532,68 +1552,96 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
                 {fullNameInput}
               </h2>
               <p className="text-xs text-emerald-100/85 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                <span>{meta.designation}</span>
+                <span>{displayDesignation}</span>
                 <span>•</span>
                 <span className="font-mono text-emerald-200">{currentUser.email}</span>
               </p>
             </div>
           </div>
 
-          {/* Right: Active School Code Pill + Quick Actions */}
-          <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
-            <button
-              type="button"
-              onClick={handleCopySchoolCode}
-              className="px-3.5 py-2 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-left transition-colors"
-              title="Copy School Join Code"
-            >
-              <p className="text-[9.5px] uppercase tracking-wider text-emerald-200 font-bold">
-                School Invite Code
-              </p>
-              <p className="text-xs font-mono font-black flex items-center gap-1.5">
-                <span>{activeSchool?.schoolCode || 'DVPS-134521'}</span>
-                {copiedCode ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-300" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5 text-emerald-200/80" />
-                )}
-              </p>
-            </button>
+          {/* Right: School Invite Code & Create/Join STRICTLY for Principal / Admin */}
+          {isPrincipalOrAdmin ? (
+            <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+              <button
+                type="button"
+                onClick={handleCopySchoolCode}
+                className="px-3.5 py-2 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-left transition-colors"
+                title="Copy School Join Code"
+              >
+                <p className="text-[9.5px] uppercase tracking-wider text-emerald-200 font-bold">
+                  School Invite Code
+                </p>
+                <p className="text-xs font-mono font-black flex items-center gap-1.5">
+                  <span>{activeSchool?.schoolCode || 'DVPS-134521'}</span>
+                  {copiedCode ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-300" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5 text-emerald-200/80" />
+                  )}
+                </p>
+              </button>
 
-            <button
-              type="button"
-              onClick={openLoginPortal}
-              className="px-4 py-2.5 rounded-2xl bg-emerald-400 text-slate-950 hover:bg-emerald-300 text-xs font-black flex items-center gap-1.5 shadow-md transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Create / Join School</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={openLoginPortal}
+                className="px-4 py-2.5 rounded-2xl bg-emerald-400 text-slate-950 hover:bg-emerald-300 text-xs font-black flex items-center gap-1.5 shadow-md transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Create / Join School</span>
+              </button>
+            </div>
+          ) : (
+            <div className="px-4 py-2.5 rounded-2xl bg-white/10 border border-white/15 text-left flex-shrink-0">
+              <p className="text-[9.5px] uppercase tracking-wider text-emerald-200 font-bold">
+                Active Faculty Campus
+              </p>
+              <p className="text-xs font-black truncate max-w-[240px]">
+                {activeSchool?.schoolName || schoolSettings.schoolName}
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Live Campus Command Pulse Strip (Students, Staff, Fee %, Queue + Quick Actions) */}
-      <AdminCampusCommandStrip
-        students={students}
-        staffCount={staffCount}
-        pendingCount={pendingReqs.length}
-        correctionCount={meta.correctionRequests.filter((r) => r.status !== 'Reviewed').length}
-        onNavigate={(view) => setActiveView(view)}
-      />
+      {/* Role-Isolated Pulse Strip: Admin sees Finance/Approvals; Teachers see Academic-Only Pulse */}
+      {isPrincipalOrAdmin ? (
+        <AdminCampusCommandStrip
+          students={students}
+          staffCount={staffCount}
+          pendingCount={pendingReqs.length}
+          correctionCount={meta.correctionRequests.filter((r) => r.status !== 'Reviewed').length}
+          onNavigate={(view) => setActiveView(view)}
+        />
+      ) : (
+        <TeacherAcademicPulseStrip
+          students={students}
+          assignedClassesCount={meta.assignedClasses.length}
+          assignedSubjectsCount={meta.assignedSubjects.length}
+          onNavigate={(view) => setActiveView(view)}
+        />
+      )}
 
       {/* Admin / Staff 5-Tab Bar */}
       <div className="glass-panel rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto ios-scroll">
         {(
           [
             { id: 'profile' as const, label: 'Profile & Signature', icon: User },
-            { id: 'idcard' as const, label: 'Executive ID Card', icon: ShieldCheck },
+            {
+              id: 'idcard' as const,
+              label: isPrincipalOrAdmin ? 'Executive ID Card' : 'Faculty ID Card',
+              icon: ShieldCheck,
+            },
             {
               id: 'schools' as const,
-              label: isPrincipalOrAdmin ? 'Schools & Portal Kit' : 'My Campus & Classes',
+              label: isPrincipalOrAdmin ? 'Schools & Portal Kit' : 'Campus & Lesson Diary',
               icon: Building2,
             },
             { id: 'security' as const, label: 'Security & Password', icon: KeyRound },
-            { id: 'preferences' as const, label: 'Preferences & Audit', icon: SlidersHorizontal },
+            {
+              id: 'preferences' as const,
+              label: isPrincipalOrAdmin ? 'Preferences & Audit' : 'Preferences & Activity',
+              icon: SlidersHorizontal,
+            },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -1642,7 +1690,7 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
           >
             <h3 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
               <User className="w-4 h-4 text-[var(--primary)]" />
-              <span>Executive Identity &amp; Contact</span>
+              <span>{isPrincipalOrAdmin ? 'Executive Identity & Contact' : 'Faculty Identity & Contact'}</span>
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1664,7 +1712,7 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
                 </label>
                 <input
                   type="text"
-                  value={meta.designation}
+                  value={displayDesignation}
                   onChange={(e) =>
                     persistMeta((prev) => ({ ...prev, designation: e.target.value }))
                   }
@@ -1677,7 +1725,7 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
                 </label>
                 <input
                   type="text"
-                  value={meta.department}
+                  value={displayDepartment}
                   onChange={(e) => persistMeta((prev) => ({ ...prev, department: e.target.value }))}
                   className={INPUT_PILL}
                 />
@@ -1726,53 +1774,72 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
             </button>
           </form>
 
-          {/* Right: Official Digital Signature Vault (Auto-Synced to Official Print Branding!) */}
+          {/* Right: Digital Signature Vault (ONLY Principal/Admin syncs to Official Campus Print Branding!) */}
           <div className="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-4">
             <DigitalSignaturePad
-              signatureUrl={meta.digitalSignatureUrl || adminConfigSnapshot.printBranding.signatureUrl}
+              signatureUrl={effectiveSignatureUrl}
               onChange={(dataUrl) => {
                 persistMeta((prev) => ({ ...prev, digitalSignatureUrl: dataUrl }));
-                const cfg = loadAdminConfig();
-                saveAdminConfig({
-                  ...cfg,
-                  printBranding: {
-                    ...cfg.printBranding,
-                    signatureUrl: dataUrl,
-                    autoIncludeSignature: Boolean(dataUrl),
-                    principalName: fullNameInput.trim() || cfg.printBranding.principalName,
-                    principalTitle: meta.designation.trim() || cfg.printBranding.principalTitle,
-                  },
-                });
-                showToast(
-                  'success',
-                  dataUrl
-                    ? 'Digital signature saved & auto-synced to Report Cards, Smart IDs & Admit Cards!'
-                    : 'Digital signature cleared from documents.'
-                );
+                if (isPrincipalOrAdmin) {
+                  const cfg = loadAdminConfig();
+                  saveAdminConfig({
+                    ...cfg,
+                    printBranding: {
+                      ...cfg.printBranding,
+                      signatureUrl: dataUrl,
+                      autoIncludeSignature: Boolean(dataUrl),
+                      principalName: fullNameInput.trim() || cfg.printBranding.principalName,
+                      principalTitle: displayDesignation.trim() || cfg.printBranding.principalTitle,
+                    },
+                  });
+                  showToast(
+                    'success',
+                    dataUrl
+                      ? 'Digital signature saved & auto-synced to Report Cards, Smart IDs & Admit Cards!'
+                      : 'Digital signature cleared from documents.'
+                  );
+                } else {
+                  showToast(
+                    'success',
+                    dataUrl
+                      ? 'Personal Faculty Signature saved for your Faculty ID Card & Lesson Diary.'
+                      : 'Personal Faculty Signature cleared.'
+                  );
+                }
               }}
             />
 
             <div className="p-3.5 rounded-2xl bg-[var(--primary)]/[0.08] border border-[var(--primary)]/25 text-[11px] text-[var(--text-main)]">
-              <strong className="text-[var(--primary)]">Auto-Sync Active:</strong> Any signature
-              drawn or uploaded here is automatically synced to official Report Cards, Smart ID
-              Cards, Admit Cards &amp; Fee Receipts across your campus.
+              {isPrincipalOrAdmin ? (
+                <>
+                  <strong className="text-[var(--primary)]">Auto-Sync Active:</strong> Any signature
+                  drawn or uploaded here is automatically synced to official Report Cards, Smart ID
+                  Cards, Admit Cards &amp; Fee Receipts across your campus.
+                </>
+              ) : (
+                <>
+                  <strong className="text-[var(--primary)]">Personal Faculty Vault:</strong> Saved
+                  privately for your Faculty ID Card &amp; Lesson Diary without modifying the
+                  Principal&apos;s official campus signature.
+                </>
+              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* TAB 1B: EXECUTIVE ADMIN / PRINCIPAL DUAL-SIDED SMART ID CARD */}
+      {/* TAB 1B: EXECUTIVE / FACULTY DUAL-SIDED SMART ID CARD */}
       {staffTab === 'idcard' && (
         <AdminExecutiveIdCard
           fullName={fullNameInput}
           roleLabel={ROLE_LABELS[effectiveRole]}
-          designation={meta.designation}
-          department={meta.department}
+          designation={displayDesignation}
+          department={displayDepartment}
           phone={meta.phone}
           email={currentUser.email}
           avatarUrl={!isDemoMode ? avatarDraft : ''}
           initials={initials}
-          signatureUrl={meta.digitalSignatureUrl || adminConfigSnapshot.printBranding.signatureUrl}
+          signatureUrl={effectiveSignatureUrl}
           schoolCode={activeSchool?.schoolCode || 'DVPS'}
           schoolName={activeSchool?.schoolName || schoolSettings.schoolName}
           schoolSettings={schoolSettings}
@@ -1780,14 +1847,16 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
         />
       )}
 
-      {/* TAB 2: MY SCHOOLS, STUDENT PORTAL LAUNCH KIT, APPROVALS & CORRECTION INBOX */}
+      {/* TAB 2: MY SCHOOLS, STUDENT PORTAL LAUNCH KIT (ADMIN) OR LESSON DIARY (TEACHER) */}
       {staffTab === 'schools' && (
         <div className="space-y-5">
-          <StudentPortalLaunchKit
-            schoolCode={activeSchool?.schoolCode || 'DVPS'}
-            schoolName={activeSchool?.schoolName || schoolSettings.schoolName}
-            schoolSettings={schoolSettings}
-          />
+          {isPrincipalOrAdmin && (
+            <StudentPortalLaunchKit
+              schoolCode={activeSchool?.schoolCode || 'DVPS'}
+              schoolName={activeSchool?.schoolName || schoolSettings.schoolName}
+              schoolSettings={schoolSettings}
+            />
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Active School Workspaces */}
@@ -1802,14 +1871,16 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
                   Switch campuses seamlessly with strict multi-tenant RLS isolation
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={openLoginPortal}
-                className="px-3 py-1.5 rounded-full text-[11px] font-bold bg-[var(--primary)] text-white shadow-sm flex items-center gap-1"
-              >
-                <Plus className="w-3 h-3" />
-                <span>Add</span>
-              </button>
+              {isPrincipalOrAdmin && (
+                <button
+                  type="button"
+                  onClick={openLoginPortal}
+                  className="px-3 py-1.5 rounded-full text-[11px] font-bold bg-[var(--primary)] text-white shadow-sm flex items-center gap-1"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Add</span>
+                </button>
+              )}
             </div>
 
             <div className="space-y-2.5">
@@ -1829,7 +1900,8 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
                         {s.schoolName}
                       </p>
                       <p className="text-[10.5px] font-mono text-[var(--text-muted)]">
-                        Code: {s.schoolCode} • {ROLE_LABELS[s.role]}
+                        {isPrincipalOrAdmin ? `Code: ${s.schoolCode} • ` : ''}
+                        {ROLE_LABELS[s.role]}
                       </p>
                     </div>
                     {isSelected ? (
@@ -1967,7 +2039,7 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
           )}
           </div>
 
-          {isPrincipalOrAdmin && (
+          {isPrincipalOrAdmin ? (
             <AdminCorrectionInbox
               requests={meta.correctionRequests}
               onResolve={(id) => {
@@ -1986,6 +2058,14 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
                 }));
               }}
             />
+          ) : (
+            <TeacherLessonDiaryPanel
+              teacherKey={currentUser.email || 'teacher'}
+              teacherName={fullNameInput}
+              schoolName={activeSchool?.schoolName || schoolSettings.schoolName}
+              assignedClasses={meta.assignedClasses}
+              assignedSubjects={meta.assignedSubjects}
+            />
           )}
         </div>
       )}
@@ -1993,15 +2073,55 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
       {/* TAB 3: SECURITY & REAL PASSWORD CHANGE */}
       {staffTab === 'security' && renderPasswordSection(false)}
 
-      {/* TAB 4: PREFERENCES & LIVE INSTITUTIONAL AUDIT TRAIL */}
+      {/* TAB 4: PREFERENCES & AUDIT (ADMIN) OR PERSONAL ACTIVITY (TEACHER) */}
       {staffTab === 'preferences' && (
         <div className="space-y-5">
-          {renderPreferencesGrid()}
-          <AdminLiveAuditLogPanel
-            auditLogs={adminConfigSnapshot.auditLogs}
-            recentActivity={meta.recentActivity}
-            schoolCode={activeSchool?.schoolCode || 'DVPS'}
-          />
+          {renderPreferencesGrid(hideFeeAlertToggle)}
+          {isPrincipalOrAdmin ? (
+            <AdminLiveAuditLogPanel
+              auditLogs={adminConfigSnapshot.auditLogs}
+              recentActivity={meta.recentActivity}
+              schoolCode={activeSchool?.schoolCode || 'DVPS'}
+            />
+          ) : (
+            <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-[var(--primary)]" />
+                    <span>My Recent Account Activity ({meta.recentActivity.length})</span>
+                  </h3>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Personal login, profile &amp; security events for your faculty account
+                  </p>
+                </div>
+              </div>
+              {meta.recentActivity.length === 0 ? (
+                <p className="text-xs text-[var(--text-muted)] py-4 text-center">
+                  No personal account events recorded yet.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {meta.recentActivity.slice(0, 10).map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="p-3 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--border-subtle)] flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-[var(--text-main)] truncate">{ev.title}</p>
+                        <p className="text-[10.5px] text-[var(--text-muted)] truncate">
+                          {ev.detail}
+                        </p>
+                      </div>
+                      <span className="text-[10.5px] font-mono text-[var(--text-muted)] flex-shrink-0">
+                        {ev.timestamp}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

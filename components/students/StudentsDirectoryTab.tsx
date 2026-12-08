@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
+import { canAccessView } from '@/lib/rbac';
 import { GlassSelect } from '@/components/ui/GlassSelect';
 import { formatBDPhoneForWhatsApp } from '@/components/fees/fees-store';
 import {
@@ -42,7 +43,9 @@ export const StudentsDirectoryTab: React.FC<Props> = ({
   onCollectFee,
   onPrintIdCards,
 }) => {
-  const { students, schoolSettings, currentSession } = useAcademic();
+  const { students, schoolSettings, currentSession, currentUser } = useAcademic();
+  const canEditStudents = canAccessView(currentUser.role, 'new-admission');
+  const canCollectFees = canAccessView(currentUser.role, 'fee-collection');
 
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
@@ -86,7 +89,7 @@ export const StudentsDirectoryTab: React.FC<Props> = ({
       'Blood Group',
       'Father Name',
       'Guardian Phone',
-      'Fee Due (BDT)',
+      ...(canCollectFees ? ['Fee Due (BDT)'] : []),
       'Status',
     ];
     const rows = filteredStudents.map((s) => [
@@ -100,7 +103,7 @@ export const StudentsDirectoryTab: React.FC<Props> = ({
       s.bloodGroup || '',
       `"${s.fatherName.replace(/"/g, '""')}"`,
       s.contact,
-      s.fees.balance,
+      ...(canCollectFees ? [s.fees.balance] : []),
       s.status,
     ]);
     const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
@@ -268,7 +271,7 @@ export const StudentsDirectoryTab: React.FC<Props> = ({
                   <th className="py-3 px-3">Class &amp; Medium</th>
                   <th className="py-3 px-3">Guardian &amp; Phone</th>
                   <th className="py-3 px-3 text-center">GPA / Att.</th>
-                  <th className="py-3 px-3 text-right">Fee Due</th>
+                  {canCollectFees && <th className="py-3 px-3 text-right">Fee Due</th>}
                   <th className="py-3 px-3 text-center">Status</th>
                   <th className="py-3 px-3 text-right">Actions</th>
                 </tr>
@@ -276,7 +279,7 @@ export const StudentsDirectoryTab: React.FC<Props> = ({
               <tbody className="divide-y divide-[var(--border-subtle)]/70">
                 {filteredStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-[var(--text-muted)]">
+                    <td colSpan={canCollectFees ? 8 : 7} className="py-12 text-center text-[var(--text-muted)]">
                       No students match your current search and filter criteria.
                     </td>
                   </tr>
@@ -338,11 +341,13 @@ export const StudentsDirectoryTab: React.FC<Props> = ({
                             {stats.avgAttendance}% att.
                           </span>
                         </td>
-                        <td className="py-3.5 px-3 text-right font-mono font-black">
-                          <span className={std.fees.balance > 0 ? 'text-rose-400' : 'text-emerald-400'}>
-                            ৳{std.fees.balance.toLocaleString()}
-                          </span>
-                        </td>
+                        {canCollectFees && (
+                          <td className="py-3.5 px-3 text-right font-mono font-black">
+                            <span className={std.fees.balance > 0 ? 'text-rose-400' : 'text-emerald-400'}>
+                              ৳{std.fees.balance.toLocaleString()}
+                            </span>
+                          </td>
+                        )}
                         <td className="py-3.5 px-3 text-center">
                           <span
                             className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${getStatusPillStyle(
@@ -363,22 +368,26 @@ export const StudentsDirectoryTab: React.FC<Props> = ({
                               <Eye className="w-3 h-3" />
                               <span>360°</span>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => onEditStudent(std)}
-                              className="w-7 h-7 rounded-full inline-flex items-center justify-center bg-black/5 dark:bg-white/5 border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--primary)]"
-                              title="Edit Profile"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onCollectFee(std)}
-                              className="w-7 h-7 rounded-full inline-flex items-center justify-center bg-emerald-500/15 text-emerald-400 border border-emerald-400/35 hover:bg-emerald-500 hover:text-white transition-all"
-                              title="Collect Fee"
-                            >
-                              <Zap className="w-3.5 h-3.5" />
-                            </button>
+                            {canEditStudents && (
+                              <button
+                                type="button"
+                                onClick={() => onEditStudent(std)}
+                                className="w-7 h-7 rounded-full inline-flex items-center justify-center bg-black/5 dark:bg-white/5 border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--primary)]"
+                                title="Edit Profile"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {canCollectFees && (
+                              <button
+                                type="button"
+                                onClick={() => onCollectFee(std)}
+                                className="w-7 h-7 rounded-full inline-flex items-center justify-center bg-emerald-500/15 text-emerald-400 border border-emerald-400/35 hover:bg-emerald-500 hover:text-white transition-all"
+                                title="Collect Fee"
+                              >
+                                <Zap className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => onPrintIdCards([std])}
@@ -442,7 +451,7 @@ export const StudentsDirectoryTab: React.FC<Props> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
+                <div className={`grid ${canCollectFees ? 'grid-cols-3' : 'grid-cols-2'} gap-2 text-center text-[11px]`}>
                   <div className="p-2.5 rounded-2xl bg-[var(--bg-card)]/60 border border-[var(--border-subtle)]">
                     <span className="text-[9.5px] text-[var(--text-muted)] block uppercase font-bold">GPA</span>
                     <span className="font-mono font-black text-emerald-400">{stats.gpa}</span>
@@ -451,16 +460,18 @@ export const StudentsDirectoryTab: React.FC<Props> = ({
                     <span className="text-[9.5px] text-[var(--text-muted)] block uppercase font-bold">Attend.</span>
                     <span className="font-mono font-black text-sky-400">{stats.avgAttendance}%</span>
                   </div>
-                  <div className="p-2.5 rounded-2xl bg-[var(--bg-card)]/60 border border-[var(--border-subtle)]">
-                    <span className="text-[9.5px] text-[var(--text-muted)] block uppercase font-bold">Due</span>
-                    <span
-                      className={`font-mono font-black ${
-                        std.fees.balance > 0 ? 'text-rose-400' : 'text-emerald-400'
-                      }`}
-                    >
-                      ৳{std.fees.balance.toLocaleString()}
-                    </span>
-                  </div>
+                  {canCollectFees && (
+                    <div className="p-2.5 rounded-2xl bg-[var(--bg-card)]/60 border border-[var(--border-subtle)]">
+                      <span className="text-[9.5px] text-[var(--text-muted)] block uppercase font-bold">Due</span>
+                      <span
+                        className={`font-mono font-black ${
+                          std.fees.balance > 0 ? 'text-rose-400' : 'text-emerald-400'
+                        }`}
+                      >
+                        ৳{std.fees.balance.toLocaleString()}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
@@ -480,14 +491,16 @@ export const StudentsDirectoryTab: React.FC<Props> = ({
                   >
                     <IdCard className="w-3.5 h-3.5" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onCollectFee(std)}
-                    className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-emerald-500/15 text-emerald-400 border border-emerald-400/35 hover:bg-emerald-500 hover:text-white transition-all"
-                    title="Collect Fee"
-                  >
-                    <Zap className="w-3.5 h-3.5" />
-                  </button>
+                  {canCollectFees && (
+                    <button
+                      type="button"
+                      onClick={() => onCollectFee(std)}
+                      className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-emerald-500/15 text-emerald-400 border border-emerald-400/35 hover:bg-emerald-500 hover:text-white transition-all"
+                      title="Collect Fee"
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             );

@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import dynamic from 'next/dynamic';
+import { UserRole } from '@/types';
 import { useAcademic, useSidebarState } from '@/lib/academic-context';
 import { useAuth } from '@/lib/auth-context';
 import { canAccessView, getRoleAccessSummary, getRoleBadgeLabel } from '@/lib/rbac';
@@ -62,6 +63,10 @@ const AuroraScholarWorkspace = dynamic(
     import('@/components/student-portal/AuroraScholarWorkspace').then(
       (m) => m.AuroraScholarWorkspace
     ),
+  { loading: () => <ModuleSkeleton /> }
+);
+const TeacherDashboard = dynamic(
+  () => import('@/components/dashboard/TeacherDashboard').then((m) => m.TeacherDashboard),
   { loading: () => <ModuleSkeleton /> }
 );
 
@@ -150,54 +155,59 @@ class ModuleErrorBoundary extends React.Component<
   }
 }
 
-const ActiveModuleView = React.memo(({ activeView }: { activeView: string }) => {
-  switch (activeView) {
-    case 'dashboard':
-      return <AdministrativeDashboard />;
-    case 'student-profile':
-    case 'all-students':
-    case 'new-admission':
-    case 'admission-enquiry':
-    case 'passed-out':
-    case 'promotion':
-    case 'session-report':
-      return <AllStudentsView />;
-    case 'fee-structure':
-    case 'fee-collection':
-    case 'quick-fee-collect':
-    case 'whatsapp-reminder':
-    case 'fee-deletion-log':
-      return <FeeManagementView />;
-    case 'attendance':
-    case 'attendance-report':
-    case 'exams':
-    case 'marks-entry':
-    case 'class-result':
-    case 'subjects':
-    case 'class-subject-map':
-    case 'exam-schedule':
-      return <AcademicsView />;
-    case 'staff-management':
-    case 'salary-management':
-    case 'salary-report':
-      return <StaffManagementView />;
-    case 'expenses':
-    case 'financial-reports':
-    case 'income-vs-expense':
-      return <FinanceView />;
-    case 'notices':
-      return <NoticeBoardView />;
-    case 'admin-settings':
-    case 'system-settings':
-      return <SchoolSettingsView />;
-    case 'my-profile':
-      return <AuroraAnnexView initialTab="profile" />;
-    case 'password-change':
-      return <AuroraAnnexView initialTab="security" />;
-    default:
-      return <AdministrativeDashboard />;
+const ActiveModuleView = React.memo(
+  ({ activeView, userRole }: { activeView: string; userRole: UserRole }) => {
+    const useFacultyDashboard =
+      userRole === 'teacher' || userRole === 'librarian' || userRole === 'transport_manager';
+
+    switch (activeView) {
+      case 'dashboard':
+        return useFacultyDashboard ? <TeacherDashboard /> : <AdministrativeDashboard />;
+      case 'student-profile':
+      case 'all-students':
+      case 'new-admission':
+      case 'admission-enquiry':
+      case 'passed-out':
+      case 'promotion':
+      case 'session-report':
+        return <AllStudentsView />;
+      case 'fee-structure':
+      case 'fee-collection':
+      case 'quick-fee-collect':
+      case 'whatsapp-reminder':
+      case 'fee-deletion-log':
+        return <FeeManagementView />;
+      case 'attendance':
+      case 'attendance-report':
+      case 'exams':
+      case 'marks-entry':
+      case 'class-result':
+      case 'subjects':
+      case 'class-subject-map':
+      case 'exam-schedule':
+        return <AcademicsView />;
+      case 'staff-management':
+      case 'salary-management':
+      case 'salary-report':
+        return <StaffManagementView />;
+      case 'expenses':
+      case 'financial-reports':
+      case 'income-vs-expense':
+        return <FinanceView />;
+      case 'notices':
+        return <NoticeBoardView />;
+      case 'admin-settings':
+      case 'system-settings':
+        return <SchoolSettingsView />;
+      case 'my-profile':
+        return <AuroraAnnexView initialTab="profile" />;
+      case 'password-change':
+        return <AuroraAnnexView initialTab="security" />;
+      default:
+        return useFacultyDashboard ? <TeacherDashboard /> : <AdministrativeDashboard />;
+    }
   }
-});
+);
 ActiveModuleView.displayName = 'ActiveModuleView';
 
 export default function Home() {
@@ -353,10 +363,17 @@ export default function Home() {
           subtitle: 'Profile, schools & security',
         };
       default:
-        return {
-          title: 'Dashboard',
-          subtitle: 'Real-time overview of operations',
-        };
+        return currentUser.role === 'teacher' ||
+          currentUser.role === 'librarian' ||
+          currentUser.role === 'transport_manager'
+          ? {
+              title: 'Faculty Dashboard',
+              subtitle: 'Academic overview, attendance & exam duty',
+            }
+          : {
+              title: 'Dashboard',
+              subtitle: 'Real-time overview of operations',
+            };
     }
   };
 
@@ -384,7 +401,11 @@ export default function Home() {
               viewKey={`${activeSchool?.schoolId || 'demo'}-${activeView}`}
               onReset={() => setActiveView('dashboard')}
             >
-              <ActiveModuleView key={activeSchool?.schoolId || 'demo'} activeView={activeView} />
+              <ActiveModuleView
+                key={activeSchool?.schoolId || 'demo'}
+                activeView={activeView}
+                userRole={currentUser.role}
+              />
             </ModuleErrorBoundary>
           ) : (
             <div className="max-w-md mx-auto mt-12 glass-panel rounded-[30px] p-7 text-center space-y-4 animate-fade-in">

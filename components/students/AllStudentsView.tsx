@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
+import { canAccessView } from '@/lib/rbac';
 import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
 import {
   AdmissionEnquiry,
@@ -59,7 +60,13 @@ export const AllStudentsView: React.FC = () => {
     setSelectedStudent,
     activeView,
     setActiveView,
+    currentUser,
   } = useAcademic();
+
+  const canManageAdmissions = canAccessView(currentUser.role, 'new-admission');
+  const canViewEnquiries = canAccessView(currentUser.role, 'admission-enquiry');
+  const canPromoteStudents = canAccessView(currentUser.role, 'promotion');
+  const canCollectFees = canAccessView(currentUser.role, 'fee-collection');
 
   const [meta, setMeta] = useState<StudentsMetaBundle>(getDefaultStudentsMeta);
   const [hydrated, setHydrated] = useState(false);
@@ -85,14 +92,14 @@ export const AllStudentsView: React.FC = () => {
     saveStudentsMeta(meta);
   }, [meta, hydrated]);
 
-  // If navigated via legacy 'new-admission' shortcut, open modal automatically
+  // If navigated via legacy 'new-admission' shortcut, open modal automatically (only if permitted)
   useEffect(() => {
-    if (activeView === 'new-admission') {
+    if (activeView === 'new-admission' && canManageAdmissions) {
       setEditingStudent(undefined);
       setConvertingEnquiry(null);
       setAdmissionOpen(true);
     }
-  }, [activeView]);
+  }, [activeView, canManageAdmissions]);
 
   const kpis = useMemo(() => {
     const active = students.filter((s) => s.status === 'Active');
@@ -148,7 +155,7 @@ export const AllStudentsView: React.FC = () => {
     setAdmissionOpen(true);
   };
 
-  const tabs: {
+  const allTabs: {
     key: StudentsTabKey;
     label: string;
     icon: React.ElementType;
@@ -194,6 +201,11 @@ export const AllStudentsView: React.FC = () => {
       iconClass: 'text-cyan-400',
     },
   ];
+  const tabs = allTabs.filter((t) => {
+    if (t.key === 'enquiry' && !canViewEnquiries) return false;
+    if (t.key === 'promotion' && !canPromoteStudents) return false;
+    return true;
+  });
 
   return (
     <div className="w-full space-y-6 animate-fade-in">
@@ -224,18 +236,20 @@ export const AllStudentsView: React.FC = () => {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setEditingStudent(undefined);
-              setConvertingEnquiry(null);
-              setAdmissionOpen(true);
-            }}
-            className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center gap-1.5 shadow-lg transition-all self-start md:self-center"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>New Admission</span>
-          </button>
+          {canManageAdmissions && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingStudent(undefined);
+                setConvertingEnquiry(null);
+                setAdmissionOpen(true);
+              }}
+              className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center gap-1.5 shadow-lg transition-all self-start md:self-center"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>New Admission</span>
+            </button>
+          )}
         </div>
 
         {/* 5 Clean iOS Segmented Capsule Tabs */}
@@ -273,9 +287,13 @@ export const AllStudentsView: React.FC = () => {
         </div>
       </div>
 
-      {/* 4 SPACIOUS iOS TINTED KPI CARDS (shown on non-profile tabs to keep 360° profile focused) */}
+      {/* SPACIOUS iOS TINTED KPI CARDS (Finance/Enquiry cards strictly hidden for Teachers) */}
       {activeTab !== 'profile' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+        <div
+          className={`grid grid-cols-1 sm:grid-cols-2 ${
+            canViewEnquiries || canCollectFees ? 'xl:grid-cols-4' : 'xl:grid-cols-2'
+          } gap-5`}
+        >
           <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-emerald-500/25 bg-emerald-500/[0.04] space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-emerald-400">Active Students</span>
@@ -306,35 +324,39 @@ export const AllStudentsView: React.FC = () => {
             </p>
           </div>
 
-          <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-violet-500/25 bg-violet-500/[0.04] space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-violet-400">Open Enquiries</span>
-              <div className="w-8 h-8 rounded-full bg-violet-500/15 flex items-center justify-center text-violet-400">
-                <Sparkles className="w-4 h-4" />
+          {canViewEnquiries && (
+            <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-violet-500/25 bg-violet-500/[0.04] space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-violet-400">Open Enquiries</span>
+                <div className="w-8 h-8 rounded-full bg-violet-500/15 flex items-center justify-center text-violet-400">
+                  <Sparkles className="w-4 h-4" />
+                </div>
               </div>
+              <h3 className="text-2xl sm:text-3xl font-black font-mono text-violet-400">
+                {kpis.openEnquiries}
+              </h3>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Prospective leads awaiting admission
+              </p>
             </div>
-            <h3 className="text-2xl sm:text-3xl font-black font-mono text-violet-400">
-              {kpis.openEnquiries}
-            </h3>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              Prospective leads awaiting admission
-            </p>
-          </div>
+          )}
 
-          <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-rose-500/25 bg-rose-500/[0.04] space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-rose-400">Fee Dues Pending</span>
-              <div className="w-8 h-8 rounded-full bg-rose-500/15 flex items-center justify-center text-rose-400">
-                <AlertCircle className="w-4 h-4" />
+          {canCollectFees && (
+            <div className="glass-panel rounded-3xl p-5 sm:p-6 border border-rose-500/25 bg-rose-500/[0.04] space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-rose-400">Fee Dues Pending</span>
+                <div className="w-8 h-8 rounded-full bg-rose-500/15 flex items-center justify-center text-rose-400">
+                  <AlertCircle className="w-4 h-4" />
+                </div>
               </div>
+              <h3 className="text-2xl sm:text-3xl font-black font-mono text-rose-400">
+                {kpis.dueCount}
+              </h3>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Active students with balance &gt; ৳0
+              </p>
             </div>
-            <h3 className="text-2xl sm:text-3xl font-black font-mono text-rose-400">
-              {kpis.dueCount}
-            </h3>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              Active students with balance &gt; ৳0
-            </p>
-          </div>
+          )}
         </div>
       )}
 
@@ -359,7 +381,7 @@ export const AllStudentsView: React.FC = () => {
         />
       )}
 
-      {activeTab === 'enquiry' && (
+      {activeTab === 'enquiry' && canViewEnquiries && (
         <AdmissionEnquiryTab
           enquiries={meta.enquiries}
           onAddEnquiry={handleAddEnquiry}
@@ -369,7 +391,7 @@ export const AllStudentsView: React.FC = () => {
         />
       )}
 
-      {activeTab === 'promotion' && (
+      {activeTab === 'promotion' && canPromoteStudents && (
         <PromotionArchiveTab
           onOpenProfile={handleOpenProfile}
           onPrintTc={(st) => setTcStudent(st)}
