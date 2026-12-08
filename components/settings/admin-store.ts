@@ -44,6 +44,75 @@ export interface HolidayRecord {
   type: 'Govt' | 'Religious' | 'School';
 }
 
+export type StaffIdThemeKey = 'emerald' | 'crimson' | 'navy' | 'violet' | 'ocean' | 'obsidian';
+
+export interface StaffIdThemePalette {
+  key: StaffIdThemeKey;
+  label: string;
+  primary: string;
+  primaryDark: string;
+  accent: string;
+  tintBg: string;
+  tintBorder: string;
+}
+
+export const STAFF_ID_THEMES: StaffIdThemePalette[] = [
+  {
+    key: 'emerald',
+    label: 'Royal Emerald',
+    primary: '#063D3A',
+    primaryDark: '#032422',
+    accent: '#F59E0B',
+    tintBg: '#ECFDF5',
+    tintBorder: '#A7F3D0',
+  },
+  {
+    key: 'crimson',
+    label: 'Ruby Crimson',
+    primary: '#991B36',
+    primaryDark: '#690D22',
+    accent: '#E8A838',
+    tintBg: '#FDF2F4',
+    tintBorder: '#F5C2CE',
+  },
+  {
+    key: 'navy',
+    label: 'Midnight Navy',
+    primary: '#102A63',
+    primaryDark: '#09193D',
+    accent: '#E8A838',
+    tintBg: '#EFF6FF',
+    tintBorder: '#BFDBFE',
+  },
+  {
+    key: 'violet',
+    label: 'Royal Violet',
+    primary: '#4C1D95',
+    primaryDark: '#2E1065',
+    accent: '#F59E0B',
+    tintBg: '#F5F3FF',
+    tintBorder: '#DDD6FE',
+  },
+  {
+    key: 'ocean',
+    label: 'Cyber Ocean',
+    primary: '#0B5269',
+    primaryDark: '#063342',
+    accent: '#22D3EE',
+    tintBg: '#ECFEFF',
+    tintBorder: '#A5F3FC',
+  },
+  {
+    key: 'obsidian',
+    label: 'Obsidian Gold',
+    primary: '#18181B',
+    primaryDark: '#09090B',
+    accent: '#F59E0B',
+    tintBg: '#F4F4F5',
+    tintBorder: '#D4D4D8',
+  },
+];
+
 export interface PrintBrandingConfig {
   principalName: string;
   principalTitle: string;
@@ -53,6 +122,7 @@ export interface PrintBrandingConfig {
   showLogoOnDocs: boolean;
   showWatermark: boolean;
   autoIncludeSignature: boolean;
+  staffIdTheme?: StaffIdThemeKey;
 }
 
 export interface PaymentGatewayConfig {
@@ -326,6 +396,7 @@ export const DEFAULT_PRINT_BRANDING: PrintBrandingConfig = {
   showLogoOnDocs: true,
   showWatermark: true,
   autoIncludeSignature: true,
+  staffIdTheme: 'emerald',
 };
 
 export const DEFAULT_GATEWAYS: PaymentGatewayConfig = {

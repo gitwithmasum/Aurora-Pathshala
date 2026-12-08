@@ -56,6 +56,7 @@ import {
 import { DigitalSignaturePad } from './DigitalSignaturePad';
 import { StudentSmartIdPreview } from './StudentSmartIdPreview';
 import { loadAdminConfig, saveAdminConfig } from '@/components/settings/admin-store';
+import { flushPendingCloudSnapshots } from '@/lib/supabase/cloud-sync';
 import { loadStaffList } from '@/components/staff/staff-store';
 import {
   AdminCampusCommandStrip,
@@ -413,6 +414,23 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
       avatarUrl: avatarDraft,
       phone: meta.phone,
     });
+    // ONLY Admin / Principal profile updates sync official Signatory Name & Title to all Staff IDs, Report Cards & Admit Cards!
+    const isAdminUpdater =
+      effectiveRole === 'super_admin' ||
+      effectiveRole === 'principal' ||
+      effectiveRole === 'school_admin';
+    if (isAdminUpdater) {
+      const cfg = loadAdminConfig();
+      saveAdminConfig({
+        ...cfg,
+        printBranding: {
+          ...cfg.printBranding,
+          principalName: fullNameInput.trim() || cfg.printBranding.principalName,
+          principalTitle: meta.designation.trim() || cfg.printBranding.principalTitle,
+        },
+      });
+      void flushPendingCloudSnapshots();
+    }
     persistMeta((prev) => ({
       ...prev,
       recentActivity: [
@@ -1845,6 +1863,7 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
           schoolName={schoolSettings.schoolName || activeSchool?.schoolName || 'Aurora Pathshala'}
           schoolSettings={schoolSettings}
           currentSession={currentSession}
+          canCustomizeTheme={isPrincipalOrAdmin}
         />
       )}
 

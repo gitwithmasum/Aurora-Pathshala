@@ -27,7 +27,13 @@ import {
 import { SchoolSettings, Student } from '@/types';
 import { ScannableQrCode } from '@/components/ui/ScannableQrCode';
 import { buildRealQrSvgString } from '@/lib/qr-code';
-import { AuditLogEntry } from '@/components/settings/admin-store';
+import {
+  AuditLogEntry,
+  loadAdminConfig,
+  saveAdminConfig,
+  STAFF_ID_THEMES,
+  StaffIdThemeKey,
+} from '@/components/settings/admin-store';
 import {
   FacultyLeaveRequest,
   loadAcademicsBundle,
@@ -239,6 +245,7 @@ export const AdminExecutiveIdCard: React.FC<{
   schoolName: string;
   schoolSettings: SchoolSettings;
   currentSession: string;
+  canCustomizeTheme?: boolean;
 }> = ({
   fullName,
   roleLabel,
@@ -253,27 +260,47 @@ export const AdminExecutiveIdCard: React.FC<{
   schoolName,
   schoolSettings,
   currentSession,
+  canCustomizeTheme = true,
 }) => {
   const [themeKey, setThemeKey] = useState<ExecIdThemeKey>('emerald');
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(EXEC_ID_THEME_KEY) as ExecIdThemeKey | null;
-      if (saved && EXEC_ID_THEMES.some((t) => t.key === saved)) {
-        setThemeKey(saved);
+    const syncTheme = () => {
+      const cfgTheme = loadAdminConfig().printBranding?.staffIdTheme;
+      if (cfgTheme && STAFF_ID_THEMES.some((t) => t.key === cfgTheme)) {
+        setThemeKey(cfgTheme);
+        return;
       }
-    } catch {
-      // ignore
-    }
+      try {
+        const saved = localStorage.getItem(EXEC_ID_THEME_KEY) as ExecIdThemeKey | null;
+        if (saved && EXEC_ID_THEMES.some((t) => t.key === saved)) {
+          setThemeKey(saved);
+        }
+      } catch {
+        // ignore
+      }
+    };
+    syncTheme();
+    return onCloudModuleSync('admin_config', syncTheme);
   }, []);
 
   const selectTheme = (k: ExecIdThemeKey) => {
+    if (!canCustomizeTheme) return;
     setThemeKey(k);
     try {
       localStorage.setItem(EXEC_ID_THEME_KEY, k);
     } catch {
       // ignore
     }
+    const cfg = loadAdminConfig();
+    saveAdminConfig({
+      ...cfg,
+      printBranding: {
+        ...cfg.printBranding,
+        staffIdTheme: k as StaffIdThemeKey,
+      },
+    });
+    void flushPendingCloudSnapshots();
   };
 
   const activeTheme = useMemo(
@@ -452,33 +479,37 @@ export const AdminExecutiveIdCard: React.FC<{
           </span>
         </div>
 
-        <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] shadow-sm">
-          <span className="text-[11px] font-black text-[var(--text-muted)] mr-0.5">Colour:</span>
-          {EXEC_ID_THEMES.map((t) => {
-            const isSelected = t.key === activeTheme.key;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => selectTheme(t.key)}
-                title={t.label}
-                aria-label={`Select ${t.label} Executive ID theme`}
-                className={`w-6 h-6 rounded-full p-[2px] transition-transform ${
-                  isSelected
-                    ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white scale-110'
-                    : 'hover:scale-110 opacity-85 hover:opacity-100'
-                }`}
-              >
-                <span
-                  className="block w-full h-full rounded-full border border-black/15"
-                  style={{
-                    background: `linear-gradient(135deg, ${t.primary} 52%, ${t.accent} 52%)`,
-                  }}
-                />
-              </button>
-            );
-          })}
-        </div>
+        {canCustomizeTheme && (
+          <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] shadow-sm">
+            <span className="text-[11px] font-black text-[var(--text-muted)] mr-0.5">
+              Campus ID Theme:
+            </span>
+            {EXEC_ID_THEMES.map((t) => {
+              const isSelected = t.key === activeTheme.key;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => selectTheme(t.key)}
+                  title={`${t.label} (Applies to all Executive, Faculty & Staff ID Cards)`}
+                  aria-label={`Select ${t.label} Executive ID theme`}
+                  className={`w-6 h-6 rounded-full p-[2px] transition-transform ${
+                    isSelected
+                      ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white scale-110'
+                      : 'hover:scale-110 opacity-85 hover:opacity-100'
+                  }`}
+                >
+                  <span
+                    className="block w-full h-full rounded-full border border-black/15"
+                    style={{
+                      background: `linear-gradient(135deg, ${t.primary} 52%, ${t.accent} 52%)`,
+                    }}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Dual-Sided Vertical Executive PVC Cards */}
