@@ -97,60 +97,302 @@ export const FinancialReportsTab: React.FC<FinancialReportsTabProps> = ({
 
   const handlePrintStatement = () => {
     const printBranding = loadAdminConfig().printBranding;
-    const win = window.open('', '_blank', 'width=960,height=920');
+    const win = window.open('', '_blank', 'width=980,height=920');
     if (!win) {
       window.print();
       return;
     }
 
+    const esc = (val: unknown) =>
+      String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const schoolName = schoolSettings.schoolName || 'Aurora Pathshala';
+    const schoolAddress = schoolSettings.address || 'Dhaka, Bangladesh';
+    const schoolEiin = schoolSettings.eiin || '134521';
+    const logoUrl = schoolSettings.logoUrl || '';
+    const statementNo = `FS-${new Date().getFullYear()}-${String(transactions.length).padStart(3, '0')}`;
+    const issuedOn = new Date().toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+
+    const surplusMarginPct =
+      treasury.totalIncome > 0
+        ? Math.round((treasury.netSurplus / treasury.totalIncome) * 100)
+        : 0;
+    const expenseRatioPct =
+      treasury.totalIncome > 0
+        ? Math.min(100, Math.round((treasury.totalExpense / treasury.totalIncome) * 100))
+        : 0;
+    const approvedCount = transactions.filter((t) => t.status === 'Approved').length;
+    const pendingCount = transactions.filter((t) => t.status === 'Pending').length;
+
+    const getChannelChip = (mode: string) => {
+      if (mode === 'bKash')
+        return `<span class="chip chip-bkash">bKash</span>`;
+      if (mode === 'Nagad')
+        return `<span class="chip chip-nagad">Nagad</span>`;
+      if (mode === 'Bank')
+        return `<span class="chip chip-bank">Bank</span>`;
+      return `<span class="chip chip-cash">${esc(mode)}</span>`;
+    };
+
+    const getStatusBadge = (status: string) => {
+      if (status === 'Approved')
+        return `<span class="badge badge-ok">● Approved</span>`;
+      if (status === 'Rejected')
+        return `<span class="badge badge-bad">✕ Rejected</span>`;
+      return `<span class="badge badge-pend">◐ Pending</span>`;
+    };
+
     const txRows = transactions
       .map(
-        (t) => `
-      <tr>
-        <td style="font-family:monospace;">${t.ref}</td>
-        <td>${t.date}</td>
-        <td><strong>${t.title}</strong><div style="font-size:10px;color:#64748b;">${t.payeeOrSource}</div></td>
-        <td>${t.category}</td>
-        <td>${t.paymentMode}</td>
-        <td>${t.status}</td>
-        <td style="text-align:right;font-family:monospace;font-weight:800;color:${
-          t.type === 'income' ? '#047857' : '#be123c'
-        };">${t.type === 'income' ? '+' : '-'}৳${t.amount.toLocaleString()}</td>
+        (t, idx) => `
+      <tr class="${idx % 2 === 1 ? 'alt' : ''}">
+        <td class="mono ref-col">${esc(t.ref)}</td>
+        <td class="mono date-col">${esc(t.date)}</td>
+        <td>
+          <div class="part-title">${esc(t.title)}</div>
+          <div class="part-sub">${esc(t.payeeOrSource)}</div>
+        </td>
+        <td><span class="cat-pill">${esc(t.category)}</span></td>
+        <td>${getChannelChip(t.paymentMode)}</td>
+        <td>${getStatusBadge(t.status)}</td>
+        <td class="amt-col ${t.type === 'income' ? 'amt-inc' : 'amt-exp'}">${
+          t.type === 'income' ? '+' : '-'
+        }৳${t.amount.toLocaleString()}</td>
       </tr>`
       )
       .join('');
 
+    const signatureImgHtml = printBranding.signatureUrl
+      ? `<img src="${esc(printBranding.signatureUrl)}" alt="Signature" class="sig-img" />`
+      : `<div class="sig-script">${esc(printBranding.principalName || 'Principal')}</div>`;
+
+    const logoHtml = logoUrl
+      ? `<img src="${esc(logoUrl)}" alt="${esc(schoolName)}" class="brand-logo" />`
+      : `<div class="brand-monogram">${esc(schoolName.slice(0, 2).toUpperCase())}</div>`;
+
     win.document.write(`<!DOCTYPE html>
-<html><head><meta charset="utf-8" /><title>Financial Statement — ${schoolSettings.schoolName}</title>
+<html><head><meta charset="utf-8" /><title>Financial Statement — ${esc(schoolName)}</title>
 <style>
-  body { font-family: system-ui, -apple-system, sans-serif; color:#0f172a; padding:28px; }
-  .head { display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #087e83; padding-bottom:14px; margin-bottom:18px; }
-  .kpis { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; margin-bottom:20px; }
-  .kpi { padding:12px 16px; border-radius:12px; border:1px solid #cbd5e1; background:#f8fafc; }
-  table { width:100%; border-collapse:collapse; font-size:11.5px; }
-  th, td { border:1px solid #cbd5e1; padding:8px 10px; text-align:left; }
-  th { background:#f1f5f9; font-weight:800; }
-  .foot { display:flex; justify-content:space-between; margin-top:44px; }
-  .sig { text-align:center; min-width:190px; border-top:1px solid #334155; padding-top:6px; font-size:11.5px; }
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html, body { margin: 0; padding: 0; background: #ffffff; color: #0f172a; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  .sheet { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 13mm 14mm 12mm; display: flex; flex-direction: column; justify-content: space-between; background: #ffffff; }
+
+  /* Royal Emerald & Gold Futuristic Header */
+  .hero {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    background: linear-gradient(135deg, #031f1e 0%, #073b3a 52%, #0b555a 100%);
+    color: #ffffff;
+    padding: 16px 20px 15px;
+    margin-bottom: 14px;
+    border: 1px solid #0f766e;
+  }
+  .hero-accent {
+    position: absolute; top: 0; left: 0; right: 0; height: 4px;
+    background: linear-gradient(90deg, #34d399 0%, #2dd4bf 50%, #fbbf24 100%);
+  }
+  .hero-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+  .brand-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-logo { width: 46px; height: 46px; border-radius: 12px; object-fit: cover; border: 2px solid rgba(52,211,153,0.55); background: #ffffff; flex-shrink: 0; }
+  .brand-monogram { width: 46px; height: 46px; border-radius: 12px; background: linear-gradient(135deg, #10b981, #06b6d4); border: 2px solid rgba(251,191,36,0.5); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 16px; color: #022c22; flex-shrink: 0; }
+  .school-name { margin: 0; font-size: 18px; font-weight: 900; letter-spacing: -0.02em; color: #ffffff; }
+  .school-meta { margin: 3px 0 0; font-size: 10px; color: #a7f3d0; font-weight: 600; }
+  .doc-pill { text-align: right; flex-shrink: 0; }
+  .doc-tag { display: inline-block; padding: 3px 10px; border-radius: 999px; background: rgba(251,191,36,0.18); border: 1px solid rgba(251,191,36,0.5); color: #fde68a; font-size: 9px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+  .doc-title { margin: 5px 0 2px; font-size: 14px; font-weight: 900; color: #ffffff; }
+  .doc-sub { font-size: 9.5px; color: #cbd5e1; font-family: ui-monospace, monospace; }
+
+  /* 4 Executive KPI Cards */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+  .kpi { border-radius: 13px; padding: 10px 12px; border: 1px solid #e2e8f0; background: #f8fafc; position: relative; overflow: hidden; }
+  .kpi-rev { background: linear-gradient(135deg, #ecfdf5, #f0fdfa); border-color: #6ee7b7; }
+  .kpi-exp { background: linear-gradient(135deg, #fff1f2, #fef2f2); border-color: #fda4af; }
+  .kpi-net { background: linear-gradient(135deg, #f0f9ff, #ecfeff); border-color: #7dd3fc; }
+  .kpi-mrg { background: linear-gradient(135deg, #fffbeb, #fefce8); border-color: #fcd34d; }
+  .kpi-lbl { font-size: 8.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #475569; }
+  .kpi-val { margin-top: 4px; font-size: 15.5px; font-weight: 900; font-family: ui-monospace, SFMono-Regular, monospace; white-space: nowrap; }
+  .kpi-note { margin-top: 2px; font-size: 8.5px; color: #64748b; font-weight: 600; }
+  .c-em { color: #047857; }
+  .c-rs { color: #be123c; }
+  .c-tl { color: #0369a1; }
+  .c-am { color: #b45309; }
+
+  /* Treasury Ratio Bar */
+  .ratio-box { border: 1px solid #e2e8f0; border-radius: 12px; padding: 9px 13px; background: #f8fafc; margin-bottom: 13px; }
+  .ratio-top { display: flex; justify-content: space-between; align-items: center; font-size: 9.5px; font-weight: 700; color: #334155; margin-bottom: 6px; }
+  .bar-track { width: 100%; height: 7px; border-radius: 999px; background: #e2e8f0; overflow: hidden; display: flex; }
+  .bar-exp { background: linear-gradient(90deg, #f43f5e, #e11d48); height: 100%; }
+  .bar-sur { background: linear-gradient(90deg, #10b981, #06b6d4); height: 100%; flex: 1; }
+
+  /* Ledger Table */
+  .table-card { border: 1px solid #cbd5e1; border-radius: 14px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 10px; }
+  thead tr { background: linear-gradient(90deg, #063837 0%, #0a4e53 100%); color: #ffffff; }
+  th { padding: 8.5px 9px; text-align: left; font-size: 8.8px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; border-bottom: 2px solid #14b8a6; }
+  td { padding: 8px 9px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; color: #0f172a; }
+  tr.alt td { background: #f8fafc; }
+  .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
+  .ref-col { font-weight: 800; color: #0f766e; font-size: 9.5px; white-space: nowrap; }
+  .date-col { color: #475569; font-size: 9.5px; white-space: nowrap; }
+  .part-title { font-weight: 800; color: #0f172a; font-size: 10px; line-height: 1.25; }
+  .part-sub { font-size: 8.8px; color: #64748b; margin-top: 1.5px; }
+  .cat-pill { display: inline-block; padding: 2px 7px; border-radius: 999px; background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; font-size: 8.8px; font-weight: 700; white-space: nowrap; }
+  .chip { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 8.5px; font-weight: 800; white-space: nowrap; }
+  .chip-bank { background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; }
+  .chip-bkash { background: #fce7f3; color: #be185d; border: 1px solid #f9a8d4; }
+  .chip-nagad { background: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
+  .chip-cash { background: #ecfdf5; color: #047857; border: 1px solid #6ee7b7; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 8.5px; font-weight: 800; white-space: nowrap; }
+  .badge-ok { background: #dcfce7; color: #166534; }
+  .badge-pend { background: #fef3c7; color: #92400e; }
+  .badge-bad { background: #ffe4e6; color: #9f1239; }
+  .amt-col { text-align: right; font-family: ui-monospace, SFMono-Regular, monospace; font-weight: 900; font-size: 10.5px; white-space: nowrap; }
+  .amt-inc { color: #047857; }
+  .amt-exp { color: #be123c; }
+  tfoot tr { background: linear-gradient(90deg, #ecfdf5, #f0f9ff); }
+  tfoot td { padding: 9px; font-weight: 900; border-top: 2px solid #0f766e; border-bottom: none; font-size: 10.5px; }
+
+  /* Signatures & Verification Footer */
+  .bottom-block { margin-top: 22px; }
+  .sig-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; padding: 0 10px; }
+  .sig-box { text-align: center; min-width: 185px; }
+  .sig-img { max-height: 36px; max-width: 140px; object-fit: contain; display: block; margin: 0 auto 4px; }
+  .sig-script { font-family: 'Georgia', serif; font-style: italic; font-size: 14px; font-weight: 700; color: #0f766e; margin-bottom: 4px; min-height: 22px; }
+  .sig-line { border-top: 1.5px solid #334155; padding-top: 5px; }
+  .sig-name { font-size: 10.5px; font-weight: 900; color: #0f172a; }
+  .sig-role { font-size: 9px; color: #64748b; font-weight: 600; }
+  .verify-bar {
+    margin-top: 14px;
+    padding-top: 8px;
+    border-top: 1px dashed #cbd5e1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 8.5px;
+    color: #64748b;
+    font-weight: 600;
+  }
 </style></head><body>
-  <div class="head">
-    <div><h1 style="margin:0;font-size:20px;">${schoolSettings.schoolName}</h1><p style="margin:3px 0 0;font-size:11px;color:#475569;">${schoolSettings.address} • EIIN: ${schoolSettings.eiin || '134521'}</p></div>
-    <div style="text-align:right;"><div style="font-size:11px;font-weight:800;color:#087e83;text-transform:uppercase;">Financial Statement</div><div style="font-size:13px;font-weight:900;">Session ${currentSession}</div></div>
+  <div class="sheet">
+    <div>
+      <div class="hero">
+        <div class="hero-accent"></div>
+        <div class="hero-row">
+          <div class="brand-wrap">
+            ${logoHtml}
+            <div>
+              <h1 class="school-name">${esc(schoolName)}</h1>
+              <p class="school-meta">${esc(schoolAddress)} • EIIN: ${esc(schoolEiin)}</p>
+            </div>
+          </div>
+          <div class="doc-pill">
+            <span class="doc-tag">Executive Audited Statement</span>
+            <div class="doc-title">Financial Statement • Session ${esc(currentSession)}</div>
+            <div class="doc-sub">Ref: ${statementNo} • Issued ${issuedOn}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi kpi-rev">
+          <div class="kpi-lbl">Total Revenue</div>
+          <div class="kpi-val c-em">৳${treasury.totalIncome.toLocaleString()}</div>
+          <div class="kpi-note">Tuition, forms &amp; grants</div>
+        </div>
+        <div class="kpi kpi-exp">
+          <div class="kpi-lbl">Operating Expenses</div>
+          <div class="kpi-val c-rs">৳${treasury.totalExpense.toLocaleString()}</div>
+          <div class="kpi-note">${expenseRatioPct}% of revenue spent</div>
+        </div>
+        <div class="kpi kpi-net">
+          <div class="kpi-lbl">${treasury.netSurplus >= 0 ? 'Net Surplus' : 'Net Deficit'}</div>
+          <div class="kpi-val c-tl">${treasury.netSurplus >= 0 ? '' : '-'}৳${Math.abs(treasury.netSurplus).toLocaleString()}</div>
+          <div class="kpi-note">Reconciled treasury balance</div>
+        </div>
+        <div class="kpi kpi-mrg">
+          <div class="kpi-lbl">Surplus Margin</div>
+          <div class="kpi-val c-am">${surplusMarginPct}%</div>
+          <div class="kpi-note">${approvedCount} Approved • ${pendingCount} Pending</div>
+        </div>
+      </div>
+
+      <div class="ratio-box">
+        <div class="ratio-top">
+          <span>Treasury Allocation Bar — Operating Spend (${expenseRatioPct}%) vs Retained Surplus (${Math.max(0, 100 - expenseRatioPct)}%)</span>
+          <span class="mono">${transactions.length} Ledger Entries</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-exp" style="width:${expenseRatioPct}%"></div>
+          <div class="bar-sur"></div>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <table>
+          <thead>
+            <tr>
+              <th>Voucher Ref</th>
+              <th>Date</th>
+              <th>Particulars &amp; Counterparty</th>
+              <th>Category</th>
+              <th>Channel</th>
+              <th>Status</th>
+              <th style="text-align:right;">Amount (BDT)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              txRows ||
+              `<tr><td colspan="7" style="text-align:center;padding:18px;color:#64748b;">No ledger vouchers recorded for Session ${esc(currentSession)}.</td></tr>`
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="4">GRAND TOTAL (${transactions.length} Vouchers) — Inflow ৳${treasury.totalIncome.toLocaleString()} • Outflow ৳${treasury.totalExpense.toLocaleString()}</td>
+              <td colspan="3" style="text-align:right;font-family:ui-monospace,monospace;color:${treasury.netSurplus >= 0 ? '#047857' : '#be123c'};white-space:nowrap;">
+                NET ${treasury.netSurplus >= 0 ? 'SURPLUS' : 'DEFICIT'}: ${treasury.netSurplus >= 0 ? '+' : '-'}৳${Math.abs(treasury.netSurplus).toLocaleString()}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+    <div class="bottom-block">
+      <div class="sig-row">
+        <div class="sig-box">
+          <div class="sig-script" style="color:#475569;">Verified</div>
+          <div class="sig-line">
+            <div class="sig-name">Accounts &amp; Finance Officer</div>
+            <div class="sig-role">Prepared &amp; Reconciled</div>
+          </div>
+        </div>
+        <div class="sig-box">
+          ${signatureImgHtml}
+          <div class="sig-line">
+            <div class="sig-name">${esc(printBranding.principalName || 'Head of Institution')}</div>
+            <div class="sig-role">${esc(printBranding.principalTitle || 'Principal & Head of Institution')}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="verify-bar">
+        <span>AURORA PATHSHALA OS • INSTITUTIONAL FINANCIAL STATEMENT</span>
+        <span>SESSION ${esc(currentSession)} • ${statementNo} • PRINTED ${issuedOn}</span>
+      </div>
+    </div>
   </div>
-  <div class="kpis">
-    <div class="kpi"><div style="font-size:10px;color:#475569;">TOTAL REVENUE</div><div style="font-size:18px;font-weight:900;color:#047857;font-family:monospace;">৳${treasury.totalIncome.toLocaleString()}</div></div>
-    <div class="kpi"><div style="font-size:10px;color:#475569;">OPERATING EXPENSES</div><div style="font-size:18px;font-weight:900;color:#be123c;font-family:monospace;">৳${treasury.totalExpense.toLocaleString()}</div></div>
-    <div class="kpi"><div style="font-size:10px;color:#475569;">NET SURPLUS</div><div style="font-size:18px;font-weight:900;color:#087e83;font-family:monospace;">৳${treasury.netSurplus.toLocaleString()}</div></div>
-  </div>
-  <table>
-    <thead><tr><th>Ref</th><th>Date</th><th>Particulars</th><th>Category</th><th>Channel</th><th>Status</th><th style="text-align:right;">Amount</th></tr></thead>
-    <tbody>${txRows}</tbody>
-  </table>
-  <div class="foot">
-    <div class="sig"><strong>Accounts Officer</strong><br /><span style="font-size:10px;color:#64748b;">Audited & Verified</span></div>
-    <div class="sig"><strong>${printBranding.principalName}</strong><br /><span style="font-size:10px;color:#64748b;">${printBranding.principalTitle}</span></div>
-  </div>
-  <script>window.onload = () => { window.print(); };</script>
+  <script>window.onload = () => { setTimeout(() => window.print(), 180); };</script>
 </body></html>`);
     win.document.close();
   };

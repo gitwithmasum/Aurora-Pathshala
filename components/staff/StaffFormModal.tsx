@@ -31,6 +31,7 @@ import { getRoleAccessSummary, getRoleBadgeLabel } from '@/lib/rbac';
 interface StaffFormModalProps {
   isOpen: boolean;
   editingStaff: StaffMember | null;
+  prefillMember?: { name: string; email: string; role: UserRole } | null;
   suggestedEmpId: string;
   onClose: () => void;
   onSave: (staff: StaffMember) => void;
@@ -132,6 +133,7 @@ function formatBdWhatsAppPhone(rawPhone: string): string {
 export const StaffFormModal: React.FC<StaffFormModalProps> = ({
   isOpen,
   editingStaff,
+  prefillMember,
   suggestedEmpId,
   onClose,
   onSave,
@@ -228,6 +230,57 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
         )
       );
       setRoleManuallyChosen(Boolean(editingStaff.portalRole));
+    } else if (prefillMember) {
+      const normRole = normalizePortalRole(prefillMember.role);
+      const defaultTitle =
+        normRole === 'accountant'
+          ? 'Accountant / Finance Officer'
+          : normRole === 'receptionist'
+            ? 'Front Desk / Receptionist'
+            : normRole === 'principal' || normRole === 'school_admin'
+              ? 'Office Administrator'
+              : 'Teaching Faculty';
+      setName(prefillMember.name || '');
+      setEmployeeId(suggestedEmpId);
+      setDesignation(
+        normRole === 'accountant'
+          ? 'Accounts Officer'
+          : normRole === 'receptionist'
+            ? 'Front Desk Officer'
+            : normRole === 'principal'
+              ? 'Principal'
+              : normRole === 'school_admin'
+                ? 'School Administrator'
+                : 'Assistant Teacher'
+      );
+      setStaffRoleTitle(defaultTitle);
+      setCustomStaffRoleTitle('');
+      setDepartment(
+        normRole === 'accountant'
+          ? 'Accounts'
+          : normRole === 'receptionist' || normRole === 'principal' || normRole === 'school_admin'
+            ? 'Administration'
+            : 'Science & Math'
+      );
+      setMedium(cfg.mediums[0] || 'Bangla Medium');
+      setShift('Morning');
+      setJoiningDate(new Date().toISOString().slice(0, 10));
+      setStatus('Active');
+      setPhone('');
+      setEmail(prefillMember.email || '');
+      setQualification('');
+      setNidNo('');
+      setBloodGroup('O+');
+      setAddress('');
+      setPaymentMethod('Bank');
+      setAccountNumber('');
+      setBasicSalary('22000');
+      setAllowances('3000');
+      setDeductions('1000');
+      setAvatarUrl('');
+      setInviteToCloud(false);
+      setStaffRole(normRole);
+      setRoleManuallyChosen(true);
     } else {
       setName('');
       setEmployeeId(suggestedEmpId);
@@ -262,7 +315,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
     setIsProvisioning(false);
     setCopiedPass(false);
     setError(null);
-  }, [isOpen, editingStaff, suggestedEmpId]);
+  }, [isOpen, editingStaff, prefillMember, suggestedEmpId]);
 
   if (!isOpen) return null;
 
@@ -1032,6 +1085,42 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
                   />
                 </button>
               </div>
+
+              {!inviteToCloud && editingStaff && (
+                <div className="space-y-2.5 pt-2 border-t border-emerald-500/15">
+                  <div className="space-y-1.5">
+                    <label className="block font-bold text-[var(--text-main)]">
+                      Portal Role (Syncs Live Cloud Login Permissions)
+                    </label>
+                    <GlassSelect
+                      value={staffRole}
+                      onChange={(val) => {
+                        setStaffRole(val as UserRole);
+                        setRoleManuallyChosen(true);
+                      }}
+                      options={[
+                        { value: 'teacher', label: 'Teacher — Academics, Attendance & Exams' },
+                        { value: 'accountant', label: 'Accountant — Fees, Finance & Payroll' },
+                        {
+                          value: 'receptionist',
+                          label: 'Front Desk — Admissions & Fee Counter',
+                        },
+                        { value: 'principal', label: 'Principal — Full Institutional Control' },
+                        {
+                          value: 'school_admin',
+                          label: 'School Admin — Full Institutional Control',
+                        },
+                      ]}
+                      className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                      ariaLabel="Edit portal role"
+                    />
+                  </div>
+                  <p className="text-[10.5px] text-[var(--text-muted)]">
+                    <strong className="text-emerald-400">{getRoleBadgeLabel(staffRole)}:</strong>{' '}
+                    {getRoleAccessSummary(staffRole)}
+                  </p>
+                </div>
+              )}
 
               {inviteToCloud && (
                 <div className="space-y-3.5 pt-2 border-t border-emerald-500/15">

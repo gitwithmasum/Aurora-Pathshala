@@ -22,12 +22,14 @@ import {
 } from 'lucide-react';
 import { StaffMember, StaffLeaveBalance } from '@/types';
 import { GlassSelect } from '@/components/ui/GlassSelect';
+import { getRoleBadgeLabel } from '@/lib/rbac';
 
 interface StaffDirectoryTabProps {
   staffMembers: StaffMember[];
   canManageStaffRecords?: boolean;
+  onAddStaff?: () => void;
   onEditStaff: (staff: StaffMember) => void;
-  onDeleteStaff: (id: string) => void;
+  onDeleteStaff: (staff: StaffMember) => void;
   onUpdateLeave: (staffId: string, nextLeaves: StaffLeaveBalance) => void;
   onOpenIdCard: (staff: StaffMember) => void;
   onOpenPayslip: (staff: StaffMember) => void;
@@ -54,6 +56,7 @@ function getPayoutAccent(method?: string): string {
 export const StaffDirectoryTab: React.FC<StaffDirectoryTabProps> = ({
   staffMembers,
   canManageStaffRecords = true,
+  onAddStaff,
   onEditStaff,
   onDeleteStaff,
   onUpdateLeave,
@@ -176,8 +179,22 @@ export const StaffDirectoryTab: React.FC<StaffDirectoryTabProps> = ({
         {/* LEFT (5 cols): STAFF ROSTER LIST */}
         <div className="xl:col-span-5 space-y-3.5 max-h-[680px] overflow-y-auto ios-scroll pr-1.5">
           {filteredStaff.length === 0 ? (
-            <div className="glass-panel rounded-3xl p-10 text-center text-xs text-[var(--text-muted)]">
-              No staff members match your filter.
+            <div className="glass-panel rounded-3xl p-10 text-center space-y-3">
+              <p className="text-xs font-bold text-[var(--text-muted)]">
+                {staffMembers.length === 0
+                  ? 'No staff or teachers in directory yet.'
+                  : 'No staff members match your filter.'}
+              </p>
+              {staffMembers.length === 0 && canManageStaffRecords && onAddStaff && (
+                <button
+                  type="button"
+                  onClick={onAddStaff}
+                  className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-md"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Teacher / Staff</span>
+                </button>
+              )}
             </div>
           ) : (
             filteredStaff.map((st) => {
@@ -274,6 +291,11 @@ export const StaffDirectoryTab: React.FC<StaffDirectoryTabProps> = ({
                           {selectedStaff.staffRole}
                         </span>
                       )}
+                      {selectedStaff.portalRole && (
+                        <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-400 border border-sky-400/35">
+                          Portal: {getRoleBadgeLabel(selectedStaff.portalRole)}
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs font-semibold text-cyan-400">{selectedStaff.designation}</p>
                     <div className="flex items-center gap-2 flex-wrap pt-0.5 text-[10.5px] text-[var(--text-muted)]">
@@ -311,9 +333,9 @@ export const StaffDirectoryTab: React.FC<StaffDirectoryTabProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onDeleteStaff(selectedStaff.id)}
+                      onClick={() => onDeleteStaff(selectedStaff)}
                       className="w-9 h-9 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-rose-400 hover:border-rose-400/50 flex items-center justify-center transition-all"
-                      title="Remove staff member"
+                      title="Delete staff & revoke portal access"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

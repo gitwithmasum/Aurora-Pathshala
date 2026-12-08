@@ -53,7 +53,7 @@ export function loadStaffList(): StaffMember[] {
     const raw = localStorage.getItem(STAFF_STORAGE_KEY);
     if (!raw) return sampleStaffList;
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : sampleStaffList;
+    return Array.isArray(parsed) ? parsed : sampleStaffList;
   } catch {
     return sampleStaffList;
   }
