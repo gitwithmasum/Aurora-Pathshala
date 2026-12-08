@@ -220,6 +220,16 @@ export const AuroraScholarWorkspace: React.FC = () => {
               schoolSettings?: Partial<SchoolSettings> | null;
               currentSession?: string | null;
               anonymousBloodCounts?: Record<string, number>;
+              publicAdminConfig?: {
+                holidays?: unknown[];
+                printBranding?: {
+                  signatureUrl?: string;
+                  autoIncludeSignature?: boolean;
+                  principalName?: string;
+                  principalTitle?: string;
+                  headerTagline?: string;
+                } | null;
+              } | null;
             };
 
             if (payload.ok) {
@@ -238,12 +248,39 @@ export const AuroraScholarWorkspace: React.FC = () => {
               if (payload.anonymousBloodCounts) {
                 setLiveBloodCountsMap(payload.anonymousBloodCounts);
               }
+              if (payload.publicAdminConfig && typeof window !== 'undefined') {
+                try {
+                  const key = 'aurora-pathshala-admin-config-v1';
+                  const existing = JSON.parse(localStorage.getItem(key) || '{}') as Record<
+                    string,
+                    unknown
+                  >;
+                  const nextCfg = {
+                    ...existing,
+                    ...(Array.isArray(payload.publicAdminConfig.holidays)
+                      ? { holidays: payload.publicAdminConfig.holidays }
+                      : {}),
+                    ...(payload.publicAdminConfig.printBranding
+                      ? {
+                          printBranding: {
+                            ...((existing.printBranding as Record<string, unknown>) || {}),
+                            ...payload.publicAdminConfig.printBranding,
+                          },
+                        }
+                      : {}),
+                  };
+                  localStorage.setItem(key, JSON.stringify(nextCfg));
+                } catch {
+                  // ignore storage errors
+                }
+              }
               if (payload.academics) {
                 setAcademics((prev) => ({
                   ...prev,
                   attendance: payload.academics?.attendance ?? prev.attendance,
                   exams: payload.academics?.exams ?? prev.exams,
                   examRoutines: payload.academics?.examRoutines ?? prev.examRoutines,
+                  weeklyRoutines: payload.academics?.weeklyRoutines ?? prev.weeklyRoutines,
                   subjects:
                     payload.academics?.subjects && payload.academics.subjects.length > 0
                       ? payload.academics.subjects
@@ -288,7 +325,7 @@ export const AuroraScholarWorkspace: React.FC = () => {
     void pullLiveStudentSync(false);
 
     const unsubSnapshots = onCloudModuleSync(
-      ['academics', 'students', 'notices', 'school_settings', 'fees', 'session_config'],
+      ['academics', 'students', 'notices', 'school_settings', 'fees', 'session_config', 'admin_config'],
       () => {
         void pullLiveStudentSync(true);
       }
@@ -1382,6 +1419,7 @@ export const AuroraScholarWorkspace: React.FC = () => {
               subjects={scholarSubjects}
               exams={exams}
               routinesByExam={routinesByExam}
+              weeklyRoutines={academics.weeklyRoutines}
               upcomingExams={upcomingExams}
               schoolName={schoolName}
               schoolCode={schoolCode}

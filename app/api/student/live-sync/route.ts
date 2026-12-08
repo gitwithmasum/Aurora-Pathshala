@@ -131,7 +131,14 @@ export async function GET(req: NextRequest) {
         .from('school_module_snapshots')
         .select('module_key, payload, updated_at')
         .eq('school_id', schoolId)
-        .in('module_key', ['students', 'notices', 'academics', 'school_settings', 'session_config']),
+        .in('module_key', [
+          'students',
+          'notices',
+          'academics',
+          'school_settings',
+          'session_config',
+          'admin_config',
+        ]),
     ]);
 
     const snapshotMap = new Map<string, unknown>();
@@ -301,6 +308,34 @@ export async function GET(req: NextRequest) {
 
     const rawSession = snapshotMap.get('session_config') as { currentSession?: string } | undefined;
 
+    // 5. Public holidays & official print signature ONLY (strictly strips audit logs & admin secrets)
+    const rawAdminCfg = snapshotMap.get('admin_config') as
+      | {
+          holidays?: unknown[];
+          printBranding?: {
+            signatureUrl?: string;
+            autoIncludeSignature?: boolean;
+            principalName?: string;
+            principalTitle?: string;
+            headerTagline?: string;
+          };
+        }
+      | undefined;
+    const safePublicAdminConfig = rawAdminCfg
+      ? {
+          holidays: Array.isArray(rawAdminCfg.holidays) ? rawAdminCfg.holidays : [],
+          printBranding: rawAdminCfg.printBranding
+            ? {
+                signatureUrl: rawAdminCfg.printBranding.signatureUrl || '',
+                autoIncludeSignature: Boolean(rawAdminCfg.printBranding.autoIncludeSignature),
+                principalName: rawAdminCfg.printBranding.principalName || '',
+                principalTitle: rawAdminCfg.printBranding.principalTitle || '',
+                headerTagline: rawAdminCfg.printBranding.headerTagline || '',
+              }
+            : null,
+        }
+      : null;
+
     return NextResponse.json(
       {
         ok: true,
@@ -311,6 +346,7 @@ export async function GET(req: NextRequest) {
         schoolSettings: safeSchoolSettings,
         currentSession: rawSession?.currentSession || null,
         anonymousBloodCounts,
+        publicAdminConfig: safePublicAdminConfig,
       },
       {
         headers: {

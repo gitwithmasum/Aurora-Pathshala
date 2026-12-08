@@ -390,7 +390,7 @@ export const ScholarSubjectsTab: React.FC<{
 // ============================================================================
 // 2. ROUTINE & ADMIT CARD (WEEKLY CLASS ROUTINE + EXAM ROUTINE + .ICS + CHECKLIST)
 // ============================================================================
-const WEEK_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'] as const;
+const WEEK_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Saturday'] as const;
 const PERIOD_SLOTS = [
   { period: '1st Period', time: '08:30 AM – 09:15 AM' },
   { period: '2nd Period', time: '09:15 AM – 10:00 AM' },
@@ -414,6 +414,7 @@ export const ScholarRoutineTab: React.FC<{
   subjects: ScholarSubjectItem[];
   exams: ExamRecord[];
   routinesByExam: Record<string, ExamRoutineSlot[]>;
+  weeklyRoutines?: WeeklyClassRoutineSlot[];
   upcomingExams: ScholarUpcomingExam[];
   schoolName: string;
   schoolCode: string;
@@ -424,6 +425,7 @@ export const ScholarRoutineTab: React.FC<{
   subjects,
   exams,
   routinesByExam,
+  weeklyRoutines,
   upcomingExams,
   schoolName,
   schoolCode,
@@ -434,7 +436,8 @@ export const ScholarRoutineTab: React.FC<{
   const [selectedExamId, setSelectedExamId] = useState<string>(exams[0]?.id || '');
 
   const todayName = useMemo(() => {
-    const dayIdx = new Date().getDay(); // 0 = Sunday
+    const dayIdx = new Date().getDay(); // 0 = Sunday, 6 = Saturday
+    if (dayIdx === 6) return 'Saturday';
     return WEEK_DAYS[dayIdx] || 'Sunday';
   }, []);
   const [selectedDay, setSelectedDay] = useState<string>(todayName);
@@ -449,9 +452,12 @@ export const ScholarRoutineTab: React.FC<{
     return onCloudModuleSync('academics', syncWeekly);
   }, []);
 
+  const effectiveWeeklySlots =
+    weeklyRoutines && weeklyRoutines.length > 0 ? weeklyRoutines : liveWeeklySlots;
+
   const officialClassSlotsForSelectedDay = useMemo(() => {
     const normClass = (scholar.class || '').trim().toLowerCase();
-    return liveWeeklySlots
+    return effectiveWeeklySlots
       .filter((slot) => {
         if (slot.day !== selectedDay) return false;
         const sc = slot.className.trim().toLowerCase();
@@ -465,7 +471,7 @@ export const ScholarRoutineTab: React.FC<{
         );
       })
       .sort((a, b) => a.periodLabel.localeCompare(b.periodLabel, undefined, { numeric: true }));
-  }, [liveWeeklySlots, scholar.class, selectedDay]);
+  }, [effectiveWeeklySlots, scholar.class, selectedDay]);
 
   const checklistKey = `aurora-scholar-exam-checklist::${(schoolCode || 'SCHOOL')
     .trim()
