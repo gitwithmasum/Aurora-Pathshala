@@ -24,6 +24,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { useAcademic } from '@/lib/academic-context';
+import { canAccessView, isFullAdminRole } from '@/lib/rbac';
 import { NoticeItem } from '@/types';
 import { NoticeComposerModal } from './NoticeComposerModal';
 import { OfficialNoticePrintModal } from './OfficialNoticePrintModal';
@@ -152,7 +153,20 @@ export const NoticeBoardView: React.FC = () => {
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 
-  const filterTabs: FilterTab[] = ['All', 'Pinned', 'Urgent', 'Exam', 'Fee', 'Holiday', 'Archived'];
+  const isAdmin = isFullAdminRole(currentUser.role);
+  const canViewFeeNotices = canAccessView(currentUser.role, 'fee-collection');
+
+  const canModifyNotice = (notice: NoticeItem): boolean => {
+    if (isAdmin) return true;
+    // Teachers may edit/delete ONLY their own class circulars — never Principal/Admin official notices!
+    const author = (notice.author || '').trim().toLowerCase();
+    const myName = (currentUser.name || '').trim().toLowerCase();
+    return Boolean(myName && author && author === myName);
+  };
+
+  const filterTabs: FilterTab[] = (
+    ['All', 'Pinned', 'Urgent', 'Exam', 'Fee', 'Holiday', 'Archived'] as FilterTab[]
+  ).filter((tab) => !(tab === 'Fee' && !canViewFeeNotices) && !(tab === 'Archived' && !isAdmin));
 
   return (
     <div className="w-full space-y-6 animate-fade-in">
@@ -529,55 +543,61 @@ export const NoticeBoardView: React.FC = () => {
                   </button>
                 </div>
 
-                {/* Minimalist Circular Icon Controls */}
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => togglePinNotice(selectedNotice.id)}
-                    className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all ${
-                      selectedNotice.isPinned
-                        ? 'bg-amber-500/15 border-amber-400/50 text-amber-400'
-                        : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-amber-400'
-                    }`}
-                    title={selectedNotice.isPinned ? 'Unpin notice' : 'Pin notice to top'}
-                  >
-                    <Pin className={`w-4 h-4 ${selectedNotice.isPinned ? 'fill-amber-400' : ''}`} />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingNotice(selectedNotice);
-                      setComposerOpen(true);
-                    }}
-                    className="w-9 h-9 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-sky-400 hover:border-sky-400/50 flex items-center justify-center transition-all"
-                    title="Edit notice"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => toggleArchiveNotice(selectedNotice.id)}
-                    className="w-9 h-9 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-emerald-400 hover:border-emerald-400/50 flex items-center justify-center transition-all"
-                    title={selectedNotice.isArchived ? 'Restore from archive' : 'Archive notice'}
-                  >
-                    {selectedNotice.isArchived ? (
-                      <RotateCcw className="w-4 h-4" />
-                    ) : (
-                      <Archive className="w-4 h-4" />
+                {/* Minimalist Circular Icon Controls (Strictly Admin OR own authored notice) */}
+                {(isAdmin || canModifyNotice(selectedNotice)) && (
+                  <div className="flex items-center gap-2">
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => togglePinNotice(selectedNotice.id)}
+                        className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all ${
+                          selectedNotice.isPinned
+                            ? 'bg-amber-500/15 border-amber-400/50 text-amber-400'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-amber-400'
+                        }`}
+                        title={selectedNotice.isPinned ? 'Unpin notice' : 'Pin notice to top'}
+                      >
+                        <Pin className={`w-4 h-4 ${selectedNotice.isPinned ? 'fill-amber-400' : ''}`} />
+                      </button>
                     )}
-                  </button>
 
-                  <button
-                    type="button"
-                    onClick={() => deleteNotice(selectedNotice.id)}
-                    className="w-9 h-9 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-rose-400 hover:border-rose-400/50 flex items-center justify-center transition-all"
-                    title="Delete notice permanently"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingNotice(selectedNotice);
+                        setComposerOpen(true);
+                      }}
+                      className="w-9 h-9 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-sky-400 hover:border-sky-400/50 flex items-center justify-center transition-all"
+                      title="Edit notice"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => toggleArchiveNotice(selectedNotice.id)}
+                        className="w-9 h-9 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-emerald-400 hover:border-emerald-400/50 flex items-center justify-center transition-all"
+                        title={selectedNotice.isArchived ? 'Restore from archive' : 'Archive notice'}
+                      >
+                        {selectedNotice.isArchived ? (
+                          <RotateCcw className="w-4 h-4" />
+                        ) : (
+                          <Archive className="w-4 h-4" />
+                        )}
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => deleteNotice(selectedNotice.id)}
+                      className="w-9 h-9 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-rose-400 hover:border-rose-400/50 flex items-center justify-center transition-all"
+                      title="Delete notice permanently"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ) : (

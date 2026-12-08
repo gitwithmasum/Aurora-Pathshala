@@ -281,6 +281,7 @@ export const AuroraScholarWorkspace: React.FC = () => {
                   exams: payload.academics?.exams ?? prev.exams,
                   examRoutines: payload.academics?.examRoutines ?? prev.examRoutines,
                   weeklyRoutines: payload.academics?.weeklyRoutines ?? prev.weeklyRoutines,
+                  classHomework: payload.academics?.classHomework ?? prev.classHomework,
                   subjects:
                     payload.academics?.subjects && payload.academics.subjects.length > 0
                       ? payload.academics.subjects
@@ -1345,6 +1346,7 @@ export const AuroraScholarWorkspace: React.FC = () => {
                 feeSummary={feeSummary}
                 nextExam={nextExam}
                 subjects={scholarSubjects}
+                classHomework={academics.classHomework}
                 onOpenSmartId={() => navigateTo('profile')}
                 onOpenAdmitCard={openDefaultAdmitCard}
                 onOpenReportCard={() => navigateTo('results')}

@@ -20,6 +20,8 @@ import {
   ArrowDownRight,
   Download,
   Cloud,
+  CalendarClock,
+  Send,
 } from 'lucide-react';
 import { Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
@@ -27,6 +29,9 @@ import { loadAdminConfig } from '@/components/settings/admin-store';
 import { GlassSelect } from '@/components/ui/GlassSelect';
 import { GlassTimePicker } from '@/components/ui/GlassTimePicker';
 import {
+  ClassHomeworkEntry,
+  FacultyLeaveRequest,
+  FacultyLeaveType,
   ROUTINE_DAYS,
   ROUTINE_PERIOD_PRESETS,
   RoutineDay,
@@ -211,18 +216,29 @@ export const TeacherLessonDiaryPanel: React.FC<{
   const [slotRoom, setSlotRoom] = useState<string>('Room 201');
   const [routineNotice, setRoutineNotice] = useState<string | null>(null);
 
-  // Lesson Diary form state
+  // Lesson Diary form state (also broadcasts homework live to Student Portal!)
   const [className, setClassName] = useState(assignedClasses[0] || 'Class 10 (A)');
   const [customDiaryClass, setCustomDiaryClass] = useState('');
   const [subject, setSubject] = useState(assignedSubjects[0] || 'Mathematics');
   const [customDiarySubject, setCustomDiarySubject] = useState('');
   const [topic, setTopic] = useState('');
   const [homework, setHomework] = useState('');
+  const [allClassHomework, setAllClassHomework] = useState<ClassHomeworkEntry[]>([]);
+
+  // Faculty Leave Request state (synced live to Principal / Admin Approval Inbox!)
+  const [allFacultyLeaves, setAllFacultyLeaves] = useState<FacultyLeaveRequest[]>([]);
+  const [leaveType, setLeaveType] = useState<FacultyLeaveType>('Casual Leave');
+  const [leaveFrom, setLeaveFrom] = useState(() => new Date().toISOString().slice(0, 10));
+  const [leaveTo, setLeaveTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [leaveReason, setLeaveReason] = useState('');
+  const [leaveNotice, setLeaveNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const syncRoutine = () => {
       const bundle = loadAcademicsBundle();
       setAllRoutineSlots(bundle.weeklyRoutines || []);
+      setAllClassHomework(bundle.classHomework || []);
+      setAllFacultyLeaves(bundle.facultyLeaves || []);
       setCurriculumSubjects((bundle.subjects || []).map((s) => s.name).filter(Boolean));
     };
     syncRoutine();
@@ -506,6 +522,53 @@ export const TeacherLessonDiaryPanel: React.FC<{
     }
   };
 
+  const myLeaves = useMemo(() => {
+    const myEmail = (teacherEmail || teacherKey || '').trim().toLowerCase();
+    const myName = (teacherName || '').trim().toLowerCase();
+    return allFacultyLeaves.filter((lv) => {
+      const le = (lv.teacherEmail || '').trim().toLowerCase();
+      const ln = (lv.teacherName || '').trim().toLowerCase();
+      if (myEmail && le && myEmail === le) return true;
+      return Boolean(myName && ln && myName === ln);
+    });
+  }, [allFacultyLeaves, teacherEmail, teacherKey, teacherName]);
+
+  const handleSubmitLeave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!leaveReason.trim()) return;
+    const req: FacultyLeaveRequest = {
+      id: `flv-${Date.now()}`,
+      teacherName: teacherName.trim() || 'Faculty Teacher',
+      teacherEmail: (teacherEmail || teacherKey || '').trim(),
+      leaveType,
+      fromDate: leaveFrom,
+      toDate: leaveTo >= leaveFrom ? leaveTo : leaveFrom,
+      reason: leaveReason.trim(),
+      status: 'Pending',
+      submittedAt: new Date().toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      }),
+    };
+    const nextLeaves = [req, ...allFacultyLeaves];
+    setAllFacultyLeaves(nextLeaves);
+    const bundle = loadAcademicsBundle();
+    saveAcademicsBundle({ ...bundle, facultyLeaves: nextLeaves });
+    void flushPendingCloudSnapshots();
+    setLeaveReason('');
+    setLeaveNotice('Leave application submitted & sent live to Principal Approval Inbox!');
+    window.setTimeout(() => setLeaveNotice(null), 3200);
+  };
+
+  const handleCancelLeave = (id: string) => {
+    const nextLeaves = allFacultyLeaves.filter((l) => l.id !== id);
+    setAllFacultyLeaves(nextLeaves);
+    const bundle = loadAcademicsBundle();
+    saveAcademicsBundle({ ...bundle, facultyLeaves: nextLeaves });
+    void flushPendingCloudSnapshots();
+  };
+
   const persist = (next: LessonDiaryEntry[]) => {
     setEntries(next);
     try {
@@ -520,8 +583,9 @@ export const TeacherLessonDiaryPanel: React.FC<{
     const resolvedClass = (className === CUSTOM_OPT ? customDiaryClass : className).trim();
     const resolvedSubject = (subject === CUSTOM_OPT ? customDiarySubject : subject).trim();
     if (!topic.trim()) return;
+    const entryId = `ld-${Date.now()}`;
     const item: LessonDiaryEntry = {
-      id: `ld-${Date.now()}`,
+      id: entryId,
       date,
       className: resolvedClass || 'Class',
       subject: resolvedSubject || 'Subject',
@@ -529,8 +593,36 @@ export const TeacherLessonDiaryPanel: React.FC<{
       homework: homework.trim(),
     };
     persist([item, ...entries]);
+
+    // Also broadcast to Cloud AcademicsBundle so students in this class see Homework live!
+    const hwEntry: ClassHomeworkEntry = {
+      id: entryId,
+      date,
+      className: item.className,
+      subject: item.subject,
+      topic: item.topic,
+      homework: item.homework,
+      teacherName: teacherName.trim() || 'Faculty Teacher',
+      teacherEmail: (teacherEmail || teacherKey || '').trim(),
+      createdAt: new Date().toISOString(),
+    };
+    const nextHw = [hwEntry, ...allClassHomework.filter((x) => x.id !== entryId)].slice(0, 120);
+    setAllClassHomework(nextHw);
+    const bundle = loadAcademicsBundle();
+    saveAcademicsBundle({ ...bundle, classHomework: nextHw });
+    void flushPendingCloudSnapshots();
+
     setTopic('');
     setHomework('');
+  };
+
+  const handleDeleteDiaryEntry = (id: string) => {
+    persist(entries.filter((x) => x.id !== id));
+    const nextHw = allClassHomework.filter((x) => x.id !== id);
+    setAllClassHomework(nextHw);
+    const bundle = loadAcademicsBundle();
+    saveAcademicsBundle({ ...bundle, classHomework: nextHw });
+    void flushPendingCloudSnapshots();
   };
 
   const handlePrintDiary = () => {
@@ -909,7 +1001,7 @@ export const TeacherLessonDiaryPanel: React.FC<{
             <span>Daily Lesson Plan &amp; Class Diary ({entries.length})</span>
           </h3>
           <p className="text-[11px] text-[var(--text-muted)]">
-            Track daily chapters covered and homework assigned for your classes
+            Track daily chapters &amp; broadcast homework live to students in that class
           </p>
         </div>
         <button
@@ -1020,7 +1112,7 @@ export const TeacherLessonDiaryPanel: React.FC<{
               </div>
               <button
                 type="button"
-                onClick={() => persist(entries.filter((x) => x.id !== item.id))}
+                onClick={() => handleDeleteDiaryEntry(item.id)}
                 className="p-1.5 text-rose-500 hover:bg-rose-500/10 rounded-lg flex-shrink-0"
                 title="Delete entry"
               >
@@ -1030,6 +1122,123 @@ export const TeacherLessonDiaryPanel: React.FC<{
           ))}
         </div>
       )}
+      </div>
+
+      {/* 3. FACULTY LEAVE APPLICATION & PRINCIPAL APPROVAL TRACKER */}
+      <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
+              <CalendarClock className="w-4 h-4 text-amber-500" />
+              <span>Faculty Leave Application ({myLeaves.length})</span>
+            </h3>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Submit leave requests directly to Principal / Admin Approval Inbox with real-time status
+            </p>
+          </div>
+          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-400/35">
+            {myLeaves.filter((l) => l.status === 'Pending').length} Pending
+          </span>
+        </div>
+
+        {leaveNotice && (
+          <div className="px-3.5 py-2 rounded-2xl bg-emerald-500/12 border border-emerald-400/35 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2">
+            <Check className="w-3.5 h-3.5 flex-shrink-0" />
+            <span>{leaveNotice}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmitLeave} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+          <GlassSelect
+            value={leaveType}
+            onChange={(v) => setLeaveType(v as FacultyLeaveType)}
+            options={['Casual Leave', 'Sick Leave', 'Academic Duty', 'Emergency Leave']}
+            className={GLASS_FIELD_CLS}
+            ariaLabel="Leave type"
+          />
+          <input
+            type="date"
+            value={leaveFrom}
+            onChange={(e) => setLeaveFrom(e.target.value)}
+            className={GLASS_FIELD_CLS}
+            aria-label="Leave start date"
+          />
+          <input
+            type="date"
+            value={leaveTo}
+            onChange={(e) => setLeaveTo(e.target.value)}
+            className={GLASS_FIELD_CLS}
+            aria-label="Leave end date"
+          />
+          <input
+            type="text"
+            required
+            value={leaveReason}
+            onChange={(e) => setLeaveReason(e.target.value)}
+            placeholder="Reason for leave..."
+            className={GLASS_FIELD_CLS}
+          />
+          <div className="sm:col-span-2 lg:col-span-4 flex justify-end">
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-white font-black flex items-center gap-1.5 shadow-md transition-all"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Submit Leave Request</span>
+            </button>
+          </div>
+        </form>
+
+        {myLeaves.length === 0 ? (
+          <p className="text-xs text-[var(--text-muted)] py-4 text-center">
+            No leave applications submitted yet.
+          </p>
+        ) : (
+          <div className="space-y-2 max-h-52 overflow-y-auto ios-scroll pr-1 text-xs">
+            {myLeaves.map((lv) => (
+              <div
+                key={lv.id}
+                className="p-3.5 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] border border-[var(--border-subtle)] flex items-start justify-between gap-3"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-black text-[var(--text-main)]">{lv.leaveType}</span>
+                    <span className="font-mono text-[10.5px] text-[var(--text-muted)]">
+                      {lv.fromDate} → {lv.toDate}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold border ${
+                        lv.status === 'Approved'
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-400/35'
+                          : lv.status === 'Declined'
+                          ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-400/35'
+                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-400/35'
+                      }`}
+                    >
+                      {lv.status}
+                    </span>
+                  </div>
+                  <p className="text-[11.5px] text-[var(--text-main)]">{lv.reason}</p>
+                  <p className="text-[10px] text-[var(--text-muted)]">
+                    Submitted {lv.submittedAt}
+                    {lv.reviewedBy ? ` • Reviewed by ${lv.reviewedBy}` : ''}
+                    {lv.adminNote ? ` — "${lv.adminNote}"` : ''}
+                  </p>
+                </div>
+                {lv.status === 'Pending' && (
+                  <button
+                    type="button"
+                    onClick={() => handleCancelLeave(lv.id)}
+                    className="p-1.5 text-rose-500 hover:bg-rose-500/10 rounded-lg flex-shrink-0"
+                    title="Cancel pending request"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

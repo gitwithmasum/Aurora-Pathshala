@@ -278,11 +278,39 @@ export async function GET(req: NextRequest) {
           }))
       : [];
 
+    const safeClassHomework = Array.isArray(rawAcademics?.classHomework)
+      ? rawAcademics!.classHomework
+          .filter((hw) => {
+            if (!hw || typeof hw !== 'object' || !normOwnClass) return false;
+            const sc = String(hw.className || '').trim().toLowerCase();
+            return (
+              sc === normOwnClass ||
+              sc === `class ${normOwnClass}` ||
+              sc.startsWith(`class ${normOwnClass} `) ||
+              sc.startsWith(`class ${normOwnClass}(`) ||
+              sc.startsWith(`${normOwnClass} `) ||
+              sc.startsWith(`${normOwnClass}(`)
+            );
+          })
+          .map((hw) => ({
+            id: hw.id,
+            date: hw.date,
+            dueDate: hw.dueDate,
+            className: hw.className,
+            subject: hw.subject,
+            topic: hw.topic,
+            homework: hw.homework,
+            teacherName: hw.teacherName,
+            createdAt: hw.createdAt,
+          }))
+      : [];
+
     const safeAcademics: Partial<AcademicsBundle> = {
       attendance: ownAttendance,
       exams: Array.isArray(rawAcademics?.exams) ? rawAcademics!.exams : [],
       examRoutines: Array.isArray(rawAcademics?.examRoutines) ? rawAcademics!.examRoutines : [],
       weeklyRoutines: safeWeeklyRoutines,
+      classHomework: safeClassHomework,
       subjects: Array.isArray(rawAcademics?.subjects) ? rawAcademics!.subjects : [],
       classSubjectMap:
         rawAcademics?.classSubjectMap && typeof rawAcademics.classSubjectMap === 'object'

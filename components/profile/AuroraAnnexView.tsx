@@ -61,6 +61,7 @@ import {
   AdminCampusCommandStrip,
   AdminCorrectionInbox,
   AdminExecutiveIdCard,
+  AdminFacultyLeaveInbox,
   AdminLiveAuditLogPanel,
   StudentPortalLaunchKit,
 } from './AdminExecutiveWidgets';
@@ -2040,24 +2041,27 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
           </div>
 
           {isPrincipalOrAdmin ? (
-            <AdminCorrectionInbox
-              requests={meta.correctionRequests}
-              onResolve={(id) => {
-                persistMeta((prev) => ({
-                  ...prev,
-                  correctionRequests: prev.correctionRequests.map((r) =>
-                    r.id === id ? { ...r, status: 'Reviewed' } : r
-                  ),
-                }));
-                showToast('success', 'Correction request marked as reviewed.');
-              }}
-              onDismiss={(id) => {
-                persistMeta((prev) => ({
-                  ...prev,
-                  correctionRequests: prev.correctionRequests.filter((r) => r.id !== id),
-                }));
-              }}
-            />
+            <>
+              <AdminFacultyLeaveInbox reviewerName={fullNameInput} />
+              <AdminCorrectionInbox
+                requests={meta.correctionRequests}
+                onResolve={(id) => {
+                  persistMeta((prev) => ({
+                    ...prev,
+                    correctionRequests: prev.correctionRequests.map((r) =>
+                      r.id === id ? { ...r, status: 'Reviewed' } : r
+                    ),
+                  }));
+                  showToast('success', 'Correction request marked as reviewed.');
+                }}
+                onDismiss={(id) => {
+                  persistMeta((prev) => ({
+                    ...prev,
+                    correctionRequests: prev.correctionRequests.filter((r) => r.id !== id),
+                  }));
+                }}
+              />
+            </>
           ) : (
             <TeacherLessonDiaryPanel
               teacherKey={currentUser.email || 'teacher'}

@@ -28,6 +28,12 @@ import { SchoolSettings, Student } from '@/types';
 import { ScannableQrCode } from '@/components/ui/ScannableQrCode';
 import { buildRealQrSvgString } from '@/lib/qr-code';
 import { AuditLogEntry } from '@/components/settings/admin-store';
+import {
+  FacultyLeaveRequest,
+  loadAcademicsBundle,
+  saveAcademicsBundle,
+} from '@/components/academics/academics-store';
+import { flushPendingCloudSnapshots, onCloudModuleSync } from '@/lib/supabase/cloud-sync';
 import { AnnexActivityItem, AnnexCorrectionRequest } from './profile-store';
 
 function escHtml(val?: string | number | null): string {
@@ -1122,6 +1128,133 @@ export const AdminLiveAuditLogPanel: React.FC<{
           ))
         )}
       </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 6. PRINCIPAL / ADMIN FACULTY LEAVE APPROVAL INBOX (Real-Time Sync with Teachers)
+// ============================================================================
+export const AdminFacultyLeaveInbox: React.FC<{
+  reviewerName: string;
+}> = ({ reviewerName }) => {
+  const [leaves, setLeaves] = useState<FacultyLeaveRequest[]>([]);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    const sync = () => {
+      setLeaves(loadAcademicsBundle().facultyLeaves || []);
+    };
+    sync();
+    return onCloudModuleSync('academics', sync);
+  }, []);
+
+  const handleResolve = (id: string, status: 'Approved' | 'Declined') => {
+    const bundle = loadAcademicsBundle();
+    const nextLeaves = (bundle.facultyLeaves || []).map((lv) =>
+      lv.id === id
+        ? {
+            ...lv,
+            status,
+            reviewedBy: reviewerName || 'Principal',
+            reviewedAt: new Date().toLocaleDateString('en-GB', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+            }),
+          }
+        : lv
+    );
+    setLeaves(nextLeaves);
+    saveAcademicsBundle({ ...bundle, facultyLeaves: nextLeaves });
+    void flushPendingCloudSnapshots();
+    setFeedback(`Leave request ${status.toLowerCase()} & synced live to teacher portal.`);
+    window.setTimeout(() => setFeedback(null), 2800);
+  };
+
+  const pendingCount = leaves.filter((l) => l.status === 'Pending').length;
+
+  return (
+    <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
+            <Clock className="w-4 h-4 text-amber-500" />
+            <span>Faculty Leave Requests ({leaves.length})</span>
+          </h3>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            Approve or decline leave applications submitted by teachers from Aurora Annex
+          </p>
+        </div>
+        <span className="px-2.5 py-1 rounded-full text-[10.5px] font-black bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/35">
+          {pendingCount} Pending
+        </span>
+      </div>
+
+      {feedback && (
+        <div className="px-3.5 py-2 rounded-2xl bg-emerald-500/12 border border-emerald-400/35 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2">
+          <Check className="w-3.5 h-3.5" />
+          <span>{feedback}</span>
+        </div>
+      )}
+
+      {leaves.length === 0 ? (
+        <p className="text-xs text-[var(--text-muted)] py-5 text-center">
+          No faculty leave applications submitted yet.
+        </p>
+      ) : (
+        <div className="space-y-2.5 max-h-64 overflow-y-auto ios-scroll pr-1 text-xs">
+          {leaves.map((lv) => (
+            <div
+              key={lv.id}
+              className="p-3.5 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-black text-[var(--text-main)]">{lv.teacherName}</span>
+                  <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300">
+                    {lv.leaveType}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold border ${
+                      lv.status === 'Approved'
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-400/35'
+                        : lv.status === 'Declined'
+                        ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-400/35'
+                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-400/35'
+                    }`}
+                  >
+                    {lv.status}
+                  </span>
+                </div>
+                <p className="text-[11px] font-mono text-[var(--text-muted)]">
+                  {lv.fromDate} → {lv.toDate} • Submitted {lv.submittedAt}
+                </p>
+                <p className="text-[11.5px] text-[var(--text-main)]">{lv.reason}</p>
+              </div>
+
+              {lv.status === 'Pending' && (
+                <div className="flex items-center gap-1.5 flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleResolve(lv.id, 'Approved')}
+                    className="px-3 py-1.5 rounded-full text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleResolve(lv.id, 'Declined')}
+                    className="px-3 py-1.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-400/35 hover:bg-rose-600 hover:text-white"
+                  >
+                    Decline
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

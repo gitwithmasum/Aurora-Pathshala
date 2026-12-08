@@ -16,8 +16,11 @@ import {
   AlertTriangle,
   X,
   Users,
+  Lock,
 } from 'lucide-react';
 import { ExamRecord, SchoolSettings, Student } from '@/types';
+import { useAcademic } from '@/lib/academic-context';
+import { isFullAdminRole } from '@/lib/rbac';
 import { loadAdminConfig } from '@/components/settings/admin-store';
 import { loadStaffList } from '@/components/staff/staff-store';
 import { CurriculumSubject, ExamPaperType, ExamRoutineSlot } from './academics-store';
@@ -49,6 +52,8 @@ export const ExamsScheduleTab: React.FC<ExamsScheduleTabProps> = ({
   onUpdateExams,
   onUpdateRoutines,
 }) => {
+  const { currentUser } = useAcademic();
+  const canManageExams = isFullAdminRole(currentUser.role);
   const adminCfg = useMemo(() => loadAdminConfig(), []);
   const staffTeachers = useMemo(() => loadStaffList().map((s) => s.name), []);
 
@@ -339,56 +344,63 @@ export const ExamsScheduleTab: React.FC<ExamsScheduleTabProps> = ({
           </div>
         </div>
 
-        {/* Add Exam Form */}
-        <form
-          onSubmit={handleAddExam}
-          className="p-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] space-y-2.5 text-xs"
-        >
-          <input
-            type="text"
-            value={examName}
-            onChange={(e) => setExamName(e.target.value)}
-            placeholder="Exam name (e.g. 1st Terminal Exam)"
-            className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[var(--text-main)] font-semibold focus:outline-none focus:ring-1 focus:ring-amber-400"
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <GlassDatePicker
-              value={examStart}
-              onChange={setExamStart}
-              className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[11px] font-semibold"
-              ariaLabel="Exam start date"
-            />
-            <GlassDatePicker
-              value={examEnd}
-              onChange={setExamEnd}
-              className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[11px] font-semibold"
-              ariaLabel="Exam end date"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <GlassSelect
-              value={examClass}
-              onChange={setExamClass}
-              options={classOptions}
-              className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold text-[11px]"
-              ariaLabel="Target class"
-            />
-            <GlassSelect
-              value={examMedium}
-              onChange={setExamMedium}
-              options={mediumOptions}
-              className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold text-[11px]"
-              ariaLabel="Target medium"
-            />
-          </div>
-          <button
-            type="submit"
-            className="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black flex items-center justify-center gap-1 transition-all"
+        {/* Add Exam Form (Admin/Principal Only) */}
+        {canManageExams ? (
+          <form
+            onSubmit={handleAddExam}
+            className="p-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] space-y-2.5 text-xs"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Create Examination</span>
-          </button>
-        </form>
+            <input
+              type="text"
+              value={examName}
+              onChange={(e) => setExamName(e.target.value)}
+              placeholder="Exam name (e.g. 1st Terminal Exam)"
+              className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[var(--text-main)] font-semibold focus:outline-none focus:ring-1 focus:ring-amber-400"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <GlassDatePicker
+                value={examStart}
+                onChange={setExamStart}
+                className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[11px] font-semibold"
+                ariaLabel="Exam start date"
+              />
+              <GlassDatePicker
+                value={examEnd}
+                onChange={setExamEnd}
+                className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent text-[11px] font-semibold"
+                ariaLabel="Exam end date"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <GlassSelect
+                value={examClass}
+                onChange={setExamClass}
+                options={classOptions}
+                className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold text-[11px]"
+                ariaLabel="Target class"
+              />
+              <GlassSelect
+                value={examMedium}
+                onChange={setExamMedium}
+                options={mediumOptions}
+                className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold text-[11px]"
+                ariaLabel="Target medium"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black flex items-center justify-center gap-1 transition-all"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Create Examination</span>
+            </button>
+          </form>
+        ) : (
+          <div className="px-3.5 py-2.5 rounded-2xl border border-amber-400/35 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center gap-2">
+            <Lock className="w-3.5 h-3.5 flex-shrink-0" />
+            <span>Official Exam Schedules are managed by Principal / Exam Controller.</span>
+          </div>
+        )}
 
         {/* Exams List */}
         <div className="space-y-3 max-h-[450px] overflow-y-auto ios-scroll pr-1.5">
@@ -418,12 +430,13 @@ export const ExamsScheduleTab: React.FC<ExamsScheduleTabProps> = ({
                   <h4 className="font-black text-[var(--text-main)] leading-snug">{ex.name}</h4>
                   <button
                     type="button"
+                    disabled={!canManageExams}
                     onClick={(e) => {
                       e.stopPropagation();
-                      handleCycleStatus(ex.id);
+                      if (canManageExams) handleCycleStatus(ex.id);
                     }}
-                    className={`text-[9.5px] font-bold px-2.5 py-0.5 rounded-full border flex-shrink-0 ${statusStyle}`}
-                    title="Click to cycle Upcoming / Ongoing / Completed"
+                    className={`text-[9.5px] font-bold px-2.5 py-0.5 rounded-full border flex-shrink-0 disabled:cursor-default ${statusStyle}`}
+                    title={canManageExams ? 'Click to cycle Upcoming / Ongoing / Completed' : ex.status}
                   >
                     {ex.status}
                   </button>
@@ -438,7 +451,7 @@ export const ExamsScheduleTab: React.FC<ExamsScheduleTabProps> = ({
                     <span className="font-mono text-cyan-400">
                       {ex.startDate} → {ex.endDate}
                     </span>
-                    {exams.length > 1 && (
+                    {canManageExams && exams.length > 1 && (
                       <button
                         type="button"
                         onClick={(e) => {
@@ -495,7 +508,8 @@ export const ExamsScheduleTab: React.FC<ExamsScheduleTabProps> = ({
           </div>
         </div>
 
-        {/* SPACIOUS 3-ROW ADD / EDIT ROUTINE SLOT BUILDER */}
+        {/* SPACIOUS 3-ROW ADD / EDIT ROUTINE SLOT BUILDER (Admin/Principal Only) */}
+        {canManageExams && (
         <form
           onSubmit={handleSaveSlot}
           className={`p-4 rounded-2xl border space-y-3 text-xs transition-all ${
@@ -636,6 +650,7 @@ export const ExamsScheduleTab: React.FC<ExamsScheduleTabProps> = ({
             </div>
           )}
         </form>
+        )}
 
         {/* ROUTINE SLOTS LIST */}
         <div className="space-y-3 max-h-[440px] overflow-y-auto ios-scroll pr-1.5">
@@ -703,22 +718,26 @@ export const ExamsScheduleTab: React.FC<ExamsScheduleTabProps> = ({
                   <span className="text-[10.5px] font-mono font-bold px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/5 text-emerald-400 mr-1">
                     {slot.fullMarks} Marks
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => handleStartEditSlot(slot)}
-                    className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-cyan-400 hover:bg-cyan-500/10 transition-all"
-                    title="Edit exam paper slot"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteSlot(slot.id)}
-                    className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-all"
-                    title="Delete exam paper slot"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  {canManageExams && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleStartEditSlot(slot)}
+                        className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-cyan-400 hover:bg-cyan-500/10 transition-all"
+                        title="Edit exam paper slot"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSlot(slot.id)}
+                        className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-all"
+                        title="Delete exam paper slot"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             ))

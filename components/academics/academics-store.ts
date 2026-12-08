@@ -60,6 +60,37 @@ export interface WeeklyClassRoutineSlot {
   note?: string;
 }
 
+export interface ClassHomeworkEntry {
+  id: string;
+  date: string;
+  dueDate?: string;
+  className: string;
+  subject: string;
+  topic: string;
+  homework: string;
+  teacherName: string;
+  teacherEmail?: string;
+  createdAt: string;
+}
+
+export type FacultyLeaveType = 'Casual Leave' | 'Sick Leave' | 'Academic Duty' | 'Emergency Leave';
+export type FacultyLeaveStatus = 'Pending' | 'Approved' | 'Declined';
+
+export interface FacultyLeaveRequest {
+  id: string;
+  teacherName: string;
+  teacherEmail: string;
+  leaveType: FacultyLeaveType;
+  fromDate: string;
+  toDate: string;
+  reason: string;
+  status: FacultyLeaveStatus;
+  submittedAt: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  adminNote?: string;
+}
+
 export function getTodayRoutineDay(): RoutineDay {
   const idx = new Date().getDay();
   const map: Record<number, RoutineDay> = {
@@ -125,6 +156,8 @@ export interface AcademicsBundle {
   exams: ExamRecord[];
   examRoutines: ExamRoutineSlot[];
   weeklyRoutines: WeeklyClassRoutineSlot[];
+  classHomework: ClassHomeworkEntry[];
+  facultyLeaves: FacultyLeaveRequest[];
   subjects: CurriculumSubject[];
   classSubjectMap: ClassSubjectMap;
   marks: MarksLedger;
@@ -349,6 +382,8 @@ export function getDefaultAcademicsBundle(): AcademicsBundle {
     exams: sampleExamsList,
     examRoutines: DEFAULT_EXAM_ROUTINES,
     weeklyRoutines: [],
+    classHomework: [],
+    facultyLeaves: [],
     subjects: DEFAULT_SUBJECTS,
     classSubjectMap: DEFAULT_CLASS_SUBJECT_MAP,
     marks: DEFAULT_MARKS,
@@ -367,6 +402,8 @@ export function loadAcademicsBundle(): AcademicsBundle {
       exams: Array.isArray(parsed.exams) && parsed.exams.length > 0 ? parsed.exams : defaults.exams,
       examRoutines: Array.isArray(parsed.examRoutines) ? parsed.examRoutines : defaults.examRoutines,
       weeklyRoutines: Array.isArray(parsed.weeklyRoutines) ? parsed.weeklyRoutines : defaults.weeklyRoutines,
+      classHomework: Array.isArray(parsed.classHomework) ? parsed.classHomework : defaults.classHomework,
+      facultyLeaves: Array.isArray(parsed.facultyLeaves) ? parsed.facultyLeaves : defaults.facultyLeaves,
       subjects: Array.isArray(parsed.subjects) && parsed.subjects.length > 0 ? parsed.subjects : defaults.subjects,
       classSubjectMap:
         parsed.classSubjectMap && typeof parsed.classSubjectMap === 'object'

@@ -19,6 +19,7 @@ import {
 import { useAcademic } from '@/lib/academic-context';
 import {
   AcademicsBundle,
+  calculateOverallResult,
   getDefaultAcademicsBundle,
   getTodayRoutineDay,
   loadAcademicsBundle,
@@ -142,6 +143,53 @@ export const TeacherDashboard: React.FC = () => {
       .filter((x): x is { student: (typeof activeStudents)[number]; pct: number } => x !== null)
       .sort((a, b) => a.pct - b.pct);
   }, [activeStudents, academics.attendance]);
+
+  // Weak-student Academic Support Alerts (<50% or Failed latest exam — strictly academic!)
+  const weakPerformanceStudents = useMemo(() => {
+    const latestExam = (academics.exams || [])[0];
+    const subjectFullById = new Map((academics.subjects || []).map((s) => [s.id, s.fullMarks || 100]));
+
+    return activeStudents
+      .map((st) => {
+        let pairs: { marks: number; fullMarks: number }[] = [];
+        if (latestExam && academics.marks?.[`${latestExam.id}::${st.id}`]) {
+          const ledger = academics.marks[`${latestExam.id}::${st.id}`];
+          pairs = Object.entries(ledger).map(([sid, score]) => ({
+            marks: Number(score) || 0,
+            fullMarks: subjectFullById.get(sid) || 100,
+          }));
+        } else if (st.assignedSubjects && st.assignedSubjects.length > 0) {
+          pairs = st.assignedSubjects
+            .filter((sub) => typeof sub.obtainedMarks === 'number')
+            .map((sub) => ({
+              marks: sub.obtainedMarks ?? 0,
+              fullMarks: sub.maxMarks || 100,
+            }));
+        }
+        if (pairs.length === 0) return null;
+        const res = calculateOverallResult(pairs);
+        if (!res.passed || res.percentage < 50) {
+          return {
+            student: st,
+            percentage: res.percentage,
+            grade: res.grade,
+            passed: res.passed,
+          };
+        }
+        return null;
+      })
+      .filter(
+        (
+          x
+        ): x is {
+          student: (typeof activeStudents)[number];
+          percentage: number;
+          grade: string;
+          passed: boolean;
+        } => x !== null
+      )
+      .sort((a, b) => a.percentage - b.percentage);
+  }, [activeStudents, academics.exams, academics.marks, academics.subjects]);
 
   // Upcoming exam routine papers
   const upcomingPapers = useMemo(() => {
@@ -529,6 +577,68 @@ export const TeacherDashboard: React.FC = () => {
                   {slot.room && <span>• {slot.room}</span>}
                 </p>
               </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 4C. WEAK-STUDENT ACADEMIC SUPPORT FOLLOW-UP (<50% / F-GRADE) */}
+      <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
+              <Award className="w-4 h-4 text-amber-500" />
+              <span>Academic Support Needed (&lt;50% or Failed Subject)</span>
+            </h2>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Students who need extra academic mentoring based on latest exam marks
+            </p>
+          </div>
+          <span className="px-2.5 py-1 rounded-full text-[10.5px] font-black bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/35">
+            {weakPerformanceStudents.length} Students
+          </span>
+        </div>
+
+        {weakPerformanceStudents.length === 0 ? (
+          <div className="p-5 rounded-2xl border border-dashed border-emerald-400/35 bg-emerald-500/[0.04] flex items-center gap-3">
+            <CheckCircle2 className="w-6 h-6 text-emerald-500 flex-shrink-0" />
+            <div>
+              <p className="text-xs font-black text-[var(--text-main)]">
+                Strong Academic Standing Across All Tracked Students!
+              </p>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                No students currently below 50% or failing in the latest recorded exam.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+            {weakPerformanceStudents.slice(0, 6).map(({ student, percentage, grade, passed }) => (
+              <button
+                key={student.id}
+                type="button"
+                onClick={() => {
+                  setSelectedStudent(student);
+                  setActiveView('student-profile');
+                }}
+                className="p-3.5 rounded-2xl bg-amber-500/[0.06] border border-amber-400/30 hover:border-amber-400 flex items-center justify-between gap-3 text-left transition-colors"
+              >
+                <div className="min-w-0">
+                  <p className="font-black text-[var(--text-main)] truncate">{student.name}</p>
+                  <p className="text-[10.5px] font-mono text-[var(--text-muted)]">
+                    Class {student.class} ({student.section}) • Roll #{student.roll}
+                  </p>
+                </div>
+                <span
+                  className={`px-2.5 py-1 rounded-full text-[10.5px] font-mono font-black flex-shrink-0 ${
+                    !passed
+                      ? 'bg-rose-600 text-white'
+                      : 'bg-amber-500 text-slate-950'
+                  }`}
+                >
+                  {grade} • {percentage}%
+                </span>
+              </button>
             ))}
           </div>
         )}

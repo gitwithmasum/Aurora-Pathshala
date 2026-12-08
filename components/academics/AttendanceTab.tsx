@@ -12,6 +12,8 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { SchoolSettings, StaffMember, Student } from '@/types';
+import { useAcademic } from '@/lib/academic-context';
+import { isFullAdminRole } from '@/lib/rbac';
 import { loadAdminConfig } from '@/components/settings/admin-store';
 import { loadStaffList } from '@/components/staff/staff-store';
 import { AttendanceLedger, AttendanceStatus } from './academics-store';
@@ -37,10 +39,13 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   currentSession,
   onUpdateAttendance,
 }) => {
+  const { currentUser } = useAcademic();
+  const canManageStaffAttendance = isFullAdminRole(currentUser.role);
   const adminCfg = useMemo(() => loadAdminConfig(), []);
   const staffList = useMemo<StaffMember[]>(() => loadStaffList(), []);
 
   const [scope, setScope] = useState<'student' | 'staff'>('student');
+  const effectiveScope: 'student' | 'staff' = canManageStaffAttendance ? scope : 'student';
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [selectedClass, setSelectedClass] = useState<string>('All Classes');
   const [selectedSection, setSelectedSection] = useState<string>('All');
@@ -89,7 +94,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
 
   const handleMarkAllPresent = () => {
     const next = { ...attendance };
-    if (scope === 'student') {
+    if (effectiveScope === 'student') {
       activeStudents.forEach((s) => {
         next[`${selectedDate}::student::${s.id}`] = 'Present';
       });
@@ -113,7 +118,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   };
 
   const liveCounts = useMemo(() => {
-    const ids = scope === 'student' ? activeStudents.map((s) => s.id) : staffList.map((s) => s.id);
+    const ids = effectiveScope === 'student' ? activeStudents.map((s) => s.id) : staffList.map((s) => s.id);
     const counts = { Present: 0, Absent: 0, Late: 0, Excused: 0 };
     ids.forEach((id) => {
       const st = getStatus(scope, id);
@@ -423,7 +428,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                 type="button"
                 onClick={() => setScope('student')}
                 className={`px-3.5 py-1.5 rounded-full font-bold flex items-center gap-1.5 transition-all ${
-                  scope === 'student'
+                  effectiveScope === 'student'
                     ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-400/40'
                     : 'text-[var(--text-muted)]'
                 }`}
@@ -431,18 +436,20 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                 <Users className="w-3.5 h-3.5" />
                 <span>Students</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setScope('staff')}
-                className={`px-3.5 py-1.5 rounded-full font-bold flex items-center gap-1.5 transition-all ${
-                  scope === 'staff'
-                    ? 'bg-violet-500/20 text-violet-400 border border-violet-400/40'
-                    : 'text-[var(--text-muted)]'
-                }`}
-              >
-                <Briefcase className="w-3.5 h-3.5" />
-                <span>Staff</span>
-              </button>
+              {canManageStaffAttendance && (
+                <button
+                  type="button"
+                  onClick={() => setScope('staff')}
+                  className={`px-3.5 py-1.5 rounded-full font-bold flex items-center gap-1.5 transition-all ${
+                    effectiveScope === 'staff'
+                      ? 'bg-violet-500/20 text-violet-400 border border-violet-400/40'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  <Briefcase className="w-3.5 h-3.5" />
+                  <span>Staff</span>
+                </button>
+              )}
             </div>
 
             <GlassDatePicker
@@ -452,7 +459,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
               ariaLabel="Select attendance date"
             />
 
-            {scope === 'student' && (
+            {effectiveScope === 'student' && (
               <>
                 <GlassSelect
                   value={selectedClass}
@@ -537,15 +544,15 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
           <table className="w-full text-left text-xs min-w-[740px]">
             <thead className="sticky top-0 z-10 bg-[var(--bg-card-solid)]">
               <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-bold uppercase text-[10px]">
-                <th className="py-3 px-3">{scope === 'student' ? 'Roll & ID' : 'Emp ID'}</th>
-                <th className="py-3 px-3">{scope === 'student' ? 'Student' : 'Staff Member'}</th>
-                <th className="py-3 px-3">{scope === 'student' ? 'Class / Section' : 'Department'}</th>
+                <th className="py-3 px-3">{effectiveScope === 'student' ? 'Roll & ID' : 'Emp ID'}</th>
+                <th className="py-3 px-3">{effectiveScope === 'student' ? 'Student' : 'Staff Member'}</th>
+                <th className="py-3 px-3">{effectiveScope === 'student' ? 'Class / Section' : 'Department'}</th>
                 <th className="py-3 px-3 text-right">Attendance Toggle</th>
-                {scope === 'student' && <th className="py-3 px-3 text-right">Alert</th>}
+                {effectiveScope === 'student' && <th className="py-3 px-3 text-right">Alert</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
-              {scope === 'student'
+              {effectiveScope === 'student'
                 ? activeStudents.map((std) => {
                     const current = getStatus('student', std.id);
                     return (

@@ -26,6 +26,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import { FeeTransaction, Student } from '@/types';
+import { ClassHomeworkEntry } from '@/components/academics/academics-store';
 import {
   normalizeAdmissionKey,
   ScholarAttendanceSummary,
@@ -56,6 +57,7 @@ interface ScholarDashboardWidgetsProps {
   feeSummary: ScholarFeeSummary;
   nextExam: ScholarUpcomingExam | null;
   subjects: ScholarSubjectItem[];
+  classHomework?: ClassHomeworkEntry[];
   onOpenSmartId: () => void;
   onOpenAdmitCard: () => void;
   onOpenReportCard: () => void;
@@ -81,6 +83,7 @@ export const ScholarDashboardWidgets: React.FC<ScholarDashboardWidgetsProps> = (
   feeSummary,
   nextExam,
   subjects,
+  classHomework = [],
   onOpenSmartId,
   onOpenAdmitCard,
   onOpenReportCard,
@@ -89,6 +92,24 @@ export const ScholarDashboardWidgets: React.FC<ScholarDashboardWidgetsProps> = (
   onOpenReceipt,
   onOpenReceiptsTab,
 }) => {
+  const ownClassHomework = useMemo(() => {
+    const normClass = (scholar.class || '').trim().toLowerCase();
+    if (!normClass) return [];
+    return classHomework
+      .filter((hw) => {
+        const sc = String(hw.className || '').trim().toLowerCase();
+        return (
+          sc === normClass ||
+          sc === `class ${normClass}` ||
+          sc.startsWith(`class ${normClass} `) ||
+          sc.startsWith(`class ${normClass}(`) ||
+          sc.startsWith(`${normClass} `) ||
+          sc.startsWith(`${normClass}(`)
+        );
+      })
+      .slice(0, 6);
+  }, [classHomework, scholar.class]);
+
   const scopeId = `${(schoolCode || 'SCHOOL').trim().toUpperCase()}::${
     normalizeAdmissionKey(scholar.admissionNo) || 'SELF'
   }`;
@@ -728,6 +749,42 @@ export const ScholarDashboardWidgets: React.FC<ScholarDashboardWidgetsProps> = (
               </button>
             </div>
           </form>
+
+          {/* Live Teacher-Assigned Homework & Class Diary Feed */}
+          {ownClassHomework.length > 0 && (
+            <div className="space-y-2 pb-1">
+              <p className="text-[10.5px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                <Sparkles className="w-3 h-3" />
+                <span>Live Teacher Homework ({ownClassHomework.length})</span>
+              </p>
+              <div className="space-y-1.5 max-h-40 overflow-y-auto ios-scroll pr-1">
+                {ownClassHomework.map((hw) => (
+                  <div
+                    key={hw.id}
+                    className="p-2.5 rounded-2xl bg-emerald-500/[0.07] border border-emerald-400/30 text-xs space-y-0.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black text-[var(--text-main)] truncate">
+                        {hw.subject} • {hw.topic}
+                      </span>
+                      <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-300 flex-shrink-0">
+                        {hw.date}
+                      </span>
+                    </div>
+                    {hw.homework && (
+                      <p className="text-[11px] text-[var(--text-main)]">
+                        <strong className="text-emerald-600 dark:text-emerald-400">HW:</strong>{' '}
+                        {hw.homework}
+                      </p>
+                    )}
+                    <p className="text-[10px] text-[var(--text-muted)]">
+                      Assigned by {hw.teacherName}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {todos.length === 0 ? (
             <p className="text-xs text-[var(--text-muted)] py-5 text-center">
