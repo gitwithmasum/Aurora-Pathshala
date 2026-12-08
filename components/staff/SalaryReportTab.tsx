@@ -9,7 +9,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { SchoolSettings, StaffMember } from '@/types';
-import { loadAdminConfig } from '@/components/settings/admin-store';
+import { loadAdminConfig, STAFF_ID_THEMES } from '@/components/settings/admin-store';
 import {
   PAYROLL_MONTHS,
   PayrollLedgerMap,
@@ -134,62 +134,230 @@ export const SalaryReportTab: React.FC<SalaryReportTabProps> = ({
 
   const handlePrintRegister = () => {
     const printBranding = loadAdminConfig().printBranding;
-    const win = window.open('', '_blank', 'width=980,height=900');
+    const theme =
+      STAFF_ID_THEMES.find((t) => t.key === (printBranding.staffIdTheme || 'emerald')) ||
+      STAFF_ID_THEMES[0];
+    const win = window.open('', '_blank', 'width=980,height=920');
     if (!win) {
       window.print();
       return;
     }
 
+    const esc = (v?: string | number | null) =>
+      String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const pendingTotal = Math.max(0, analytics.netTotal - analytics.disbursedTotal);
+    const paidPct =
+      analytics.netTotal > 0
+        ? Math.min(100, Math.round((analytics.disbursedTotal / analytics.netTotal) * 100))
+        : 0;
+    const issueDate = new Date().toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    const regSerial = `PAY-${selectedMonth.replace(/\s+/g, '-').toUpperCase()}`;
+
+    const logoHtml = schoolSettings.schoolLogoUrl
+      ? `<div style="width:52px;height:52px;border-radius:14px;overflow:hidden;border:2.5px solid ${theme.accent};background:#fff;flex-shrink:0;box-shadow:0 6px 14px rgba(0,0,0,0.22);"><img src="${esc(
+          schoolSettings.schoolLogoUrl
+        )}" alt="Logo" style="width:100%;height:100%;object-fit:cover;display:block;" /></div>`
+      : `<div style="width:52px;height:52px;border-radius:14px;border:2.5px solid ${theme.accent};background:rgba(255,255,255,0.14);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;flex-shrink:0;">${esc(
+          schoolSettings.schoolName.slice(0, 2).toUpperCase()
+        )}</div>`;
+
+    const sigImg =
+      printBranding.autoIncludeSignature && printBranding.signatureUrl
+        ? `<img src="${esc(
+            printBranding.signatureUrl
+          )}" alt="Principal Signature" style="height:34px;max-width:140px;object-fit:contain;margin:0 auto 4px;display:block;" />`
+        : `<div style="height:28px;"></div>`;
+
+    const payoutBadge = (mode: string) => {
+      const m = mode.toLowerCase();
+      if (m.includes('bkash')) return `background:#fdf2f8;color:#be185d;border:1px solid #fbcfe8;`;
+      if (m.includes('nagad')) return `background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;`;
+      if (m.includes('bank')) return `background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;`;
+      return `background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;`;
+    };
+
     const tableRows = analytics.items
-      .map(
-        ({ staff, record, deduct, net }) => `
-      <tr>
-        <td>${staff.employeeId}</td>
-        <td><strong>${staff.name}</strong><div style="font-size:10px;color:#64748b;">${staff.designation}</div></td>
-        <td>${staff.department}</td>
-        <td>${record.paymentMode}<div style="font-size:10px;color:#64748b;">${staff.accountNumber || 'Counter'}</div></td>
-        <td style="text-align:right;font-family:monospace;">৳${staff.basicSalary.toLocaleString()}</td>
-        <td style="text-align:right;font-family:monospace;color:#047857;">+৳${(staff.allowances + record.bonus).toLocaleString()}</td>
-        <td style="text-align:right;font-family:monospace;color:#be123c;">-৳${deduct.toLocaleString()}</td>
-        <td style="text-align:right;font-family:monospace;font-weight:800;">৳${net.toLocaleString()}</td>
-        <td>${record.status}</td>
-      </tr>`
-      )
+      .map(({ staff, record, deduct, net }, idx) => {
+        const isPaid = record.status === 'Paid';
+        const statusStyle = isPaid
+          ? 'background:#ecfdf5;color:#047857;border:1px solid #6ee7b7;'
+          : 'background:#fffbeb;color:#b45309;border:1px solid #fcd34d;';
+        return `
+      <tr style="background:${idx % 2 === 1 ? '#f8fafc' : '#ffffff'};">
+        <td style="white-space:nowrap;">
+          <span style="display:inline-block;padding:3px 7px;border-radius:8px;background:${theme.tintBg};border:1px solid ${theme.tintBorder};color:${theme.primary};font-family:ui-monospace,monospace;font-weight:800;font-size:10px;">${esc(
+            staff.employeeId
+          )}</span>
+        </td>
+        <td>
+          <div style="font-weight:800;color:#0f172a;font-size:11.5px;">${esc(staff.name)}</div>
+          <div style="font-size:9.5px;color:#64748b;margin-top:1px;">${esc(staff.designation)}</div>
+        </td>
+        <td style="color:#334155;font-weight:600;">${esc(staff.department)}</td>
+        <td>
+          <span style="display:inline-block;padding:2px 7px;border-radius:999px;font-size:9.5px;font-weight:800;${payoutBadge(
+            record.paymentMode
+          )}">${esc(record.paymentMode)}</span>
+          <div style="font-size:9px;font-family:ui-monospace,monospace;color:#64748b;margin-top:2px;">${esc(
+            staff.accountNumber || 'Counter'
+          )}</div>
+        </td>
+        <td style="text-align:right;font-family:ui-monospace,monospace;font-weight:700;color:#1e293b;white-space:nowrap;">৳${staff.basicSalary.toLocaleString()}</td>
+        <td style="text-align:right;font-family:ui-monospace,monospace;font-weight:700;color:#047857;white-space:nowrap;">+৳${(
+          staff.allowances + record.bonus
+        ).toLocaleString()}</td>
+        <td style="text-align:right;font-family:ui-monospace,monospace;font-weight:700;color:#be123c;white-space:nowrap;">-৳${deduct.toLocaleString()}</td>
+        <td style="text-align:right;font-family:ui-monospace,monospace;font-weight:900;color:#0f172a;font-size:11.5px;white-space:nowrap;">৳${net.toLocaleString()}</td>
+        <td style="text-align:center;white-space:nowrap;">
+          <span style="display:inline-block;padding:3px 9px;border-radius:999px;font-size:9.5px;font-weight:800;${statusStyle}">● ${esc(
+            record.status
+          )}</span>
+        </td>
+      </tr>`;
+      })
       .join('');
 
     win.document.write(`<!DOCTYPE html>
-<html><head><meta charset="utf-8" /><title>Monthly Salary Register — ${selectedMonth}</title>
+<html><head><meta charset="utf-8" /><title>${esc(schoolSettings.schoolName)} — Monthly Payroll Register (${esc(selectedMonth)})</title>
 <style>
-  body { font-family: system-ui, -apple-system, sans-serif; color:#0f172a; padding:28px; }
-  .head { display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #087e83; padding-bottom:14px; margin-bottom:18px; }
-  table { width:100%; border-collapse:collapse; font-size:11.5px; }
-  th, td { border:1px solid #cbd5e1; padding:8px 10px; text-align:left; }
-  th { background:#f1f5f9; font-weight:800; }
-  .tot { background:#ecfdf5; font-weight:900; }
-  .foot { display:flex; justify-content:space-between; margin-top:46px; }
-  .sig { text-align:center; min-width:190px; border-top:1px solid #334155; padding-top:6px; font-size:11.5px; }
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { margin: 0; padding: 12mm; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; background: #ffffff; }
+  .frame { border: 2px solid ${theme.primary}; border-radius: 20px; overflow: hidden; box-shadow: 0 18px 42px rgba(15,23,42,0.08); }
+  .banner { background: repeating-linear-gradient(-45deg, rgba(255,255,255,0.035) 0 8px, transparent 8px 16px), linear-gradient(135deg, ${theme.primary} 0%, ${theme.primaryDark} 100%); color: #fff; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 4px solid ${theme.accent}; }
+  .brand-left { display: flex; align-items: center; gap: 13px; min-width: 0; }
+  .school-name { margin: 0; font-size: 18px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.4px; line-height: 1.15; }
+  .school-meta { margin: 4px 0 0; font-size: 10px; color: rgba(255,255,255,0.82); }
+  .doc-pill { text-align: right; flex-shrink: 0; }
+  .doc-tag { display: inline-block; padding: 4px 11px; border-radius: 999px; background: rgba(245,158,11,0.2); border: 1px solid ${theme.accent}; color: #fde68a; font-size: 9.5px; font-weight: 900; letter-spacing: 0.9px; text-transform: uppercase; }
+  .doc-month { font-size: 16px; font-weight: 900; margin-top: 5px; letter-spacing: -0.2px; }
+  .doc-ref { font-size: 9px; font-family: ui-monospace, monospace; color: rgba(255,255,255,0.75); margin-top: 2px; }
+  .content { padding: 18px 20px 20px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .kpi { border-radius: 14px; padding: 10px 12px; border: 1px solid #e2e8f0; background: #f8fafc; }
+  .kpi-lbl { font-size: 8.5px; font-weight: 900; letter-spacing: 0.7px; text-transform: uppercase; color: #64748b; }
+  .kpi-val { font-size: 15px; font-weight: 900; font-family: ui-monospace, monospace; margin-top: 3px; color: #0f172a; }
+  .kpi-sub { font-size: 9px; color: #64748b; margin-top: 2px; font-weight: 600; }
+  .tbl-wrap { border: 1.2px solid #cbd5e1; border-radius: 14px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+  thead th { background: ${theme.primary}; color: #ffffff; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; padding: 9px 8px; text-align: left; }
+  tbody td { padding: 8px 8px; border-top: 1px solid #e2e8f0; vertical-align: middle; }
+  .tot-row td { background: ${theme.tintBg}; border-top: 2px solid ${theme.primary}; font-weight: 900; color: ${theme.primary}; padding: 10px 8px; font-size: 11px; }
+  .progress-bar-wrap { margin-top: 14px; padding: 10px 14px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .bar-track { flex: 1; height: 7px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, ${theme.primary}, #10b981); width: ${paidPct}%; }
+  .foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 34px; padding: 0 8px; }
+  .sig { text-align: center; min-width: 195px; }
+  .sig-line { border-top: 1.5px solid #334155; padding-top: 6px; font-size: 11px; font-weight: 900; color: #0f172a; }
+  .sig-role { font-size: 9.5px; color: #64748b; margin-top: 2px; }
+  .stamp-box { width: 92px; height: 52px; border: 1.5px dashed #cbd5e1; border-radius: 12px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 8.5px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px; }
+  .bottom-bar { background: ${theme.primaryDark}; color: rgba(255,255,255,0.85); padding: 7px 20px; font-size: 8.5px; font-weight: 700; display: flex; justify-content: space-between; letter-spacing: 0.4px; }
 </style></head><body>
-  <div class="head">
-    <div><h1 style="margin:0;font-size:20px;">${schoolSettings.schoolName}</h1><p style="margin:3px 0 0;font-size:11px;color:#475569;">${schoolSettings.address} • EIIN: ${schoolSettings.eiin || '134521'}</p></div>
-    <div style="text-align:right;"><div style="font-size:11px;font-weight:800;color:#087e83;text-transform:uppercase;">Monthly Payroll Register</div><div style="font-size:14px;font-weight:900;">${selectedMonth}</div></div>
+  <div class="frame">
+    <div class="banner">
+      <div class="brand-left">
+        ${logoHtml}
+        <div>
+          <h1 class="school-name">${esc(schoolSettings.schoolName)}</h1>
+          <p class="school-meta">${esc(schoolSettings.address || 'Campus Head Office')} • EIIN: ${esc(
+            schoolSettings.eiin || '134521'
+          )}${schoolSettings.phone ? ` • ${esc(schoolSettings.phone)}` : ''}</p>
+        </div>
+      </div>
+      <div class="doc-pill">
+        <span class="doc-tag">Monthly Payroll Register</span>
+        <div class="doc-month">${esc(selectedMonth)}</div>
+        <div class="doc-ref">Ref: ${esc(regSerial)} • Issued ${esc(issueDate)}</div>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="kpis">
+        <div class="kpi" style="background:${theme.tintBg};border-color:${theme.tintBorder};">
+          <div class="kpi-lbl" style="color:${theme.primary};">Staff Count</div>
+          <div class="kpi-val" style="color:${theme.primary};">${analytics.items.length}</div>
+          <div class="kpi-sub">Active Payroll Sheet</div>
+        </div>
+        <div class="kpi" style="background:#f0fdf4;border-color:#bbf7d0;">
+          <div class="kpi-lbl" style="color:#047857;">Gross Earnings</div>
+          <div class="kpi-val" style="color:#047857;">৳${analytics.grossTotal.toLocaleString()}</div>
+          <div class="kpi-sub">Bonus: ৳${analytics.bonusTotal.toLocaleString()}</div>
+        </div>
+        <div class="kpi" style="background:#fff1f2;border-color:#fecdd3;">
+          <div class="kpi-lbl" style="color:#be123c;">Deductions</div>
+          <div class="kpi-val" style="color:#be123c;">-৳${analytics.deductionsTotal.toLocaleString()}</div>
+          <div class="kpi-sub">Tax / Absence / Adj.</div>
+        </div>
+        <div class="kpi" style="background:#eff6ff;border-color:#bfdbfe;">
+          <div class="kpi-lbl" style="color:#1d4ed8;">Net Payable</div>
+          <div class="kpi-val" style="color:#0f172a;">৳${analytics.netTotal.toLocaleString()}</div>
+          <div class="kpi-sub" style="color:${pendingTotal > 0 ? '#b45309' : '#047857'};">Paid ৳${analytics.disbursedTotal.toLocaleString()} • Due ৳${pendingTotal.toLocaleString()}</div>
+        </div>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Emp ID</th>
+              <th>Staff Member</th>
+              <th>Department</th>
+              <th>Payout Mode</th>
+              <th style="text-align:right;">Basic</th>
+              <th style="text-align:right;">Allow + Bonus</th>
+              <th style="text-align:right;">Deductions</th>
+              <th style="text-align:right;">Net Payable</th>
+              <th style="text-align:center;">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${tableRows}
+            <tr class="tot-row">
+              <td colspan="4">GRAND TOTAL (${analytics.items.length} STAFF)</td>
+              <td colspan="3" style="text-align:right;font-family:ui-monospace,monospace;">Gross ৳${analytics.grossTotal.toLocaleString()} − Deduct ৳${analytics.deductionsTotal.toLocaleString()}</td>
+              <td style="text-align:right;font-family:ui-monospace,monospace;font-size:12px;">৳${analytics.netTotal.toLocaleString()}</td>
+              <td style="text-align:center;font-family:ui-monospace,monospace;">Paid ৳${analytics.disbursedTotal.toLocaleString()}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="progress-bar-wrap">
+        <div style="font-size:10px;font-weight:800;color:#334155;white-space:nowrap;">Disbursement Progress: <span style="color:${theme.primary};">${paidPct}%</span></div>
+        <div class="bar-track"><div class="bar-fill"></div></div>
+        <div style="font-size:10px;font-family:ui-monospace,monospace;font-weight:800;color:#0f172a;white-space:nowrap;">Pending: ৳${pendingTotal.toLocaleString()}</div>
+      </div>
+
+      <div class="foot">
+        <div class="sig">
+          <div style="height:34px;"></div>
+          <div class="sig-line">Accounts Officer</div>
+          <div class="sig-role">Prepared &amp; Verified</div>
+        </div>
+        <div class="stamp-box">Official<br/>Campus Seal</div>
+        <div class="sig">
+          ${sigImg}
+          <div class="sig-line">${esc(printBranding.principalName)}</div>
+          <div class="sig-role">${esc(printBranding.principalTitle)}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-bar">
+      <span>${esc(schoolSettings.schoolName.toUpperCase())} • CONFIDENTIAL PAYROLL REGISTER</span>
+      <span>${esc(selectedMonth.toUpperCase())} • VERIFIED ACCOUNTS RECORD</span>
+    </div>
   </div>
-  <table>
-    <thead><tr><th>Emp ID</th><th>Staff Member</th><th>Dept</th><th>Payout Mode</th><th>Basic</th><th>Allow+Bonus</th><th>Deductions</th><th>Net Payable</th><th>Status</th></tr></thead>
-    <tbody>
-      ${tableRows}
-      <tr class="tot">
-        <td colspan="4">TOTAL (${analytics.items.length} Staff)</td>
-        <td colspan="3" style="text-align:right;">Gross ৳${analytics.grossTotal.toLocaleString()} − Deduct ৳${analytics.deductionsTotal.toLocaleString()}</td>
-        <td style="text-align:right;font-family:monospace;">৳${analytics.netTotal.toLocaleString()}</td>
-        <td>Paid ৳${analytics.disbursedTotal.toLocaleString()}</td>
-      </tr>
-    </tbody>
-  </table>
-  <div class="foot">
-    <div class="sig"><strong>Accounts Officer</strong><br /><span style="font-size:10px;color:#64748b;">Prepared & Verified</span></div>
-    <div class="sig"><strong>${printBranding.principalName}</strong><br /><span style="font-size:10px;color:#64748b;">${printBranding.principalTitle}</span></div>
-  </div>
-  <script>window.onload = () => { window.print(); };</script>
+  <script>window.onload = function () { setTimeout(function () { window.print(); }, 250); };</script>
 </body></html>`);
     win.document.close();
   };
