@@ -1421,6 +1421,7 @@ export const AuroraScholarWorkspace: React.FC = () => {
               routinesByExam={routinesByExam}
               weeklyRoutines={academics.weeklyRoutines}
               upcomingExams={upcomingExams}
+              schoolSettings={effectiveSchoolSettings}
               schoolName={schoolName}
               schoolCode={schoolCode}
               currentSession={effectiveSession}

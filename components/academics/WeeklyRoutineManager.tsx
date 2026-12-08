@@ -13,6 +13,8 @@ import {
   UserCheck,
   X,
   Check,
+  Download,
+  Cloud,
 } from 'lucide-react';
 import { SchoolSettings } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
@@ -21,6 +23,8 @@ import { loadAdminConfig } from '@/components/settings/admin-store';
 import { loadStaffList } from '@/components/staff/staff-store';
 import { GlassSelect } from '@/components/ui/GlassSelect';
 import { GlassTimePicker } from '@/components/ui/GlassTimePicker';
+import { flushPendingCloudSnapshots } from '@/lib/supabase/cloud-sync';
+import { downloadWeeklyRoutinePdf, mapWeeklySlotsForPdf } from '@/lib/routine-pdf';
 import {
   CurriculumSubject,
   ROUTINE_DAYS,
@@ -127,6 +131,8 @@ export const WeeklyRoutineManager: React.FC<WeeklyRoutineManagerProps> = ({
   const [customTeacherName, setCustomTeacherName] = useState<string>('');
   const [room, setRoom] = useState<string>('Room 201');
   const [toast, setToast] = useState<string | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState<boolean>(false);
+  const [syncingNow, setSyncingNow] = useState<boolean>(false);
 
   const resolvedClassInput = (className === CUSTOM_OPT ? customClassName : className).trim();
   const resolvedSubjectInput = (subjectName === CUSTOM_OPT ? customSubjectName : subjectName).trim();
@@ -235,6 +241,9 @@ export const WeeklyRoutineManager: React.FC<WeeklyRoutineManagerProps> = ({
       : [...weeklyRoutines, slot];
 
     onUpdateWeeklyRoutines(next);
+    window.setTimeout(() => {
+      void flushPendingCloudSnapshots();
+    }, 60);
     setSelectedDay(day);
     setToast(
       editingId
@@ -279,7 +288,46 @@ export const WeeklyRoutineManager: React.FC<WeeklyRoutineManagerProps> = ({
 
   const handleDelete = (id: string) => {
     onUpdateWeeklyRoutines(weeklyRoutines.filter((s) => s.id !== id));
+    window.setTimeout(() => {
+      void flushPendingCloudSnapshots();
+    }, 60);
     if (editingId === id) resetForm();
+  };
+
+  const handleSaveAndSyncNow = async () => {
+    setSyncingNow(true);
+    onUpdateWeeklyRoutines([...weeklyRoutines]);
+    await new Promise((r) => setTimeout(r, 80));
+    await flushPendingCloudSnapshots();
+    setSyncingNow(false);
+    setToast('Master Weekly Routine saved & synced live to Teacher and Student Portals!');
+    window.setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleDownloadPdf = async () => {
+    setDownloadingPdf(true);
+    try {
+      const scopeLabel =
+        classFilter !== 'All'
+          ? classFilter
+          : teacherFilter !== 'All'
+          ? teacherFilter
+          : isAdmin
+          ? 'All Classes'
+          : currentUser.name;
+      await downloadWeeklyRoutinePdf({
+        mode: isAdmin ? 'admin' : 'teacher',
+        title: isAdmin ? 'MASTER WEEKLY CLASS ROUTINE' : 'FACULTY WEEKLY TEACHING ROUTINE',
+        subtitle: scopeLabel,
+        schoolSettings,
+        currentSession,
+        slots: mapWeeklySlotsForPdf(filteredSlots),
+        daysOrder: selectedDay === 'All' ? ROUTINE_DAYS : [selectedDay],
+        fileName: `${isAdmin ? 'Master-Routine' : 'Faculty-Routine'}-${scopeLabel}-${currentSession}`,
+      });
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   const handlePrintMasterRoutine = () => {
@@ -363,6 +411,10 @@ export const WeeklyRoutineManager: React.FC<WeeklyRoutineManagerProps> = ({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-400/30 inline-flex items-center gap-1">
+              <Cloud className="w-3 h-3" />
+              <span>Auto-Saved</span>
+            </span>
             {!isAdmin && (
               <button
                 type="button"
@@ -378,11 +430,29 @@ export const WeeklyRoutineManager: React.FC<WeeklyRoutineManagerProps> = ({
             )}
             <button
               type="button"
+              onClick={() => void handleSaveAndSyncNow()}
+              disabled={syncingNow}
+              className="px-3.5 py-2 rounded-full glass-pill text-xs font-bold text-[var(--text-main)] hover:border-emerald-400 flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Check className="w-3.5 h-3.5 text-emerald-500" />
+              <span>{syncingNow ? 'Syncing...' : 'Save & Sync'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDownloadPdf()}
+              disabled={downloadingPdf}
+              className="px-4 py-2 rounded-full bg-gradient-to-r from-emerald-600 to-teal-500 hover:brightness-110 text-white text-xs font-black shadow-md flex items-center gap-1.5 disabled:opacity-50 transition-all"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{downloadingPdf ? 'Generating...' : 'Download PDF'}</span>
+            </button>
+            <button
+              type="button"
               onClick={handlePrintMasterRoutine}
               className="px-4 py-2 rounded-full glass-pill text-xs font-bold text-[var(--text-main)] hover:border-[var(--primary)] flex items-center gap-1.5"
             >
               <Printer className="w-3.5 h-3.5 text-sky-500" />
-              <span>Print A4 Routine</span>
+              <span>Print A4</span>
             </button>
           </div>
         </div>

@@ -18,6 +18,8 @@ import {
   Check,
   X,
   ArrowDownRight,
+  Download,
+  Cloud,
 } from 'lucide-react';
 import { Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
@@ -34,7 +36,8 @@ import {
   matchesTeacherRoutineSlot,
   saveAcademicsBundle,
 } from '@/components/academics/academics-store';
-import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
+import { flushPendingCloudSnapshots, onCloudModuleSync } from '@/lib/supabase/cloud-sync';
+import { downloadWeeklyRoutinePdf, mapWeeklySlotsForPdf } from '@/lib/routine-pdf';
 
 const CUSTOM_OPT = '__custom__';
 const GLASS_FIELD_CLS =
@@ -181,8 +184,10 @@ export const TeacherLessonDiaryPanel: React.FC<{
   assignedClasses: string[];
   assignedSubjects: string[];
 }> = ({ teacherKey, teacherName, teacherEmail, schoolName, assignedClasses, assignedSubjects }) => {
-  const { students } = useAcademic();
+  const { students, schoolSettings, currentSession } = useAcademic();
   const storageKey = `aurora-teacher-lesson-diary-v1::${teacherKey}`;
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [syncingRoutine, setSyncingRoutine] = useState(false);
   const [entries, setEntries] = useState<LessonDiaryEntry[]>([]);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
 
@@ -307,6 +312,36 @@ export const TeacherLessonDiaryPanel: React.FC<{
     setAllRoutineSlots(nextAll);
     const bundle = loadAcademicsBundle();
     saveAcademicsBundle({ ...bundle, weeklyRoutines: nextAll });
+    void flushPendingCloudSnapshots();
+  };
+
+  const handleManualSyncRoutine = async () => {
+    setSyncingRoutine(true);
+    const bundle = loadAcademicsBundle();
+    saveAcademicsBundle({ ...bundle, weeklyRoutines: allRoutineSlots });
+    await flushPendingCloudSnapshots();
+    setSyncingRoutine(false);
+    setRoutineNotice('Routine saved & synced live to Cloud!');
+    window.setTimeout(() => setRoutineNotice(null), 2800);
+  };
+
+  const handleDownloadRoutinePdf = async () => {
+    setDownloadingPdf(true);
+    try {
+      await downloadWeeklyRoutinePdf({
+        mode: 'teacher',
+        title: 'FACULTY WEEKLY TEACHING ROUTINE',
+        subtitle: teacherName || 'Faculty Teacher',
+        schoolSettings,
+        schoolNameOverride: schoolName,
+        currentSession,
+        slots: mapWeeklySlotsForPdf(selectedDay === 'All' ? myRoutineSlots : visibleRoutineSlots),
+        daysOrder: selectedDay === 'All' ? ROUTINE_DAYS : [selectedDay],
+        fileName: `Faculty-Routine-${teacherName || 'Teacher'}-${currentSession}`,
+      });
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   const handlePeriodChange = (label: string) => {
@@ -565,14 +600,38 @@ export const TeacherLessonDiaryPanel: React.FC<{
               View official school timetable &amp; manually schedule your day-by-day class periods
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handlePrintRoutine}
-            className="px-3.5 py-1.5 rounded-full glass-pill text-xs font-bold text-[var(--text-main)] hover:border-[var(--primary)] flex items-center gap-1.5"
-          >
-            <Printer className="w-3.5 h-3.5 text-sky-500" />
-            <span>Print Routine</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-400/30 inline-flex items-center gap-1">
+              <Cloud className="w-3 h-3" />
+              <span>Auto-Saved</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleManualSyncRoutine()}
+              disabled={syncingRoutine}
+              className="px-3 py-1.5 rounded-full glass-pill text-xs font-bold text-[var(--text-main)] hover:border-emerald-400 flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Check className="w-3.5 h-3.5 text-emerald-500" />
+              <span>{syncingRoutine ? 'Syncing...' : 'Save & Sync'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDownloadRoutinePdf()}
+              disabled={downloadingPdf}
+              className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-500 hover:brightness-110 text-white text-xs font-black shadow-sm flex items-center gap-1.5 disabled:opacity-50 transition-all"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{downloadingPdf ? 'Generating...' : 'Download PDF'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintRoutine}
+              className="px-3.5 py-1.5 rounded-full glass-pill text-xs font-bold text-[var(--text-main)] hover:border-[var(--primary)] flex items-center gap-1.5"
+            >
+              <Printer className="w-3.5 h-3.5 text-sky-500" />
+              <span>Print</span>
+            </button>
+          </div>
         </div>
 
         {/* Day Selector Pills (All Week + Sun..Thu, Sat with Today highlight & counts) */}

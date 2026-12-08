@@ -33,10 +33,13 @@ import { ExamRecord, SchoolSettings, Student } from '@/types';
 import {
   AttendanceStatus,
   ExamRoutineSlot,
+  ROUTINE_DAYS,
+  RoutineDay,
   WeeklyClassRoutineSlot,
   loadAcademicsBundle,
 } from '@/components/academics/academics-store';
 import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
+import { downloadWeeklyRoutinePdf, RoutinePdfSlot } from '@/lib/routine-pdf';
 import {
   ExecutiveReportCard,
   ExecutiveReportRow,
@@ -416,6 +419,7 @@ export const ScholarRoutineTab: React.FC<{
   routinesByExam: Record<string, ExamRoutineSlot[]>;
   weeklyRoutines?: WeeklyClassRoutineSlot[];
   upcomingExams: ScholarUpcomingExam[];
+  schoolSettings?: SchoolSettings;
   schoolName: string;
   schoolCode: string;
   currentSession: string;
@@ -427,6 +431,7 @@ export const ScholarRoutineTab: React.FC<{
   routinesByExam,
   weeklyRoutines,
   upcomingExams,
+  schoolSettings,
   schoolName,
   schoolCode,
   currentSession,
@@ -434,6 +439,7 @@ export const ScholarRoutineTab: React.FC<{
 }) => {
   const [routineMode, setRoutineMode] = useState<'exam' | 'weekly'>('exam');
   const [selectedExamId, setSelectedExamId] = useState<string>(exams[0]?.id || '');
+  const [downloadingWeeklyPdf, setDownloadingWeeklyPdf] = useState<boolean>(false);
 
   const todayName = useMemo(() => {
     const dayIdx = new Date().getDay(); // 0 = Sunday, 6 = Saturday
@@ -622,6 +628,69 @@ export const ScholarRoutineTab: React.FC<{
     }
   };
 
+  const handleDownloadWeeklyRoutinePdf = async () => {
+    setDownloadingWeeklyPdf(true);
+    try {
+      const normClass = (scholar.class || '').trim().toLowerCase();
+      const matchesOwnClass = (cls: string) => {
+        const sc = cls.trim().toLowerCase();
+        return (
+          sc === normClass ||
+          sc === `class ${normClass}` ||
+          sc.startsWith(`class ${normClass} `) ||
+          sc.startsWith(`class ${normClass}(`) ||
+          sc.startsWith(`${normClass} `) ||
+          sc.startsWith(`${normClass}(`)
+        );
+      };
+
+      const pdfSlots: RoutinePdfSlot[] = [];
+      for (const day of ROUTINE_DAYS) {
+        const officialForDay = effectiveWeeklySlots
+          .filter((s) => s.day === day && matchesOwnClass(s.className))
+          .sort((a, b) => a.periodLabel.localeCompare(b.periodLabel, undefined, { numeric: true }));
+
+        if (officialForDay.length > 0) {
+          officialForDay.forEach((s) => {
+            pdfSlots.push({
+              day,
+              periodLabel: s.periodLabel,
+              timeRange: `${s.startTime} - ${s.endTime}`,
+              subject: s.subject,
+              teacherName: s.teacherName,
+              room: s.room || '—',
+            });
+          });
+        } else if (day !== 'Saturday') {
+          const fallbackForDay = (weeklySchedule[day] || []).filter((x) => !x.isBreak);
+          fallbackForDay.forEach((slot) => {
+            pdfSlots.push({
+              day: day as RoutineDay,
+              periodLabel: slot.period,
+              timeRange: slot.time,
+              subject: slot.subject ? slot.subject.name : 'General Study / Homeroom',
+              teacherName: slot.subject ? slot.subject.teacherName : 'Class Teacher',
+              room: `Class ${scholar.class} (${scholar.section})`,
+            });
+          });
+        }
+      }
+
+      await downloadWeeklyRoutinePdf({
+        mode: 'student',
+        title: `CLASS ${scholar.class} (${scholar.section}) WEEKLY ROUTINE`,
+        subtitle: `${scholar.name} (${scholar.admissionNo})`,
+        schoolSettings: schoolSettings || { schoolName },
+        schoolNameOverride: schoolName,
+        currentSession,
+        slots: pdfSlots,
+        fileName: `Class-${scholar.class}-Weekly-Routine-${currentSession}`,
+      });
+    } finally {
+      setDownloadingWeeklyPdf(false);
+    }
+  };
+
   return (
     <div className="space-y-5 animate-fade-in">
       {/* Header + Mode Switcher + Actions */}
@@ -677,10 +746,26 @@ export const ScholarRoutineTab: React.FC<{
         /* WEEKLY CLASS ROUTINE (SUN - THU, TODAY AUTO-HIGHLIGHTED) */
         <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-sm font-black text-[var(--text-main)]">
-              Weekly Class Timetable (Sun – Thu)
-            </h3>
-            <div className="flex flex-wrap gap-1.5">
+            <div>
+              <h3 className="text-sm font-black text-[var(--text-main)]">
+                Weekly Class Timetable (Sun – Sat)
+              </h3>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Live synced with school office • Download full week as A4 PDF
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleDownloadWeeklyRoutinePdf()}
+              disabled={downloadingWeeklyPdf}
+              className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-500 hover:brightness-110 text-white text-xs font-black shadow-sm flex items-center gap-1.5 disabled:opacity-50 transition-all"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{downloadingWeeklyPdf ? 'Generating PDF...' : 'Download Routine PDF'}</span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
               {WEEK_DAYS.map((day) => {
                 const isToday = day === todayName;
                 const isSelected = day === selectedDay;
@@ -702,7 +787,6 @@ export const ScholarRoutineTab: React.FC<{
                   </button>
                 );
               })}
-            </div>
           </div>
 
           <div className="space-y-2.5">
