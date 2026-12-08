@@ -175,6 +175,7 @@ export const StaffIdCardModal: React.FC<StaffIdCardModalProps> = ({
           <span class="desig">${esc(staff.designation)}</span>
           <div class="grid">
             <div class="row"><span class="lbl">Employee ID</span><span class="val" style="color:${t.primary};">${esc(staff.employeeId)}</span></div>
+            ${staff.staffRole ? `<div class="row"><span class="lbl">Staff Role</span><span class="val">${esc(staff.staffRole)}</span></div>` : ''}
             <div class="row"><span class="lbl">Department</span><span class="val">${esc(staff.department)}</span></div>
             <div class="row"><span class="lbl">Blood Group</span><span class="val" style="color:#e11d48;">${esc(staff.bloodGroup || 'O+')}</span></div>
             <div class="row"><span class="lbl">Phone</span><span class="val">${esc(staff.phone)}</span></div>
@@ -395,6 +396,12 @@ export const StaffIdCardModal: React.FC<StaffIdCardModalProps> = ({
                       {staff.employeeId}
                     </strong>
                   </div>
+                  {staff.staffRole && (
+                    <div className="flex justify-between pb-1 border-b border-dashed border-slate-200">
+                      <span className="text-slate-500 font-semibold">Staff Role</span>
+                      <strong className="text-slate-900">{staff.staffRole}</strong>
+                    </div>
+                  )}
                   <div className="flex justify-between pb-1 border-b border-dashed border-slate-200">
                     <span className="text-slate-500 font-semibold">Department</span>
                     <strong className="text-slate-900">{staff.department}</strong>

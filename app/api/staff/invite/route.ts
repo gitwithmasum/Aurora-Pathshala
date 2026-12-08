@@ -26,6 +26,8 @@ const ASSIGNABLE_STAFF_ROLES = new Set<UserRole>([
   'teacher',
   'accountant',
   'receptionist',
+  'librarian',
+  'transport_manager',
   'principal',
   'school_admin',
 ]);

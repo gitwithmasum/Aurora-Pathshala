@@ -61,6 +61,34 @@ interface StaffInviteResult {
 const DEFAULT_AVATAR =
   'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=256&q=80';
 
+const STAFF_ROLE_OPTIONS = [
+  'Teaching Faculty',
+  'Class Teacher',
+  'Department Head',
+  'Vice Principal',
+  'Academic Coordinator',
+  'Accountant / Finance Officer',
+  'Front Desk / Receptionist',
+  'Office Administrator',
+  'Librarian',
+  'Lab Assistant',
+  'IT / System Coordinator',
+  'Transport Manager',
+  'Security / Campus Support',
+];
+const CUSTOM_ROLE_OPT = '__custom_staff_role__';
+
+function suggestPortalRoleFromStaffRole(label: string): UserRole {
+  const lower = label.toLowerCase();
+  if (lower.includes('account') || lower.includes('finance')) return 'accountant';
+  if (lower.includes('front') || lower.includes('reception')) return 'receptionist';
+  if (lower.includes('librar')) return 'librarian';
+  if (lower.includes('transport')) return 'transport_manager';
+  if (lower.includes('principal')) return 'principal';
+  if (lower.includes('admin')) return 'school_admin';
+  return 'teacher';
+}
+
 function generateStaffTempPassword(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let suffix = '';
@@ -108,6 +136,8 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
   const [name, setName] = useState('');
   const [employeeId, setEmployeeId] = useState(suggestedEmpId);
   const [designation, setDesignation] = useState('');
+  const [staffRoleTitle, setStaffRoleTitle] = useState('Teaching Faculty');
+  const [customStaffRoleTitle, setCustomStaffRoleTitle] = useState('');
   const [department, setDepartment] = useState('Science & Math');
   const [medium, setMedium] = useState('Bangla Medium');
   const [shift, setShift] = useState<'Morning' | 'Day'>('Morning');
@@ -153,6 +183,14 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
       setName(editingStaff.name);
       setEmployeeId(editingStaff.employeeId);
       setDesignation(editingStaff.designation);
+      const savedRoleLabel = editingStaff.staffRole || 'Teaching Faculty';
+      if (STAFF_ROLE_OPTIONS.includes(savedRoleLabel)) {
+        setStaffRoleTitle(savedRoleLabel);
+        setCustomStaffRoleTitle('');
+      } else {
+        setStaffRoleTitle(CUSTOM_ROLE_OPT);
+        setCustomStaffRoleTitle(savedRoleLabel);
+      }
       setDepartment(editingStaff.department);
       setMedium(editingStaff.medium || cfg.mediums[0] || 'Bangla Medium');
       setShift(editingStaff.shift || 'Morning');
@@ -171,12 +209,14 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
       setDeductions(String(editingStaff.deductions));
       setAvatarUrl(editingStaff.avatarUrl || '');
       setInviteToCloud(false);
-      setStaffRole(suggestRoleFromDepartment(editingStaff.department));
-      setRoleManuallyChosen(false);
+      setStaffRole(editingStaff.portalRole || suggestRoleFromDepartment(editingStaff.department));
+      setRoleManuallyChosen(Boolean(editingStaff.portalRole));
     } else {
       setName('');
       setEmployeeId(suggestedEmpId);
       setDesignation('');
+      setStaffRoleTitle('Teaching Faculty');
+      setCustomStaffRoleTitle('');
       setDepartment('Science & Math');
       setMedium(cfg.mediums[0] || 'Bangla Medium');
       setShift('Morning');
@@ -213,6 +253,13 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
   const allowNum = Math.max(0, parseInt(allowances, 10) || 0);
   const deductNum = Math.max(0, parseInt(deductions, 10) || 0);
   const netNum = Math.max(0, basicNum + allowNum - deductNum);
+
+  const handleStaffRoleTitleChange = (val: string) => {
+    setStaffRoleTitle(val);
+    if (!roleManuallyChosen && val !== CUSTOM_ROLE_OPT) {
+      setStaffRole(suggestPortalRoleFromStaffRole(val));
+    }
+  };
 
   const handleDepartmentChange = (nextDept: string) => {
     setDepartment(nextDept);
@@ -262,11 +309,17 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
       }
     }
 
+    const resolvedStaffRole = (
+      staffRoleTitle === CUSTOM_ROLE_OPT ? customStaffRoleTitle : staffRoleTitle
+    ).trim();
+
     const payload: StaffMember = {
       id: editingStaff?.id || `stf-${Date.now()}`,
       employeeId: employeeId.trim() || suggestedEmpId,
       name: name.trim(),
       designation: designation.trim(),
+      staffRole: resolvedStaffRole || 'Teaching Faculty',
+      portalRole: staffRole,
       department,
       medium,
       shift,
@@ -697,7 +750,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
                 />
               </div>
 
-              <div className="sm:col-span-2 space-y-1.5">
+              <div className="space-y-1.5">
                 <label className="block font-bold text-[var(--text-main)]">Designation</label>
                 <input
                   type="text"
@@ -706,6 +759,29 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
                   placeholder="e.g. Senior Physics Lecturer"
                   className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-emerald-400"
                 />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block font-bold text-[var(--text-main)]">Staff Role</label>
+                <GlassSelect
+                  value={staffRoleTitle}
+                  onChange={handleStaffRoleTitleChange}
+                  options={[
+                    ...STAFF_ROLE_OPTIONS.map((r) => ({ value: r, label: r })),
+                    { value: CUSTOM_ROLE_OPT, label: '+ Type Custom Role...' },
+                  ]}
+                  className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
+                  ariaLabel="Staff role"
+                />
+                {staffRoleTitle === CUSTOM_ROLE_OPT && (
+                  <input
+                    type="text"
+                    value={customStaffRoleTitle}
+                    onChange={(e) => setCustomStaffRoleTitle(e.target.value)}
+                    placeholder="e.g. Hostel Warden, Sports Coach..."
+                    className="w-full px-3.5 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-emerald-400"
+                  />
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -959,6 +1035,11 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
                           {
                             value: 'receptionist',
                             label: 'Front Desk — Admissions & Fee Counter',
+                          },
+                          { value: 'librarian', label: 'Librarian — Library & Academic View' },
+                          {
+                            value: 'transport_manager',
+                            label: 'Transport Manager — Campus Transport & Roster',
                           },
                           { value: 'principal', label: 'Principal — Full Institutional Control' },
                           {

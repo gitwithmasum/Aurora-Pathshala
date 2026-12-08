@@ -210,7 +210,7 @@ export const StaffDirectoryTab: React.FC<StaffDirectoryTabProps> = ({
                       <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
                         {st.designation}
                       </p>
-                      <div className="flex items-center gap-2 mt-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
                         <span
                           className={`text-[9.5px] font-bold px-2 py-0.5 rounded-full border ${getStatusBadge(
                             st.status
@@ -218,6 +218,11 @@ export const StaffDirectoryTab: React.FC<StaffDirectoryTabProps> = ({
                         >
                           {st.status}
                         </span>
+                        {st.staffRole && (
+                          <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-400 border border-violet-400/30 truncate max-w-[130px]">
+                            {st.staffRole}
+                          </span>
+                        )}
                         <span className="text-[10px] text-[var(--text-muted)] truncate">
                           {st.department}
                         </span>
@@ -262,6 +267,11 @@ export const StaffDirectoryTab: React.FC<StaffDirectoryTabProps> = ({
                       >
                         {selectedStaff.status}
                       </span>
+                      {selectedStaff.staffRole && (
+                        <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-violet-500/15 text-violet-400 border border-violet-400/35">
+                          {selectedStaff.staffRole}
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs font-semibold text-cyan-400">{selectedStaff.designation}</p>
                     <div className="flex items-center gap-2 flex-wrap pt-0.5 text-[10.5px] text-[var(--text-muted)]">

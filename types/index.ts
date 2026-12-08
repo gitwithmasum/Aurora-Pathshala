@@ -174,6 +174,8 @@ export interface StaffMember {
   employeeId: string;
   name: string;
   designation: string;
+  staffRole?: string;
+  portalRole?: UserRole;
   department: string;
   medium?: string;
   shift?: 'Morning' | 'Day';
