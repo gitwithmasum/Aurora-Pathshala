@@ -166,12 +166,19 @@ export const AttendanceReportStudio: React.FC<AttendanceReportStudioProps> = ({
   const [rangeEnd, setRangeEnd] = useState<string>(todayIso);
 
   // Entity Filters
+  const [selectedMedium, setSelectedMedium] = useState<string>('All Mediums');
   const [selectedClass, setSelectedClass] = useState<string>('All Classes');
   const [selectedSection, setSelectedSection] = useState<string>('All');
   const [selectedDepartment, setSelectedDepartment] = useState<string>('All Departments');
   const [riskFilter, setRiskFilter] = useState<RiskFilter>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [exportingExcel, setExportingExcel] = useState(false);
+
+  const mediumOptions = useMemo(() => {
+    const fromCfg = (adminCfg.mediums || []).filter(Boolean);
+    const fromStudents = students.map((s) => s.medium || 'Bangla Medium').filter(Boolean);
+    return ['All Mediums', ...Array.from(new Set([...fromCfg, ...fromStudents]))];
+  }, [adminCfg.mediums, students]);
 
   const classOptions = useMemo(() => {
     const fromCfg = adminCfg.classes.map((c) => c.name);
@@ -291,6 +298,10 @@ export const AttendanceReportStudio: React.FC<AttendanceReportStudioProps> = ({
     if (effectiveScope === 'student') {
       return students
         .filter((s) => {
+          const stMedium = s.medium || 'Bangla Medium';
+          const medMatch =
+            selectedMedium === 'All Mediums' ||
+            stMedium.toLowerCase() === selectedMedium.toLowerCase();
           const clsMatch =
             selectedClass === 'All Classes' ||
             selectedClass.toLowerCase() === `class ${s.class}`.toLowerCase() ||
@@ -300,20 +311,24 @@ export const AttendanceReportStudio: React.FC<AttendanceReportStudioProps> = ({
             !q ||
             s.name.toLowerCase().includes(q) ||
             s.roll.toLowerCase().includes(q) ||
-            s.admissionNo.toLowerCase().includes(q);
-          return clsMatch && secMatch && qMatch;
+            s.admissionNo.toLowerCase().includes(q) ||
+            stMedium.toLowerCase().includes(q);
+          return medMatch && clsMatch && secMatch && qMatch;
         })
-        .map((s) => ({
-          id: s.id,
-          code: `#${s.roll}`,
-          secondaryId: s.admissionNo,
-          name: s.name,
-          avatar: s.photoUrl,
-          groupLabel: `Class ${s.class} (${s.section})`,
-          groupKey: `Class ${s.class}`,
-          phone: s.contact,
-          rawStudent: s,
-        }));
+        .map((s) => {
+          const stMedium = s.medium || 'Bangla Medium';
+          return {
+            id: s.id,
+            code: `#${s.roll}`,
+            secondaryId: s.admissionNo,
+            name: s.name,
+            avatar: s.photoUrl,
+            groupLabel: `Class ${s.class} (${s.section}) • ${stMedium}`,
+            groupKey: `Class ${s.class} (${s.section}) • ${stMedium}`,
+            phone: s.contact,
+            rawStudent: s,
+          };
+        });
     }
 
     return staffList
@@ -341,6 +356,7 @@ export const AttendanceReportStudio: React.FC<AttendanceReportStudioProps> = ({
     effectiveScope,
     students,
     staffList,
+    selectedMedium,
     selectedClass,
     selectedSection,
     selectedDepartment,
@@ -511,6 +527,7 @@ export const AttendanceReportStudio: React.FC<AttendanceReportStudioProps> = ({
   const filterSummary = useMemo(() => {
     const parts: string[] = [];
     if (effectiveScope === 'student') {
+      parts.push(selectedMedium);
       parts.push(selectedClass);
       if (selectedSection !== 'All') parts.push(`Section ${selectedSection}`);
     } else {
@@ -518,7 +535,7 @@ export const AttendanceReportStudio: React.FC<AttendanceReportStudioProps> = ({
     }
     if (riskFilter !== 'all') parts.push(`Filter: ${riskFilter}`);
     return parts.join(' • ');
-  }, [effectiveScope, selectedClass, selectedSection, selectedDepartment, riskFilter]);
+  }, [effectiveScope, selectedMedium, selectedClass, selectedSection, selectedDepartment, riskFilter]);
 
   // Pick-Dates Mini Calendar helpers
   const togglePickedDate = (iso: string) => {
@@ -1193,6 +1210,15 @@ export const AttendanceReportStudio: React.FC<AttendanceReportStudioProps> = ({
 
             {effectiveScope === 'student' ? (
               <>
+                <div className="w-40">
+                  <GlassSelect
+                    value={selectedMedium}
+                    onChange={setSelectedMedium}
+                    options={mediumOptions}
+                    className="w-full px-3 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-bold"
+                    ariaLabel="Filter medium"
+                  />
+                </div>
                 <div className="w-36">
                   <GlassSelect
                     value={selectedClass}

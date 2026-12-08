@@ -45,14 +45,37 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   const [scope, setScope] = useState<'student' | 'staff'>('student');
   const effectiveScope: 'student' | 'staff' = canManageStaffAttendance ? scope : 'student';
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [selectedMedium, setSelectedMedium] = useState<string>('All Mediums');
   const [selectedClass, setSelectedClass] = useState<string>('All Classes');
   const [selectedSection, setSelectedSection] = useState<string>('All');
   const [savedToast, setSavedToast] = useState(false);
 
+  const mediumOptions = useMemo(() => {
+    const fromCfg = (adminCfg.mediums || []).filter(Boolean);
+    const fromStudents = students.map((s) => s.medium || 'Bangla Medium').filter(Boolean);
+    return ['All Mediums', ...Array.from(new Set([...fromCfg, ...fromStudents]))];
+  }, [adminCfg.mediums, students]);
+
   const classOptions = useMemo(
-    () => ['All Classes', ...Array.from(new Set(adminCfg.classes.map((c) => c.name)))],
-    [adminCfg.classes]
+    () => [
+      'All Classes',
+      ...Array.from(
+        new Set([...adminCfg.classes.map((c) => c.name), ...students.map((s) => `Class ${s.class}`)])
+      ),
+    ],
+    [adminCfg.classes, students]
   );
+
+  const sectionOptions = useMemo(() => {
+    const secs = Array.from(new Set(students.map((s) => s.section).filter(Boolean))).sort();
+    return [
+      { value: 'All', label: 'All Sections' },
+      ...(secs.length > 0 ? secs : ['A', 'B', 'C']).map((sec) => ({
+        value: sec,
+        label: `Section ${sec}`,
+      })),
+    ];
+  }, [students]);
 
   // Check if selectedDate falls on configured Weekend or Holiday
   const dateHolidayAlert = useMemo(() => {
@@ -70,14 +93,18 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
 
   const activeStudents = useMemo(() => {
     return students.filter((s) => {
+      const stMedium = s.medium || 'Bangla Medium';
+      const medMatch =
+        selectedMedium === 'All Mediums' ||
+        stMedium.toLowerCase() === selectedMedium.toLowerCase();
       const clsMatch =
         selectedClass === 'All Classes' ||
-        selectedClass.toLowerCase().includes(`class ${s.class}`.toLowerCase()) ||
+        selectedClass.toLowerCase() === `class ${s.class}`.toLowerCase() ||
         selectedClass === s.class;
       const secMatch = selectedSection === 'All' || s.section === selectedSection;
-      return clsMatch && secMatch;
+      return medMatch && clsMatch && secMatch;
     });
-  }, [students, selectedClass, selectedSection]);
+  }, [students, selectedMedium, selectedClass, selectedSection]);
 
   const getStatus = (entityScope: 'student' | 'staff', id: string): AttendanceStatus => {
     return attendance[`${selectedDate}::${entityScope}::${id}`] || 'Present';
@@ -203,6 +230,14 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
             {effectiveScope === 'student' && (
               <>
                 <GlassSelect
+                  value={selectedMedium}
+                  onChange={setSelectedMedium}
+                  options={mediumOptions}
+                  className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold min-w-[145px]"
+                  ariaLabel="Filter by medium"
+                />
+
+                <GlassSelect
                   value={selectedClass}
                   onChange={setSelectedClass}
                   options={classOptions}
@@ -213,12 +248,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                 <GlassSelect
                   value={selectedSection}
                   onChange={setSelectedSection}
-                  options={[
-                    { value: 'All', label: 'All Sections' },
-                    { value: 'A', label: 'Section A' },
-                    { value: 'B', label: 'Section B' },
-                    { value: 'C', label: 'Section C' },
-                  ]}
+                  options={sectionOptions}
                   className="px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold min-w-[130px]"
                   ariaLabel="Filter by section"
                 />

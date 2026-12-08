@@ -15,6 +15,7 @@ import {
   Sparkles,
   Calendar,
   MapPin,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { useAcademic } from '@/lib/academic-context';
 import {
@@ -252,6 +253,14 @@ export const TeacherDashboard: React.FC = () => {
             </button>
             <button
               type="button"
+              onClick={() => setActiveView('attendance-report')}
+              className="px-4 py-2.5 rounded-full bg-emerald-400/20 hover:bg-emerald-400/30 border border-emerald-300/40 text-emerald-100 text-xs font-black flex items-center gap-1.5 transition-colors"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-300" />
+              <span>Attendance Report</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveView('marks-entry')}
               className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-black flex items-center gap-1.5 transition-colors"
             >
@@ -345,7 +354,7 @@ export const TeacherDashboard: React.FC = () => {
           <Sparkles className="w-4 h-4 text-[var(--primary)]" />
           <span>Classroom Quick Actions</span>
         </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
           {[
             {
               title: 'Daily Attendance',
@@ -353,6 +362,13 @@ export const TeacherDashboard: React.FC = () => {
               view: 'attendance',
               grad: 'from-emerald-500 to-teal-600',
               icon: CalendarCheck,
+            },
+            {
+              title: 'Attendance Report',
+              sub: 'Matrix, Charts & Excel',
+              view: 'attendance-report',
+              grad: 'from-teal-500 to-cyan-600',
+              icon: FileSpreadsheet,
             },
             {
               title: 'Marks Entry',
