@@ -25,6 +25,7 @@ import { GlassSelect } from '@/components/ui/GlassSelect';
 
 interface StaffDirectoryTabProps {
   staffMembers: StaffMember[];
+  canManageStaffRecords?: boolean;
   onEditStaff: (staff: StaffMember) => void;
   onDeleteStaff: (id: string) => void;
   onUpdateLeave: (staffId: string, nextLeaves: StaffLeaveBalance) => void;
@@ -52,6 +53,7 @@ function getPayoutAccent(method?: string): string {
 
 export const StaffDirectoryTab: React.FC<StaffDirectoryTabProps> = ({
   staffMembers,
+  canManageStaffRecords = true,
   onEditStaff,
   onDeleteStaff,
   onUpdateLeave,
@@ -296,25 +298,27 @@ export const StaffDirectoryTab: React.FC<StaffDirectoryTabProps> = ({
                   </div>
                 </div>
 
-                {/* Edit & Delete Circular Buttons */}
-                <div className="flex items-center gap-2 self-start sm:self-center flex-shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => onEditStaff(selectedStaff)}
-                    className="w-9 h-9 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-sky-400 hover:border-sky-400/50 flex items-center justify-center transition-all"
-                    title="Edit staff details"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDeleteStaff(selectedStaff.id)}
-                    className="w-9 h-9 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-rose-400 hover:border-rose-400/50 flex items-center justify-center transition-all"
-                    title="Remove staff member"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
+                {/* Edit & Delete Circular Buttons (Strictly Admin/Principal only) */}
+                {canManageStaffRecords && (
+                  <div className="flex items-center gap-2 self-start sm:self-center flex-shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onEditStaff(selectedStaff)}
+                      className="w-9 h-9 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-sky-400 hover:border-sky-400/50 flex items-center justify-center transition-all"
+                      title="Edit staff details"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteStaff(selectedStaff.id)}
+                      className="w-9 h-9 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-rose-400 hover:border-rose-400/50 flex items-center justify-center transition-all"
+                      title="Remove staff member"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Quick Action Bar */}
@@ -495,24 +499,26 @@ export const StaffDirectoryTab: React.FC<StaffDirectoryTabProps> = ({
                           <span className="text-[10px] text-[var(--text-muted)]">
                             {total - used} left
                           </span>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => adjustLeave(selectedStaff, lv.usedKey, lv.totalKey, -1)}
-                              className="w-5 h-5 rounded-full bg-rose-500/15 text-rose-400 hover:bg-rose-500 hover:text-white flex items-center justify-center transition-colors"
-                              title="Decrease used days"
-                            >
-                              <Minus className="w-2.5 h-2.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => adjustLeave(selectedStaff, lv.usedKey, lv.totalKey, 1)}
-                              className="w-5 h-5 rounded-full bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500 hover:text-white flex items-center justify-center transition-colors"
-                              title="Log 1 leave day"
-                            >
-                              <Plus className="w-2.5 h-2.5" />
-                            </button>
-                          </div>
+                          {canManageStaffRecords && (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => adjustLeave(selectedStaff, lv.usedKey, lv.totalKey, -1)}
+                                className="w-5 h-5 rounded-full bg-rose-500/15 text-rose-400 hover:bg-rose-500 hover:text-white flex items-center justify-center transition-colors"
+                                title="Decrease used days"
+                              >
+                                <Minus className="w-2.5 h-2.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => adjustLeave(selectedStaff, lv.usedKey, lv.totalKey, 1)}
+                                className="w-5 h-5 rounded-full bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500 hover:text-white flex items-center justify-center transition-colors"
+                                title="Log 1 leave day"
+                              >
+                                <Plus className="w-2.5 h-2.5" />
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
                     );

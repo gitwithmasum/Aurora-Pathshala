@@ -69,6 +69,14 @@ const TeacherDashboard = dynamic(
   () => import('@/components/dashboard/TeacherDashboard').then((m) => m.TeacherDashboard),
   { loading: () => <ModuleSkeleton /> }
 );
+const AccountantDashboard = dynamic(
+  () => import('@/components/dashboard/AccountantDashboard').then((m) => m.AccountantDashboard),
+  { loading: () => <ModuleSkeleton /> }
+);
+const FrontDeskDashboard = dynamic(
+  () => import('@/components/dashboard/FrontDeskDashboard').then((m) => m.FrontDeskDashboard),
+  { loading: () => <ModuleSkeleton /> }
+);
 
 class ModuleErrorBoundary extends React.Component<
   { viewKey: string; onReset: () => void; children: React.ReactNode },
@@ -160,9 +168,16 @@ const ActiveModuleView = React.memo(
     const useFacultyDashboard =
       userRole === 'teacher' || userRole === 'librarian' || userRole === 'transport_manager';
 
+    const renderRoleDashboard = () => {
+      if (userRole === 'accountant') return <AccountantDashboard />;
+      if (userRole === 'receptionist') return <FrontDeskDashboard />;
+      if (useFacultyDashboard) return <TeacherDashboard />;
+      return <AdministrativeDashboard />;
+    };
+
     switch (activeView) {
       case 'dashboard':
-        return useFacultyDashboard ? <TeacherDashboard /> : <AdministrativeDashboard />;
+        return renderRoleDashboard();
       case 'student-profile':
       case 'all-students':
       case 'new-admission':
@@ -204,7 +219,7 @@ const ActiveModuleView = React.memo(
       case 'password-change':
         return <AuroraAnnexView initialTab="security" />;
       default:
-        return useFacultyDashboard ? <TeacherDashboard /> : <AdministrativeDashboard />;
+        return renderRoleDashboard();
     }
   }
 );
@@ -363,6 +378,18 @@ export default function Home() {
           subtitle: 'Profile, schools & security',
         };
       default:
+        if (currentUser.role === 'accountant') {
+          return {
+            title: 'Accounts Dashboard',
+            subtitle: 'Fee collection, vouchers, ledger & payroll',
+          };
+        }
+        if (currentUser.role === 'receptionist') {
+          return {
+            title: 'Front Desk',
+            subtitle: 'Admissions CRM, guardian desk & fee counter',
+          };
+        }
         return currentUser.role === 'teacher' ||
           currentUser.role === 'librarian' ||
           currentUser.role === 'transport_manager'

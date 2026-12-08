@@ -16,6 +16,7 @@ import {
 import { FeeTransaction, Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
 import { useAuth } from '@/lib/auth-context';
+import { canAccessView } from '@/lib/rbac';
 import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
 import { insertFeeReversalRow } from '@/lib/supabase/row-sync';
 import {
@@ -59,14 +60,19 @@ export const FeeManagementView: React.FC = () => {
     updateStudent,
     activeView,
     setActiveView,
+    currentUser,
   } = useAcademic();
   const { activeSchool, isDemoMode } = useAuth();
+
+  const canManageStructures = canAccessView(currentUser.role, 'fee-structure');
+  const canManageReversals = canAccessView(currentUser.role, 'fee-deletion-log');
 
   const [feesState, setFeesState] = useState<FeesModuleState>(getDefaultFeesState);
   const [hydrated, setHydrated] = useState(false);
 
+  const initialTab = VIEW_TO_TAB[activeView] || 'collection';
   const [activeTab, setActiveTab] = useState<FeeTabKey>(
-    VIEW_TO_TAB[activeView] || 'collection'
+    canAccessView(currentUser.role, TAB_TO_VIEW[initialTab]) ? initialTab : 'collection'
   );
 
   // Modals state
@@ -91,18 +97,23 @@ export const FeeManagementView: React.FC = () => {
     saveFeesState(feesState);
   }, [feesState, hydrated]);
 
-  // Two-way sync with Sidebar activeView
+  // Two-way sync with Sidebar activeView (enforcing strict RBAC per tab)
   useEffect(() => {
     const mapped = VIEW_TO_TAB[activeView];
     if (mapped) {
-      setActiveTab(mapped);
+      if (canAccessView(currentUser.role, TAB_TO_VIEW[mapped])) {
+        setActiveTab(mapped);
+      } else {
+        setActiveTab('collection');
+      }
     }
     if (activeView === 'quick-fee-collect' && (selectedStudent || students[0])) {
       setCollectTarget({ student: selectedStudent || students[0], allowSwitch: true });
     }
-  }, [activeView, selectedStudent, students]);
+  }, [activeView, selectedStudent, students, currentUser.role]);
 
   const handleTabSwitch = (tab: FeeTabKey) => {
+    if (!canAccessView(currentUser.role, TAB_TO_VIEW[tab])) return;
     setActiveTab(tab);
     setActiveView(TAB_TO_VIEW[tab]);
   };
@@ -150,6 +161,7 @@ export const FeeManagementView: React.FC = () => {
     tx: FeeTransaction,
     record: FeeReversalRecord
   ) => {
+    if (!canManageReversals) return;
     const updatedTransactions = student.feeTransactions.filter((t) => t.id !== tx.id);
     const newPaidAmount = Math.max(0, student.fees.paidAmount - tx.paid);
     const newBalance = Math.max(0, student.fees.totalFee - newPaidAmount);
@@ -196,6 +208,7 @@ export const FeeManagementView: React.FC = () => {
   };
 
   const handleSaveStructure = (item: FeeStructureItem) => {
+    if (!canManageStructures) return;
     setFeesState((prev) => {
       const exists = prev.structures.some((s) => s.id === item.id);
       return {
@@ -208,13 +221,14 @@ export const FeeManagementView: React.FC = () => {
   };
 
   const handleDeleteStructure = (id: string) => {
+    if (!canManageStructures) return;
     setFeesState((prev) => ({
       ...prev,
       structures: prev.structures.filter((s) => s.id !== id),
     }));
   };
 
-  const tabs: {
+  const allTabs: {
     key: FeeTabKey;
     label: string;
     icon: React.ElementType;
@@ -253,6 +267,8 @@ export const FeeManagementView: React.FC = () => {
       badge: feesState.reversals.length,
     },
   ];
+
+  const tabs = allTabs.filter((tab) => canAccessView(currentUser.role, TAB_TO_VIEW[tab.key]));
 
   return (
     <div className="w-full space-y-6 animate-fade-in">
@@ -397,6 +413,7 @@ export const FeeManagementView: React.FC = () => {
       {/* ACTIVE TAB WORKSPACE */}
       {activeTab === 'collection' && (
         <FeeCollectionTab
+          canReverseFees={canManageReversals}
           onOpenCollect={(student, allowSwitch) => setCollectTarget({ student, allowSwitch })}
           onOpenReceipt={(student, tx) => setReceiptTarget({ student, tx })}
           onReverseTransaction={handleReverseTransaction}
@@ -412,7 +429,7 @@ export const FeeManagementView: React.FC = () => {
         />
       )}
 
-      {activeTab === 'structures' && (
+      {activeTab === 'structures' && canManageStructures && (
         <FeeStructureTab
           structures={feesState.structures}
           onSaveStructure={handleSaveStructure}
@@ -420,7 +437,9 @@ export const FeeManagementView: React.FC = () => {
         />
       )}
 
-      {activeTab === 'reversals' && <ReversalLogTab reversals={feesState.reversals} />}
+      {activeTab === 'reversals' && canManageReversals && (
+        <ReversalLogTab reversals={feesState.reversals} />
+      )}
 
       {/* Smart POS Collection Modal */}
       {collectTarget && (

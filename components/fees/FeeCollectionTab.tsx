@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { FeeTransaction, Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
+import { getRoleBadgeLabel } from '@/lib/rbac';
 import { GlassSelect } from '@/components/ui/GlassSelect';
 import { GlassDatePicker } from '@/components/ui/GlassDatePicker';
 import {
@@ -24,6 +25,7 @@ import {
 } from '@/components/fees/fees-store';
 
 interface Props {
+  canReverseFees?: boolean;
   onOpenCollect: (student: Student, allowSwitch: boolean) => void;
   onOpenReceipt: (student: Student, tx: FeeTransaction) => void;
   onReverseTransaction: (student: Student, tx: FeeTransaction, record: FeeReversalRecord) => void;
@@ -38,6 +40,7 @@ const PILL_TRIGGER_CLASS =
   'w-full px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-semibold';
 
 export const FeeCollectionTab: React.FC<Props> = ({
+  canReverseFees = true,
   onOpenCollect,
   onOpenReceipt,
   onReverseTransaction,
@@ -53,7 +56,9 @@ export const FeeCollectionTab: React.FC<Props> = ({
   // Reversal confirmation modal state
   const [reversingTarget, setReversingTarget] = useState<EnrichedTransaction | null>(null);
   const [reverseReason, setReverseReason] = useState('');
-  const [authorizedBy, setAuthorizedBy] = useState(`${currentUser.name} (Super Administrator)`);
+  const [authorizedBy, setAuthorizedBy] = useState(
+    `${currentUser.name} (${getRoleBadgeLabel(currentUser.role)})`
+  );
 
   const pickedStudent = useMemo(
     () => students.find((s) => s.id === quickStudentId) || selectedStudent,
@@ -406,14 +411,16 @@ export const FeeCollectionTab: React.FC<Props> = ({
                         >
                           <MessageSquare className="w-3.5 h-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setReversingTarget({ student, tx })}
-                          className="w-7 h-7 rounded-full inline-flex items-center justify-center bg-rose-500/15 text-rose-400 border border-rose-400/35 hover:bg-rose-500 hover:text-white transition-all"
-                          title="Audited Reversal / Void Payment"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                        </button>
+                        {canReverseFees && (
+                          <button
+                            type="button"
+                            onClick={() => setReversingTarget({ student, tx })}
+                            className="w-7 h-7 rounded-full inline-flex items-center justify-center bg-rose-500/15 text-rose-400 border border-rose-400/35 hover:bg-rose-500 hover:text-white transition-all"
+                            title="Audited Reversal / Void Payment"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -425,7 +432,7 @@ export const FeeCollectionTab: React.FC<Props> = ({
       </div>
 
       {/* Audited Payment Reversal Confirmation Sheet */}
-      {reversingTarget && (
+      {canReverseFees && reversingTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 animate-fade-in">
           <div className="glass-panel w-full max-w-md rounded-3xl p-6 border border-rose-400/30 shadow-2xl space-y-5 relative overflow-hidden">
             <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-rose-400/40 to-transparent pointer-events-none" />

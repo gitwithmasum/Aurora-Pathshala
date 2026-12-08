@@ -70,7 +70,13 @@ import {
   TeacherAcademicPulseStrip,
   TeacherLessonDiaryPanel,
 } from './TeacherAnnexWidgets';
+import {
+  AccountantPulseStrip,
+  FrontDeskPulseStrip,
+  OfficeOperationsDeskPanel,
+} from './OfficeAnnexWidgets';
 import { AdminTransferPanel } from './AdminTransferPanel';
+import { getRoleAccessSummary, getRoleBadgeLabel } from '@/lib/rbac';
 
 interface AuroraAnnexViewProps {
   initialTab?: 'profile' | 'schools' | 'security' | 'preferences';
@@ -1509,9 +1515,17 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
     !isPrincipalOrAdmin && meta.designation === 'Head of Institution / Principal'
       ? ROLE_LABELS[effectiveRole]
       : meta.designation;
+  const isAccountant = effectiveRole === 'accountant';
+  const isReceptionist = effectiveRole === 'receptionist';
+  const isOfficeRole = isAccountant || isReceptionist;
+
   const displayDepartment =
     !isPrincipalOrAdmin && meta.department === 'Campus Administration'
-      ? 'Academic Faculty'
+      ? isAccountant
+        ? 'Accounts & Finance'
+        : isReceptionist
+          ? 'Admissions & Front Desk'
+          : 'Academic Faculty'
       : meta.department;
   const effectiveSignatureUrl = isPrincipalOrAdmin
     ? meta.digitalSignatureUrl || adminConfigSnapshot.printBranding.signatureUrl
@@ -1613,7 +1627,11 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
           ) : (
             <div className="px-4 py-2.5 rounded-2xl bg-white/10 border border-white/15 text-left flex-shrink-0">
               <p className="text-[9.5px] uppercase tracking-wider text-emerald-200 font-bold">
-                Active Faculty Campus
+                {isAccountant
+                  ? 'Active Finance Campus'
+                  : isReceptionist
+                    ? 'Active Front Desk Campus'
+                    : 'Active Faculty Campus'}
               </p>
               <p className="text-xs font-black truncate max-w-[240px]">
                 {schoolSettings.schoolName || activeSchool?.schoolName}
@@ -1623,7 +1641,7 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
         </div>
       </div>
 
-      {/* Role-Isolated Pulse Strip: Admin sees Finance/Approvals; Teachers see Academic-Only Pulse */}
+      {/* Role-Isolated Pulse Strip: Admin, Accountant, Front Desk, or Faculty */}
       {isPrincipalOrAdmin ? (
         <AdminCampusCommandStrip
           students={students}
@@ -1632,6 +1650,10 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
           correctionCount={meta.correctionRequests.filter((r) => r.status !== 'Reviewed').length}
           onNavigate={(view) => setActiveView(view)}
         />
+      ) : isAccountant ? (
+        <AccountantPulseStrip students={students} onNavigate={(view) => setActiveView(view)} />
+      ) : isReceptionist ? (
+        <FrontDeskPulseStrip students={students} onNavigate={(view) => setActiveView(view)} />
       ) : (
         <TeacherAcademicPulseStrip
           students={students}
@@ -1648,12 +1670,24 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
             { id: 'profile' as const, label: 'Profile & Signature', icon: User },
             {
               id: 'idcard' as const,
-              label: isPrincipalOrAdmin ? 'Executive ID Card' : 'Faculty ID Card',
+              label: isPrincipalOrAdmin
+                ? 'Executive ID Card'
+                : isAccountant
+                  ? 'Finance Officer ID'
+                  : isReceptionist
+                    ? 'Front Desk ID Card'
+                    : 'Faculty ID Card',
               icon: ShieldCheck,
             },
             {
               id: 'schools' as const,
-              label: isPrincipalOrAdmin ? 'Schools & Portal Kit' : 'Campus & Lesson Diary',
+              label: isPrincipalOrAdmin
+                ? 'Schools & Portal Kit'
+                : isAccountant
+                  ? 'Campus & Cashbook'
+                  : isReceptionist
+                    ? 'Campus & Desk Log'
+                    : 'Campus & Lesson Diary',
               icon: Building2,
             },
             { id: 'security' as const, label: 'Security & Password', icon: KeyRound },
@@ -2018,6 +2052,46 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
                 </div>
               )}
             </div>
+          ) : isOfficeRole ? (
+            <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[var(--primary)]" />
+                  <span>Assigned Desk &amp; Portal Scope</span>
+                </h3>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/15 text-emerald-500 border border-emerald-400/30">
+                  {getRoleBadgeLabel(effectiveRole)}
+                </span>
+              </div>
+              <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                {getRoleAccessSummary(effectiveRole)}
+              </p>
+              <div className="space-y-2.5 text-xs">
+                <div className="p-3 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--border-subtle)] flex items-center justify-between">
+                  <span className="text-[var(--text-muted)] font-semibold">Department</span>
+                  <span className="font-black text-[var(--text-main)]">{displayDepartment}</span>
+                </div>
+                <div className="p-3 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-[var(--border-subtle)] flex items-center justify-between">
+                  <span className="text-[var(--text-muted)] font-semibold">Authorized Modules</span>
+                  <span className="font-black text-emerald-500">
+                    {isAccountant ? 'Fees • Ledger • Payroll' : 'Admissions • Enquiries • Counter'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {(isAccountant
+                    ? ['Fee POS Counter', 'Defaulters', 'Fee Structure', 'Expense Vouchers', 'Salary & Payroll']
+                    : ['New Admission', 'Admission Enquiries', 'Student Directory', 'Fee Counter', 'Due Reminders']
+                  ).map((mod) => (
+                    <span
+                      key={mod}
+                      className="px-2.5 py-1 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/25 text-[10.5px] font-bold"
+                    >
+                      {mod}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
           ) : (
             <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
               <h3 className="text-sm font-black text-[var(--text-main)] flex items-center gap-2">
@@ -2082,6 +2156,16 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
                 }}
               />
             </>
+          ) : isOfficeRole ? (
+            <OfficeOperationsDeskPanel
+              mode={isAccountant ? 'accountant' : 'receptionist'}
+              staffKey={currentUser.email || effectiveRole}
+              staffName={fullNameInput}
+              staffEmail={currentUser.email}
+              schoolName={
+                schoolSettings.schoolName || activeSchool?.schoolName || 'Aurora Pathshala'
+              }
+            />
           ) : (
             <TeacherLessonDiaryPanel
               teacherKey={currentUser.email || 'teacher'}

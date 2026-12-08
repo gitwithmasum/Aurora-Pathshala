@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Briefcase, CreditCard, FileSpreadsheet, UserPlus } from 'lucide-react';
+import { Briefcase, CreditCard, FileSpreadsheet, ShieldCheck, UserPlus } from 'lucide-react';
 import { sampleStaffList } from '@/lib/data/initial-data';
 import { StaffLeaveBalance, StaffMember } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
+import { isFullAdminRole } from '@/lib/rbac';
 import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
 import {
   MonthlyPayrollRecord,
@@ -39,7 +40,8 @@ function tabToView(tab: StaffTabKey): string {
 }
 
 export const StaffManagementView: React.FC = () => {
-  const { schoolSettings, currentSession, activeView, setActiveView } = useAcademic();
+  const { schoolSettings, currentSession, activeView, setActiveView, currentUser } = useAcademic();
+  const canManageStaffRecords = isFullAdminRole(currentUser.role);
 
   const [staffMembers, setStaffMembers] = useState<StaffMember[]>(sampleStaffList);
   const [payrollLedger, setPayrollLedger] = useState<PayrollLedgerMap>({});
@@ -90,6 +92,7 @@ export const StaffManagementView: React.FC = () => {
   );
 
   const handleSaveStaff = (staff: StaffMember) => {
+    if (!canManageStaffRecords) return;
     setStaffMembers((prev) => {
       const exists = prev.some((s) => s.id === staff.id);
       return exists ? prev.map((s) => (s.id === staff.id ? staff : s)) : [staff, ...prev];
@@ -97,10 +100,12 @@ export const StaffManagementView: React.FC = () => {
   };
 
   const handleDeleteStaff = (id: string) => {
+    if (!canManageStaffRecords) return;
     setStaffMembers((prev) => (prev.length <= 1 ? prev : prev.filter((s) => s.id !== id)));
   };
 
   const handleUpdateLeave = (staffId: string, nextLeaves: StaffLeaveBalance) => {
+    if (!canManageStaffRecords) return;
     setStaffMembers((prev) =>
       prev.map((s) => (s.id === staffId ? { ...s, leaves: nextLeaves } : s))
     );
@@ -195,17 +200,24 @@ export const StaffManagementView: React.FC = () => {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setEditingStaff(null);
-              setFormOpen(true);
-            }}
-            className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center gap-1.5 shadow-lg transition-all self-start md:self-center"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>Add Staff</span>
-          </button>
+          {canManageStaffRecords ? (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingStaff(null);
+                setFormOpen(true);
+              }}
+              className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center gap-1.5 shadow-lg transition-all self-start md:self-center"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Add Staff</span>
+            </button>
+          ) : (
+            <span className="px-3.5 py-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 text-emerald-500 text-[11px] font-bold inline-flex items-center gap-1.5 self-start md:self-center">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Payroll &amp; Read-Only Directory</span>
+            </span>
+          )}
         </div>
 
         {/* iOS Segmented Capsule Tabs */}
@@ -236,7 +248,9 @@ export const StaffManagementView: React.FC = () => {
       {activeTab === 'directory' && (
         <StaffDirectoryTab
           staffMembers={staffMembers}
+          canManageStaffRecords={canManageStaffRecords}
           onEditStaff={(st) => {
+            if (!canManageStaffRecords) return;
             setEditingStaff(st);
             setFormOpen(true);
           }}
@@ -270,16 +284,18 @@ export const StaffManagementView: React.FC = () => {
       )}
 
       {/* MODALS */}
-      <StaffFormModal
-        isOpen={formOpen}
-        editingStaff={editingStaff}
-        suggestedEmpId={generateNextEmployeeId(staffMembers)}
-        onClose={() => {
-          setFormOpen(false);
-          setEditingStaff(null);
-        }}
-        onSave={handleSaveStaff}
-      />
+      {canManageStaffRecords && (
+        <StaffFormModal
+          isOpen={formOpen}
+          editingStaff={editingStaff}
+          suggestedEmpId={generateNextEmployeeId(staffMembers)}
+          onClose={() => {
+            setFormOpen(false);
+            setEditingStaff(null);
+          }}
+          onSave={handleSaveStaff}
+        />
+      )}
 
       <StaffIdCardModal
         staff={idCardStaff}
