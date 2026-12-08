@@ -127,7 +127,7 @@ export const StudentSmartIdPreview: React.FC<StudentSmartIdPreviewProps> = ({
 
   const adminConfig = useMemo(() => loadAdminConfig(), []);
   const schoolCode = activeSchool?.schoolCode || 'DVPS';
-  const schoolName = activeSchool?.schoolName || schoolSettings.schoolName;
+  const schoolName = schoolSettings.schoolName || activeSchool?.schoolName || 'Aurora Pathshala';
   const schoolSub =
     schoolSettings.address || `EIIN: ${schoolSettings.eiin || '134521'} • ${schoolSettings.board || 'Dhaka Board'}`;
 

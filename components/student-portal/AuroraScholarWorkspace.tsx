@@ -394,7 +394,7 @@ export const AuroraScholarWorkspace: React.FC = () => {
   const effectiveSession = liveSessionOverride || currentSession;
 
   const schoolCode = activeSchool?.schoolCode || 'DVPS';
-  const schoolName = activeSchool?.schoolName || effectiveSchoolSettings.schoolName;
+  const schoolName = effectiveSchoolSettings.schoolName || activeSchool?.schoolName || 'Aurora Pathshala';
 
   // STRICT SINGLE-STUDENT ISOLATION: Prefer live server-synced student, fallback to local resolver
   const { scholar, isLinkedRecord } = useMemo(() => {

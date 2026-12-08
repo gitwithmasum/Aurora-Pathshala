@@ -19,6 +19,8 @@ import { useAcademic } from '@/lib/academic-context';
 import { isFullAdminRole } from '@/lib/rbac';
 import { loadAdminConfig } from '@/components/settings/admin-store';
 import { loadStaffList } from '@/components/staff/staff-store';
+import { GlassSelect } from '@/components/ui/GlassSelect';
+import { GlassTimePicker } from '@/components/ui/GlassTimePicker';
 import {
   CurriculumSubject,
   ROUTINE_DAYS,
@@ -28,6 +30,12 @@ import {
   getTodayRoutineDay,
   matchesTeacherRoutineSlot,
 } from './academics-store';
+
+const CUSTOM_OPT = '__custom__';
+const GLASS_FIELD_CLS =
+  'w-full px-3.5 py-2.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-semibold';
+const FILTER_PILL_CLS =
+  'px-3.5 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-semibold min-w-[140px]';
 
 interface WeeklyRoutineManagerProps {
   weeklyRoutines: WeeklyClassRoutineSlot[];
@@ -53,19 +61,36 @@ export const WeeklyRoutineManager: React.FC<WeeklyRoutineManagerProps> = ({
   currentSession,
   onUpdateWeeklyRoutines,
 }) => {
-  const { currentUser } = useAcademic();
+  const { currentUser, students } = useAcademic();
   const isAdmin = isFullAdminRole(currentUser.role);
   const adminCfg = useMemo(() => loadAdminConfig(), []);
   const staffList = useMemo(() => loadStaffList(), []);
 
   const classSuggestions = useMemo(() => {
     const set = new Set<string>(adminCfg.classes.map((c) => c.name));
+    students.forEach((st) => {
+      if (st.class) {
+        set.add(st.section ? `Class ${st.class} (${st.section})` : `Class ${st.class}`);
+      }
+    });
     weeklyRoutines.forEach((r) => set.add(r.className));
     if (set.size === 0) {
       ['Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'].forEach((c) => set.add(c));
     }
     return Array.from(set);
-  }, [adminCfg.classes, weeklyRoutines]);
+  }, [adminCfg.classes, students, weeklyRoutines]);
+
+  const subjectSuggestions = useMemo(() => {
+    const set = new Set<string>();
+    subjects.forEach((s) => s.name && set.add(s.name));
+    weeklyRoutines.forEach((r) => r.subject && set.add(r.subject));
+    if (set.size === 0) {
+      ['Bengali', 'English', 'Mathematics', 'Physics', 'Chemistry', 'ICT & Computing'].forEach(
+        (s) => set.add(s)
+      );
+    }
+    return Array.from(set);
+  }, [subjects, weeklyRoutines]);
 
   const teacherSuggestions = useMemo(() => {
     const set = new Set<string>();
@@ -93,20 +118,24 @@ export const WeeklyRoutineManager: React.FC<WeeklyRoutineManagerProps> = ({
   const [startTime, setStartTime] = useState<string>(ROUTINE_PERIOD_PRESETS[0].startTime);
   const [endTime, setEndTime] = useState<string>(ROUTINE_PERIOD_PRESETS[0].endTime);
   const [className, setClassName] = useState<string>(classSuggestions[0] || 'Class 10');
-  const [subjectName, setSubjectName] = useState<string>(subjects[0]?.name || 'Mathematics');
+  const [customClassName, setCustomClassName] = useState<string>('');
+  const [subjectName, setSubjectName] = useState<string>(subjectSuggestions[0] || 'Mathematics');
+  const [customSubjectName, setCustomSubjectName] = useState<string>('');
   const [teacherName, setTeacherName] = useState<string>(
     isAdmin ? teacherSuggestions[0] || 'Md. Karim' : currentUser.name
   );
+  const [customTeacherName, setCustomTeacherName] = useState<string>('');
   const [room, setRoom] = useState<string>('Room 201');
   const [toast, setToast] = useState<string | null>(null);
 
+  const resolvedClassInput = (className === CUSTOM_OPT ? customClassName : className).trim();
+  const resolvedSubjectInput = (subjectName === CUSTOM_OPT ? customSubjectName : subjectName).trim();
+  const resolvedTeacherInput = (
+    isAdmin ? (teacherName === CUSTOM_OPT ? customTeacherName : teacherName) : currentUser.name
+  ).trim();
+
   const handlePresetChange = (label: string) => {
     setPeriodLabel(label);
-    const preset = ROUTINE_PERIOD_PRESETS.find((p) => p.label === label);
-    if (preset) {
-      setStartTime(preset.startTime);
-      setEndTime(preset.endTime);
-    }
   };
 
   // Smart Double-Booking Conflict Warning (Teacher / Room / Class)
@@ -120,7 +149,7 @@ export const WeeklyRoutineManager: React.FC<WeeklyRoutineManagerProps> = ({
     );
     if (sameSlot.length === 0) return warnings;
 
-    const effTeacher = isAdmin ? teacherName : currentUser.name;
+    const effTeacher = resolvedTeacherInput;
     const teacherClash = sameSlot.find(
       (s) => s.teacherName.trim().toLowerCase() === effTeacher.trim().toLowerCase()
     );
@@ -131,11 +160,11 @@ export const WeeklyRoutineManager: React.FC<WeeklyRoutineManagerProps> = ({
     }
 
     const classClash = sameSlot.find(
-      (s) => s.className.trim().toLowerCase() === className.trim().toLowerCase()
+      (s) => s.className.trim().toLowerCase() === resolvedClassInput.toLowerCase()
     );
     if (classClash) {
       warnings.push(
-        `Class Clash: ${className} already has ${classClash.subject} (${classClash.teacherName}) on ${day} ${periodLabel}.`
+        `Class Clash: ${resolvedClassInput} already has ${classClash.subject} (${classClash.teacherName}) on ${day} ${periodLabel}.`
       );
     }
 
@@ -150,7 +179,7 @@ export const WeeklyRoutineManager: React.FC<WeeklyRoutineManagerProps> = ({
       }
     }
     return warnings;
-  }, [weeklyRoutines, editingId, day, periodLabel, isAdmin, teacherName, currentUser.name, className, room]);
+  }, [weeklyRoutines, editingId, day, periodLabel, resolvedTeacherInput, resolvedClassInput, room]);
 
   const filteredSlots = useMemo(() => {
     return weeklyRoutines
@@ -181,8 +210,8 @@ export const WeeklyRoutineManager: React.FC<WeeklyRoutineManagerProps> = ({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!className.trim() || !subjectName.trim()) return;
-    const assignedTeacher = isAdmin ? teacherName.trim() || 'Faculty' : currentUser.name;
+    if (!resolvedClassInput || !resolvedSubjectInput) return;
+    const assignedTeacher = resolvedTeacherInput || 'Faculty';
     const matchedStaff = staffList.find(
       (st) => st.name.trim().toLowerCase() === assignedTeacher.toLowerCase()
     );
@@ -193,8 +222,8 @@ export const WeeklyRoutineManager: React.FC<WeeklyRoutineManagerProps> = ({
       periodLabel: periodLabel.trim() || '1st Period',
       startTime: startTime.trim() || '08:30 AM',
       endTime: endTime.trim() || '09:15 AM',
-      className: className.trim(),
-      subject: subjectName.trim(),
+      className: resolvedClassInput,
+      subject: resolvedSubjectInput,
       teacherName: assignedTeacher,
       teacherEmail: isAdmin ? matchedStaff?.email || undefined : currentUser.email,
       room: room.trim() || undefined,
@@ -224,9 +253,27 @@ export const WeeklyRoutineManager: React.FC<WeeklyRoutineManagerProps> = ({
     setPeriodLabel(slot.periodLabel);
     setStartTime(slot.startTime);
     setEndTime(slot.endTime);
-    setClassName(slot.className);
-    setSubjectName(slot.subject);
-    setTeacherName(slot.teacherName);
+    if (classSuggestions.includes(slot.className)) {
+      setClassName(slot.className);
+      setCustomClassName('');
+    } else {
+      setClassName(CUSTOM_OPT);
+      setCustomClassName(slot.className);
+    }
+    if (subjectSuggestions.includes(slot.subject)) {
+      setSubjectName(slot.subject);
+      setCustomSubjectName('');
+    } else {
+      setSubjectName(CUSTOM_OPT);
+      setCustomSubjectName(slot.subject);
+    }
+    if (teacherSuggestions.includes(slot.teacherName)) {
+      setTeacherName(slot.teacherName);
+      setCustomTeacherName('');
+    } else {
+      setTeacherName(CUSTOM_OPT);
+      setCustomTeacherName(slot.teacherName);
+    }
     setRoom(slot.room || '');
   };
 
@@ -382,33 +429,27 @@ export const WeeklyRoutineManager: React.FC<WeeklyRoutineManagerProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <select
+            <GlassSelect
               value={classFilter}
-              onChange={(e) => setClassFilter(e.target.value)}
-              className="px-3 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
-              aria-label="Filter routine by class"
-            >
-              <option value="All">All Classes</option>
-              {classSuggestions.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+              onChange={setClassFilter}
+              options={[
+                { value: 'All', label: 'All Classes' },
+                ...classSuggestions.map((c) => ({ value: c, label: c })),
+              ]}
+              className={FILTER_PILL_CLS}
+              ariaLabel="Filter routine by class"
+            />
             {isAdmin && (
-              <select
+              <GlassSelect
                 value={teacherFilter}
-                onChange={(e) => setTeacherFilter(e.target.value)}
-                className="px-3 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
-                aria-label="Filter routine by teacher"
-              >
-                <option value="All">All Teachers</option>
-                {teacherSuggestions.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
+                onChange={setTeacherFilter}
+                options={[
+                  { value: 'All', label: 'All Teachers' },
+                  ...teacherSuggestions.map((t) => ({ value: t, label: t })),
+                ]}
+                className={FILTER_PILL_CLS}
+                ariaLabel="Filter routine by teacher"
+              />
             )}
           </div>
         </div>
@@ -461,99 +502,112 @@ export const WeeklyRoutineManager: React.FC<WeeklyRoutineManagerProps> = ({
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          <select
+          <GlassSelect
             value={day}
-            onChange={(e) => setDay(e.target.value as RoutineDay)}
-            className="px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
-            aria-label="Day of week"
-          >
-            {ROUTINE_DAYS.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => setDay(v as RoutineDay)}
+            options={ROUTINE_DAYS}
+            className={GLASS_FIELD_CLS}
+            ariaLabel="Day of week"
+          />
 
-          <select
+          <GlassSelect
             value={periodLabel}
-            onChange={(e) => handlePresetChange(e.target.value)}
-            className="px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
-            aria-label="Period"
-          >
-            {ROUTINE_PERIOD_PRESETS.map((p) => (
-              <option key={p.label} value={p.label}>
-                {p.label} ({p.startTime} – {p.endTime})
-              </option>
-            ))}
-          </select>
+            onChange={handlePresetChange}
+            options={ROUTINE_PERIOD_PRESETS.map((p) => p.label)}
+            className={GLASS_FIELD_CLS}
+            ariaLabel="Period"
+          />
 
-          <input
-            type="text"
-            required
+          <GlassTimePicker
+            label="Start"
             value={startTime}
-            onChange={(e) => setStartTime(e.target.value)}
-            placeholder="Start Time (08:30 AM)"
-            className="px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-mono"
+            onChange={setStartTime}
+            className={GLASS_FIELD_CLS}
+            ariaLabel="Class start time"
           />
 
-          <input
-            type="text"
-            required
+          <GlassTimePicker
+            label="End"
             value={endTime}
-            onChange={(e) => setEndTime(e.target.value)}
-            placeholder="End Time (09:15 AM)"
-            className="px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-mono"
+            onChange={setEndTime}
+            className={GLASS_FIELD_CLS}
+            ariaLabel="Class end time"
           />
 
-          <input
-            type="text"
-            required
-            list="aurora-routine-classes"
-            value={className}
-            onChange={(e) => setClassName(e.target.value)}
-            placeholder="Class & Section (e.g. Class 10)"
-            className="px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
-          />
-          <datalist id="aurora-routine-classes">
-            {classSuggestions.map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
-
-          <input
-            type="text"
-            required
-            list="aurora-routine-subjects"
-            value={subjectName}
-            onChange={(e) => setSubjectName(e.target.value)}
-            placeholder="Subject (e.g. Mathematics)"
-            className="px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
-          />
-          <datalist id="aurora-routine-subjects">
-            {subjects.map((s) => (
-              <option key={s.id} value={s.name} />
-            ))}
-          </datalist>
-
-          {isAdmin ? (
-            <>
+          <div className="space-y-1.5">
+            <GlassSelect
+              value={className}
+              onChange={setClassName}
+              options={[
+                ...classSuggestions.map((c) => ({ value: c, label: c })),
+                { value: CUSTOM_OPT, label: '+ Type Custom Class...' },
+              ]}
+              className={GLASS_FIELD_CLS}
+              placeholder="Select Class..."
+              ariaLabel="Select class"
+            />
+            {className === CUSTOM_OPT && (
               <input
                 type="text"
                 required
-                list="aurora-routine-teachers"
-                value={teacherName}
-                onChange={(e) => setTeacherName(e.target.value)}
-                placeholder="Assigned Teacher"
-                className="px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
+                value={customClassName}
+                onChange={(e) => setCustomClassName(e.target.value)}
+                placeholder="Type class (e.g. Class 10 A)"
+                className={GLASS_FIELD_CLS}
               />
-              <datalist id="aurora-routine-teachers">
-                {teacherSuggestions.map((t) => (
-                  <option key={t} value={t} />
-                ))}
-              </datalist>
-            </>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <GlassSelect
+              value={subjectName}
+              onChange={setSubjectName}
+              options={[
+                ...subjectSuggestions.map((s) => ({ value: s, label: s })),
+                { value: CUSTOM_OPT, label: '+ Type Custom Subject...' },
+              ]}
+              className={GLASS_FIELD_CLS}
+              placeholder="Select Subject..."
+              ariaLabel="Select subject"
+            />
+            {subjectName === CUSTOM_OPT && (
+              <input
+                type="text"
+                required
+                value={customSubjectName}
+                onChange={(e) => setCustomSubjectName(e.target.value)}
+                placeholder="Type subject..."
+                className={GLASS_FIELD_CLS}
+              />
+            )}
+          </div>
+
+          {isAdmin ? (
+            <div className="space-y-1.5">
+              <GlassSelect
+                value={teacherName}
+                onChange={setTeacherName}
+                options={[
+                  ...teacherSuggestions.map((t) => ({ value: t, label: t })),
+                  { value: CUSTOM_OPT, label: '+ Type Custom Teacher...' },
+                ]}
+                className={GLASS_FIELD_CLS}
+                placeholder="Select Teacher..."
+                ariaLabel="Assigned Teacher"
+              />
+              {teacherName === CUSTOM_OPT && (
+                <input
+                  type="text"
+                  required
+                  value={customTeacherName}
+                  onChange={(e) => setCustomTeacherName(e.target.value)}
+                  placeholder="Type teacher name..."
+                  className={GLASS_FIELD_CLS}
+                />
+              )}
+            </div>
           ) : (
-            <div className="px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-black/[0.03] dark:bg-white/[0.04] text-[var(--text-muted)] font-semibold flex items-center gap-1.5 truncate">
+            <div className="px-3.5 py-2.5 rounded-full border border-[var(--border-subtle)] bg-black/[0.03] dark:bg-white/[0.04] text-[var(--text-muted)] font-semibold flex items-center gap-1.5 truncate">
               <UserCheck className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" />
               <span className="truncate">{currentUser.name}</span>
             </div>
@@ -565,11 +619,11 @@ export const WeeklyRoutineManager: React.FC<WeeklyRoutineManagerProps> = ({
               value={room}
               onChange={(e) => setRoom(e.target.value)}
               placeholder="Room 201"
-              className="flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
+              className={`flex-1 min-w-0 ${GLASS_FIELD_CLS}`}
             />
             <button
               type="submit"
-              className="px-4 py-2.5 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-black flex items-center justify-center gap-1.5 shadow-md flex-shrink-0"
+              className="px-4 py-2.5 rounded-full bg-gradient-to-r from-[var(--primary)] to-sky-600 hover:brightness-110 text-white font-black flex items-center justify-center gap-1.5 shadow-md flex-shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{editingId ? 'Save' : 'Add'}</span>

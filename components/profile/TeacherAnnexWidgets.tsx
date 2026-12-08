@@ -20,6 +20,10 @@ import {
   ArrowDownRight,
 } from 'lucide-react';
 import { Student } from '@/types';
+import { useAcademic } from '@/lib/academic-context';
+import { loadAdminConfig } from '@/components/settings/admin-store';
+import { GlassSelect } from '@/components/ui/GlassSelect';
+import { GlassTimePicker } from '@/components/ui/GlassTimePicker';
 import {
   ROUTINE_DAYS,
   ROUTINE_PERIOD_PRESETS,
@@ -31,6 +35,10 @@ import {
   saveAcademicsBundle,
 } from '@/components/academics/academics-store';
 import { onCloudModuleSync } from '@/lib/supabase/cloud-sync';
+
+const CUSTOM_OPT = '__custom__';
+const GLASS_FIELD_CLS =
+  'w-full px-3.5 py-2.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-semibold';
 
 interface LessonDiaryEntry {
   id: string;
@@ -173,13 +181,14 @@ export const TeacherLessonDiaryPanel: React.FC<{
   assignedClasses: string[];
   assignedSubjects: string[];
 }> = ({ teacherKey, teacherName, teacherEmail, schoolName, assignedClasses, assignedSubjects }) => {
+  const { students } = useAcademic();
   const storageKey = `aurora-teacher-lesson-diary-v1::${teacherKey}`;
   const [entries, setEntries] = useState<LessonDiaryEntry[]>([]);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [className, setClassName] = useState(assignedClasses[0] || 'Class 10 (A)');
-  const [subject, setSubject] = useState(assignedSubjects[0] || 'Mathematics');
-  const [topic, setTopic] = useState('');
-  const [homework, setHomework] = useState('');
+
+  // Live Curriculum Subjects & Campus Classes for GlassSelect dropdowns
+  const [curriculumSubjects, setCurriculumSubjects] = useState<string[]>([]);
+  const adminClasses = useMemo(() => loadAdminConfig().classes.map((c) => c.name), []);
 
   // Day-by-Day Weekly Class Routine (synced with AcademicsBundle + Cloud Sync)
   const todayDay = useMemo(() => getTodayRoutineDay(), []);
@@ -191,18 +200,76 @@ export const TeacherLessonDiaryPanel: React.FC<{
   const [slotStart, setSlotStart] = useState<string>(ROUTINE_PERIOD_PRESETS[0].startTime);
   const [slotEnd, setSlotEnd] = useState<string>(ROUTINE_PERIOD_PRESETS[0].endTime);
   const [slotClass, setSlotClass] = useState<string>(assignedClasses[0] || 'Class 10 (A)');
+  const [slotCustomClass, setSlotCustomClass] = useState<string>('');
   const [slotSubject, setSlotSubject] = useState<string>(assignedSubjects[0] || 'Mathematics');
+  const [slotCustomSubject, setSlotCustomSubject] = useState<string>('');
   const [slotRoom, setSlotRoom] = useState<string>('Room 201');
   const [routineNotice, setRoutineNotice] = useState<string | null>(null);
+
+  // Lesson Diary form state
+  const [className, setClassName] = useState(assignedClasses[0] || 'Class 10 (A)');
+  const [customDiaryClass, setCustomDiaryClass] = useState('');
+  const [subject, setSubject] = useState(assignedSubjects[0] || 'Mathematics');
+  const [customDiarySubject, setCustomDiarySubject] = useState('');
+  const [topic, setTopic] = useState('');
+  const [homework, setHomework] = useState('');
 
   useEffect(() => {
     const syncRoutine = () => {
       const bundle = loadAcademicsBundle();
       setAllRoutineSlots(bundle.weeklyRoutines || []);
+      setCurriculumSubjects((bundle.subjects || []).map((s) => s.name).filter(Boolean));
     };
     syncRoutine();
     return onCloudModuleSync('academics', syncRoutine);
   }, []);
+
+  const classOptionsList = useMemo(() => {
+    const set = new Set<string>();
+    assignedClasses.forEach((c) => c && set.add(c));
+    adminClasses.forEach((c) => c && set.add(c));
+    students.forEach((st) => {
+      if (st.class) {
+        set.add(st.section ? `Class ${st.class} (${st.section})` : `Class ${st.class}`);
+      }
+    });
+    allRoutineSlots.forEach((r) => r.className && set.add(r.className));
+    if (set.size === 0) {
+      ['Class 6 (A)', 'Class 7 (A)', 'Class 8 (A)', 'Class 9 (A)', 'Class 10 (A)'].forEach((c) =>
+        set.add(c)
+      );
+    }
+    return Array.from(set);
+  }, [assignedClasses, adminClasses, students, allRoutineSlots]);
+
+  const subjectOptionsList = useMemo(() => {
+    const set = new Set<string>();
+    curriculumSubjects.forEach((s) => s && set.add(s));
+    assignedSubjects.forEach((s) => s && set.add(s));
+    allRoutineSlots.forEach((r) => r.subject && set.add(r.subject));
+    if (set.size === 0) {
+      ['Bengali', 'English', 'Mathematics', 'Physics', 'Chemistry', 'ICT & Computing'].forEach(
+        (s) => set.add(s)
+      );
+    }
+    return Array.from(set);
+  }, [curriculumSubjects, assignedSubjects, allRoutineSlots]);
+
+  const classSelectOptions = useMemo(
+    () => [
+      ...classOptionsList.map((c) => ({ value: c, label: c })),
+      { value: CUSTOM_OPT, label: '+ Type Custom Class...' },
+    ],
+    [classOptionsList]
+  );
+
+  const subjectSelectOptions = useMemo(
+    () => [
+      ...subjectOptionsList.map((s) => ({ value: s, label: s })),
+      { value: CUSTOM_OPT, label: '+ Type Custom Subject...' },
+    ],
+    [subjectOptionsList]
+  );
 
   useEffect(() => {
     try {
@@ -242,13 +309,8 @@ export const TeacherLessonDiaryPanel: React.FC<{
     saveAcademicsBundle({ ...bundle, weeklyRoutines: nextAll });
   };
 
-  const handlePeriodPresetChange = (label: string) => {
+  const handlePeriodChange = (label: string) => {
     setSlotPeriod(label);
-    const preset = ROUTINE_PERIOD_PRESETS.find((p) => p.label === label);
-    if (preset) {
-      setSlotStart(preset.startTime);
-      setSlotEnd(preset.endTime);
-    }
   };
 
   const resetRoutineForm = () => {
@@ -257,14 +319,18 @@ export const TeacherLessonDiaryPanel: React.FC<{
     setSlotPeriod(ROUTINE_PERIOD_PRESETS[0].label);
     setSlotStart(ROUTINE_PERIOD_PRESETS[0].startTime);
     setSlotEnd(ROUTINE_PERIOD_PRESETS[0].endTime);
-    setSlotClass(assignedClasses[0] || 'Class 10 (A)');
-    setSlotSubject(assignedSubjects[0] || 'Mathematics');
+    setSlotClass(classOptionsList[0] || 'Class 10 (A)');
+    setSlotCustomClass('');
+    setSlotSubject(subjectOptionsList[0] || 'Mathematics');
+    setSlotCustomSubject('');
     setSlotRoom('Room 201');
   };
 
   const handleSaveRoutineSlot = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!slotClass.trim() || !slotSubject.trim()) return;
+    const resolvedClass = (slotClass === CUSTOM_OPT ? slotCustomClass : slotClass).trim();
+    const resolvedSubject = (slotSubject === CUSTOM_OPT ? slotCustomSubject : slotSubject).trim();
+    if (!resolvedClass || !resolvedSubject) return;
 
     const payload: WeeklyClassRoutineSlot = {
       id: editingSlotId || `wr-t-${Date.now()}`,
@@ -272,8 +338,8 @@ export const TeacherLessonDiaryPanel: React.FC<{
       periodLabel: slotPeriod.trim() || '1st Period',
       startTime: slotStart.trim() || '08:30 AM',
       endTime: slotEnd.trim() || '09:15 AM',
-      className: slotClass.trim(),
-      subject: slotSubject.trim(),
+      className: resolvedClass,
+      subject: resolvedSubject,
       teacherName: teacherName.trim() || 'Faculty Teacher',
       teacherEmail: (teacherEmail || teacherKey || '').trim(),
       room: slotRoom.trim() || undefined,
@@ -301,8 +367,20 @@ export const TeacherLessonDiaryPanel: React.FC<{
     setSlotPeriod(slot.periodLabel);
     setSlotStart(slot.startTime);
     setSlotEnd(slot.endTime);
-    setSlotClass(slot.className);
-    setSlotSubject(slot.subject);
+    if (classOptionsList.includes(slot.className)) {
+      setSlotClass(slot.className);
+      setSlotCustomClass('');
+    } else {
+      setSlotClass(CUSTOM_OPT);
+      setSlotCustomClass(slot.className);
+    }
+    if (subjectOptionsList.includes(slot.subject)) {
+      setSlotSubject(slot.subject);
+      setSlotCustomSubject('');
+    } else {
+      setSlotSubject(CUSTOM_OPT);
+      setSlotCustomSubject(slot.subject);
+    }
     setSlotRoom(slot.room || '');
   };
 
@@ -312,8 +390,20 @@ export const TeacherLessonDiaryPanel: React.FC<{
   };
 
   const handlePrefillLessonFromSlot = (slot: WeeklyClassRoutineSlot) => {
-    setClassName(slot.className);
-    setSubject(slot.subject);
+    if (classOptionsList.includes(slot.className)) {
+      setClassName(slot.className);
+      setCustomDiaryClass('');
+    } else {
+      setClassName(CUSTOM_OPT);
+      setCustomDiaryClass(slot.className);
+    }
+    if (subjectOptionsList.includes(slot.subject)) {
+      setSubject(slot.subject);
+      setCustomDiarySubject('');
+    } else {
+      setSubject(CUSTOM_OPT);
+      setCustomDiarySubject(slot.subject);
+    }
     setDate(new Date().toISOString().slice(0, 10));
     setRoutineNotice(`Lesson Diary pre-filled for ${slot.className} • ${slot.subject}`);
     window.setTimeout(() => setRoutineNotice(null), 2800);
@@ -392,12 +482,14 @@ export const TeacherLessonDiaryPanel: React.FC<{
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
+    const resolvedClass = (className === CUSTOM_OPT ? customDiaryClass : className).trim();
+    const resolvedSubject = (subject === CUSTOM_OPT ? customDiarySubject : subject).trim();
     if (!topic.trim()) return;
     const item: LessonDiaryEntry = {
       id: `ld-${Date.now()}`,
       date,
-      className: className.trim() || 'Class',
-      subject: subject.trim() || 'Subject',
+      className: resolvedClass || 'Class',
+      subject: resolvedSubject || 'Subject',
       topic: topic.trim(),
       homework: homework.trim(),
     };
@@ -568,80 +660,92 @@ export const TeacherLessonDiaryPanel: React.FC<{
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-            <select
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <GlassSelect
               value={slotDay}
-              onChange={(e) => setSlotDay(e.target.value as RoutineDay)}
-              className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
-              aria-label="Select day of week"
-            >
-              {ROUTINE_DAYS.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setSlotDay(v as RoutineDay)}
+              options={ROUTINE_DAYS}
+              className={GLASS_FIELD_CLS}
+              ariaLabel="Select day of week"
+            />
 
-            <select
+            <GlassSelect
               value={slotPeriod}
-              onChange={(e) => handlePeriodPresetChange(e.target.value)}
-              className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-semibold"
-              aria-label="Select period"
-            >
-              {ROUTINE_PERIOD_PRESETS.map((p) => (
-                <option key={p.label} value={p.label}>
-                  {p.label} ({p.startTime})
-                </option>
-              ))}
-            </select>
+              onChange={handlePeriodChange}
+              options={ROUTINE_PERIOD_PRESETS.map((p) => p.label)}
+              className={GLASS_FIELD_CLS}
+              ariaLabel="Select period"
+            />
 
-            <input
-              type="text"
-              required
+            <GlassTimePicker
+              label="Start"
               value={slotStart}
-              onChange={(e) => setSlotStart(e.target.value)}
-              placeholder="Start (e.g. 08:30 AM)"
-              className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-mono"
+              onChange={setSlotStart}
+              className={GLASS_FIELD_CLS}
+              ariaLabel="Class start time"
             />
 
-            <input
-              type="text"
-              required
+            <GlassTimePicker
+              label="End"
               value={slotEnd}
-              onChange={(e) => setSlotEnd(e.target.value)}
-              placeholder="End (e.g. 09:15 AM)"
-              className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] font-mono"
+              onChange={setSlotEnd}
+              className={GLASS_FIELD_CLS}
+              ariaLabel="Class end time"
             />
 
-            <input
-              type="text"
-              required
-              value={slotClass}
-              onChange={(e) => setSlotClass(e.target.value)}
-              placeholder="Class & Section (e.g. Class 10 A)"
-              className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
-            />
+            <div className="space-y-1.5">
+              <GlassSelect
+                value={slotClass}
+                onChange={setSlotClass}
+                options={classSelectOptions}
+                className={GLASS_FIELD_CLS}
+                placeholder="Select Class..."
+                ariaLabel="Select class and section"
+              />
+              {slotClass === CUSTOM_OPT && (
+                <input
+                  type="text"
+                  required
+                  value={slotCustomClass}
+                  onChange={(e) => setSlotCustomClass(e.target.value)}
+                  placeholder="Type class (e.g. Class 10 B)"
+                  className={GLASS_FIELD_CLS}
+                />
+              )}
+            </div>
 
-            <input
-              type="text"
-              required
-              value={slotSubject}
-              onChange={(e) => setSlotSubject(e.target.value)}
-              placeholder="Subject (e.g. Mathematics)"
-              className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
-            />
+            <div className="space-y-1.5">
+              <GlassSelect
+                value={slotSubject}
+                onChange={setSlotSubject}
+                options={subjectSelectOptions}
+                className={GLASS_FIELD_CLS}
+                placeholder="Select Subject..."
+                ariaLabel="Select subject"
+              />
+              {slotSubject === CUSTOM_OPT && (
+                <input
+                  type="text"
+                  required
+                  value={slotCustomSubject}
+                  onChange={(e) => setSlotCustomSubject(e.target.value)}
+                  placeholder="Type subject name..."
+                  className={GLASS_FIELD_CLS}
+                />
+              )}
+            </div>
 
             <input
               type="text"
               value={slotRoom}
               onChange={(e) => setSlotRoom(e.target.value)}
               placeholder="Room (e.g. Room 204)"
-              className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
+              className={GLASS_FIELD_CLS}
             />
 
             <button
               type="submit"
-              className="py-2 px-4 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-black flex items-center justify-center gap-1.5 transition-all shadow-sm"
+              className="py-2.5 px-4 rounded-full bg-gradient-to-r from-[var(--primary)] to-sky-600 hover:brightness-110 text-white font-black flex items-center justify-center gap-1.5 transition-all shadow-md"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{editingSlotId ? 'Update Slot' : 'Add to Routine'}</span>
@@ -764,40 +868,66 @@ export const TeacherLessonDiaryPanel: React.FC<{
           type="date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-          className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
+          className={GLASS_FIELD_CLS}
         />
-        <input
-          type="text"
-          value={className}
-          onChange={(e) => setClassName(e.target.value)}
-          placeholder="Class (e.g., Class 10 A)"
-          className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
-        />
-        <input
-          type="text"
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
-          placeholder="Subject"
-          className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
-        />
+        <div className="space-y-1.5">
+          <GlassSelect
+            value={className}
+            onChange={setClassName}
+            options={classSelectOptions}
+            className={GLASS_FIELD_CLS}
+            placeholder="Select Class..."
+            ariaLabel="Lesson diary class"
+          />
+          {className === CUSTOM_OPT && (
+            <input
+              type="text"
+              required
+              value={customDiaryClass}
+              onChange={(e) => setCustomDiaryClass(e.target.value)}
+              placeholder="Type class (e.g. Class 10 A)"
+              className={GLASS_FIELD_CLS}
+            />
+          )}
+        </div>
+        <div className="space-y-1.5">
+          <GlassSelect
+            value={subject}
+            onChange={setSubject}
+            options={subjectSelectOptions}
+            className={GLASS_FIELD_CLS}
+            placeholder="Select Subject..."
+            ariaLabel="Lesson diary subject"
+          />
+          {subject === CUSTOM_OPT && (
+            <input
+              type="text"
+              required
+              value={customDiarySubject}
+              onChange={(e) => setCustomDiarySubject(e.target.value)}
+              placeholder="Type subject..."
+              className={GLASS_FIELD_CLS}
+            />
+          )}
+        </div>
         <input
           type="text"
           required
           value={topic}
           onChange={(e) => setTopic(e.target.value)}
           placeholder="Chapter / Topic taught..."
-          className="px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
+          className={GLASS_FIELD_CLS}
         />
         <input
           type="text"
           value={homework}
           onChange={(e) => setHomework(e.target.value)}
           placeholder="Homework / Exercise assigned (optional)"
-          className="sm:col-span-2 lg:col-span-3 px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]"
+          className={`sm:col-span-2 lg:col-span-3 ${GLASS_FIELD_CLS}`}
         />
         <button
           type="submit"
-          className="py-2 px-4 rounded-2xl bg-[var(--primary)] text-white font-black flex items-center justify-center gap-1.5 hover:brightness-110 transition-all"
+          className="py-2.5 px-4 rounded-full bg-[var(--primary)] text-white font-black flex items-center justify-center gap-1.5 hover:brightness-110 transition-all shadow-md"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Log Lesson</span>

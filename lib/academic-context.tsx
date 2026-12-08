@@ -130,6 +130,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
     user: authUser,
     activeSchool,
     pushCloudModule,
+    syncActiveSchoolName,
     lastRemoteSyncAt,
     isDemoMode,
   } = useAuth();
@@ -396,16 +397,34 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
     };
   }, [hydrated, cloudSchoolId, isScholarRole]);
 
-  // Keep active cloud school's display name synced in workspace header & sidebar
+  // Only seed active cloud school's name when local settings still hold the default demo placeholder;
+  // NEVER overwrite a renamed custom schoolSettings.schoolName with a stale activeSchool.schoolName!
   useEffect(() => {
     if (!isDemoMode && activeSchool?.schoolName) {
-      setSchoolSettings((prev) =>
-        prev.schoolName === activeSchool.schoolName
-          ? prev
-          : { ...prev, schoolName: activeSchool.schoolName }
-      );
+      setSchoolSettings((prev) => {
+        const cur = (prev.schoolName || '').trim();
+        const isPlaceholder = !cur || cur === initialSchoolSettings.schoolName;
+        if (isPlaceholder && cur !== activeSchool.schoolName) {
+          return { ...prev, schoolName: activeSchool.schoolName };
+        }
+        return prev;
+      });
     }
   }, [isDemoMode, activeSchool?.schoolName]);
+
+  // Whenever schoolSettings.schoolName updates (locally or via Realtime sync), mirror into auth membership state
+  useEffect(() => {
+    if (!isDemoMode && cloudSchoolId && schoolSettings.schoolName?.trim()) {
+      const nextName = schoolSettings.schoolName.trim();
+      if (
+        nextName !== initialSchoolSettings.schoolName &&
+        activeSchool?.schoolName &&
+        activeSchool.schoolName !== nextName
+      ) {
+        syncActiveSchoolName(cloudSchoolId, nextName, false);
+      }
+    }
+  }, [isDemoMode, cloudSchoolId, schoolSettings.schoolName, activeSchool?.schoolName, syncActiveSchoolName]);
 
   // Persist session settings whenever they change after hydration
   useEffect(() => {
@@ -610,8 +629,11 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         }
         return next;
       });
+      if (!isDemoMode && cloudSchoolId && settings.schoolName?.trim()) {
+        syncActiveSchoolName(cloudSchoolId, settings.schoolName.trim(), true);
+      }
     },
-    [pushCloudModule]
+    [pushCloudModule, isDemoMode, cloudSchoolId, syncActiveSchoolName]
   );
 
   const persistNotices = useCallback(

@@ -53,6 +53,7 @@ export const Header: React.FC<HeaderProps> = ({
     globalSearch,
     setGlobalSearch,
     currentUser,
+    schoolSettings,
     setActiveView,
     activeView,
   } = useAcademic();
@@ -582,7 +583,7 @@ export const Header: React.FC<HeaderProps> = ({
                   </p>
                   {activeSchool && (
                     <p className="text-[10px] text-[var(--primary)] font-semibold truncate mt-1">
-                      {activeSchool.schoolName} • {displayRole}
+                      {schoolSettings.schoolName || activeSchool.schoolName} • {displayRole}
                     </p>
                   )}
                 </div>

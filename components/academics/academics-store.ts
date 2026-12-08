@@ -40,6 +40,9 @@ export const ROUTINE_PERIOD_PRESETS: {
   { label: '5th Period', startTime: '12:00 PM', endTime: '12:45 PM' },
   { label: '6th Period', startTime: '12:45 PM', endTime: '01:30 PM' },
   { label: '7th Period', startTime: '01:30 PM', endTime: '02:15 PM' },
+  { label: '8th Period', startTime: '02:15 PM', endTime: '03:00 PM' },
+  { label: 'Lab / Practical', startTime: '02:00 PM', endTime: '03:30 PM' },
+  { label: 'Extra Class', startTime: '03:00 PM', endTime: '04:00 PM' },
 ];
 
 export interface WeeklyClassRoutineSlot {

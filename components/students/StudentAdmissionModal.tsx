@@ -459,7 +459,7 @@ export const StudentAdmissionModal: React.FC<Props> = ({
           body: JSON.stringify({
             schoolId: activeSchool?.schoolId || '',
             schoolCode: schoolCodeValue,
-            schoolName: activeSchool?.schoolName || schoolSettings.schoolName,
+            schoolName: schoolSettings.schoolName || activeSchool?.schoolName,
             studentName: savedStudent.name,
             admissionNo: savedStudent.admissionNo,
             studentClass: savedStudent.class,
@@ -509,7 +509,7 @@ export const StudentAdmissionModal: React.FC<Props> = ({
   const buildCredentialShareText = () => {
     const creds = provisionResult?.credentials;
     if (!creds) return '';
-    const sName = activeSchool?.schoolName || schoolSettings.schoolName;
+    const sName = schoolSettings.schoolName || activeSchool?.schoolName || 'Aurora Pathshala';
     const stuName = creds.studentName || name || 'Student';
     const stuCls = creds.studentClass || studentClass;
     const stuSec = creds.section || section;
@@ -545,7 +545,7 @@ export const StudentAdmissionModal: React.FC<Props> = ({
   const handleOpenMailto = () => {
     const creds = provisionResult?.credentials;
     if (!creds) return;
-    const sName = activeSchool?.schoolName || schoolSettings.schoolName;
+    const sName = schoolSettings.schoolName || activeSchool?.schoolName || 'Aurora Pathshala';
     const subject = encodeURIComponent(
       `${sName} — Aurora Annex Login Details (${creds.admissionNo})`
     );

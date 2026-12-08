@@ -471,7 +471,7 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
     showToast(
       'success',
       action === 'approve'
-        ? `${target?.fullName || 'User'} approved for ${activeSchool?.schoolName || 'Campus'}!`
+        ? `${target?.fullName || 'User'} approved for ${schoolSettings.schoolName || activeSchool?.schoolName || 'Campus'}!`
         : 'Join request declined.'
     );
   };
@@ -1596,7 +1596,7 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
                 Active Faculty Campus
               </p>
               <p className="text-xs font-black truncate max-w-[240px]">
-                {activeSchool?.schoolName || schoolSettings.schoolName}
+                {schoolSettings.schoolName || activeSchool?.schoolName}
               </p>
             </div>
           )}
@@ -1841,7 +1841,7 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
           initials={initials}
           signatureUrl={effectiveSignatureUrl}
           schoolCode={activeSchool?.schoolCode || 'DVPS'}
-          schoolName={activeSchool?.schoolName || schoolSettings.schoolName}
+          schoolName={schoolSettings.schoolName || activeSchool?.schoolName || 'Aurora Pathshala'}
           schoolSettings={schoolSettings}
           currentSession={currentSession}
         />
@@ -1853,7 +1853,7 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
           {isPrincipalOrAdmin && (
             <StudentPortalLaunchKit
               schoolCode={activeSchool?.schoolCode || 'DVPS'}
-              schoolName={activeSchool?.schoolName || schoolSettings.schoolName}
+              schoolName={schoolSettings.schoolName || activeSchool?.schoolName || 'Aurora Pathshala'}
               schoolSettings={schoolSettings}
             />
           )}
@@ -1897,7 +1897,7 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
                   >
                     <div className="min-w-0">
                       <p className="text-xs font-black text-[var(--text-main)] truncate">
-                        {s.schoolName}
+                        {isSelected ? schoolSettings.schoolName || s.schoolName : s.schoolName}
                       </p>
                       <p className="text-[10.5px] font-mono text-[var(--text-muted)]">
                         {isPrincipalOrAdmin ? `Code: ${s.schoolCode} • ` : ''}
@@ -1951,7 +1951,7 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
                   <CheckCircle2 className="w-7 h-7 text-emerald-500 mx-auto" />
                   <p className="text-xs font-bold text-[var(--text-main)]">All Caught Up!</p>
                   <p className="text-[11px] text-[var(--text-muted)]">
-                    No pending join requests for {activeSchool?.schoolName || schoolSettings.schoolName}.
+                    No pending join requests for {schoolSettings.schoolName || activeSchool?.schoolName}.
                   </p>
                 </div>
               ) : (
@@ -2063,7 +2063,7 @@ export const AuroraAnnexView: React.FC<AuroraAnnexViewProps> = ({
               teacherKey={currentUser.email || 'teacher'}
               teacherName={fullNameInput}
               teacherEmail={currentUser.email}
-              schoolName={activeSchool?.schoolName || schoolSettings.schoolName}
+              schoolName={schoolSettings.schoolName || activeSchool?.schoolName || 'Aurora Pathshala'}
               assignedClasses={meta.assignedClasses}
               assignedSubjects={meta.assignedSubjects}
             />

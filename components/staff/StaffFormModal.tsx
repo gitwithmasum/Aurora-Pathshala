@@ -314,7 +314,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
       }
 
       const schoolName =
-        activeSchool?.schoolName || schoolSettings.schoolName || 'Aurora Pathshala Campus';
+        schoolSettings.schoolName || activeSchool?.schoolName || 'Aurora Pathshala Campus';
       const schoolCode = activeSchool?.schoolCode || 'DVPS';
       const portalUrl =
         typeof window !== 'undefined'
@@ -370,7 +370,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
   const buildShareText = (res: StaffInviteResult) => {
     const c = res.credentials;
     const schoolTitle =
-      activeSchool?.schoolName || schoolSettings.schoolName || 'Aurora Pathshala';
+      schoolSettings.schoolName || activeSchool?.schoolName || 'Aurora Pathshala';
     const lines = [
       `🏫 ${schoolTitle} — Staff Cloud Access Pass`,
       ``,
@@ -403,7 +403,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
     if (!inviteResult) return;
     const c = inviteResult.credentials;
     const schoolTitle =
-      activeSchool?.schoolName || schoolSettings.schoolName || 'Aurora Pathshala';
+      schoolSettings.schoolName || activeSchool?.schoolName || 'Aurora Pathshala';
     const subject = encodeURIComponent(
       `${schoolTitle} — Staff Cloud Access Pass (${c.roleLabel})`
     );

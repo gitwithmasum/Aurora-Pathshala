@@ -85,6 +85,7 @@ interface AuthContextType {
     admissionNo?: string;
   }) => Promise<{ ok: boolean; error?: string }>;
   switchSchool: (schoolId: string) => void;
+  syncActiveSchoolName: (schoolId: string, newName: string, persistToDb?: boolean) => void;
   refreshMemberships: () => Promise<void>;
   pushCloudModule: (moduleKey: CloudModuleKey, payload: unknown) => void;
   enterDemoWorkspace: (role?: UserRole) => void;
@@ -607,6 +608,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [isDemoMode, user?.id]
   );
 
+  const syncActiveSchoolName = useCallback(
+    (schoolId: string, newName: string, persistToDb = true) => {
+      const trimmed = newName.trim();
+      if (!schoolId || !trimmed) return;
+      setMemberships((prev) =>
+        prev.map((m) => (m.schoolId === schoolId ? { ...m, schoolName: trimmed } : m))
+      );
+      if (persistToDb && !isDemoMode) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          void supabase.from('schools').update({ name: trimmed }).eq('id', schoolId);
+        }
+      }
+    },
+    [isDemoMode]
+  );
+
   const changeAccountPassword = useCallback(
     async (newPassword: string) => {
       if (newPassword.trim().length < 6) {
@@ -746,6 +764,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       createSchoolWorkspace,
       requestJoinSchool,
       switchSchool,
+      syncActiveSchoolName,
       refreshMemberships,
       pushCloudModule,
       enterDemoWorkspace,
@@ -777,6 +796,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       createSchoolWorkspace,
       requestJoinSchool,
       switchSchool,
+      syncActiveSchoolName,
       refreshMemberships,
       pushCloudModule,
       enterDemoWorkspace,

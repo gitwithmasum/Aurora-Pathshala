@@ -128,7 +128,7 @@ export const BackupAuditTab: React.FC<BackupAuditTabProps> = ({
   const schoolKey = user?.id ? `${baseSchoolKey}__${user.id}` : baseSchoolKey;
   const userEmail = user?.email || '';
   const schoolCode = activeSchool?.schoolCode || 'DVPS';
-  const schoolName = activeSchool?.schoolName || schoolSettings.schoolName || 'Aurora Pathshala';
+  const schoolName = schoolSettings.schoolName || activeSchool?.schoolName || 'Aurora Pathshala';
 
   const backupFileRef = useRef<HTMLInputElement>(null);
   const keyFileRef = useRef<HTMLInputElement>(null);

@@ -68,7 +68,7 @@ export const ReportCardPrintModal: React.FC<ReportCardPrintModalProps> = ({
   if (!isOpen || !exam || !student || !overall) return null;
 
   const schoolCode = activeSchool?.schoolCode || 'DVPS';
-  const schoolName = activeSchool?.schoolName || schoolSettings.schoolName;
+  const schoolName = schoolSettings.schoolName || activeSchool?.schoolName || 'Aurora Pathshala';
 
   const attendancePct =
     student.attendanceMonthly.length > 0
