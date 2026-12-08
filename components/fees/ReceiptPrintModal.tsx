@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   X,
   Printer,
@@ -11,6 +11,8 @@ import {
   FileText,
   ShieldCheck,
   ExternalLink,
+  Mail,
+  Loader2,
 } from 'lucide-react';
 import { FeeTransaction, Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
@@ -19,11 +21,16 @@ import { loadAdminConfig } from '@/components/settings/admin-store';
 import { buildRealQrSvgString, buildVerifyUrl } from '@/lib/qr-code';
 import { ScannableQrCode } from '@/components/ui/ScannableQrCode';
 import {
-  formatBDPhoneForWhatsApp,
   getPaymentModeBadgeStyle,
   getPaymentModePrintColors,
   numberToWordsBDT,
 } from '@/components/fees/fees-store';
+import {
+  openMailtoReceipt,
+  openWhatsAppReceipt,
+  printThermalPosSlip,
+  sendReceiptEmailCloud,
+} from '@/lib/fee-receipt-pos';
 
 interface Props {
   isOpen: boolean;
@@ -39,10 +46,26 @@ export const ReceiptPrintModal: React.FC<Props> = ({
   transaction,
 }) => {
   const { schoolSettings, currentSession } = useAcademic();
-  const { activeSchool } = useAuth();
-  const [copyMode, setCopyMode] = useState<'dual' | 'single'>('dual');
+  const { activeSchool, isDemoMode } = useAuth();
+  const [copyMode, setCopyMode] = useState<'dual' | 'single' | 'pos'>('dual');
+  const [showEmailPanel, setShowEmailPanel] = useState(false);
+  const [emailInput, setEmailInput] = useState('');
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<{
+    type: 'success' | 'error';
+    text: string;
+    fallbackMailto?: boolean;
+  } | null>(null);
 
   const adminConfig = useMemo(() => loadAdminConfig(), []);
+
+  useEffect(() => {
+    if (isOpen && student) {
+      setEmailInput(student.email || '');
+      setEmailStatus(null);
+      setShowEmailPanel(false);
+    }
+  }, [isOpen, student]);
 
   if (!isOpen || !student || !transaction) return null;
 
@@ -65,29 +88,50 @@ export const ReceiptPrintModal: React.FC<Props> = ({
     ref: transaction.receiptNo,
   });
 
-  const handleWhatsAppShare = () => {
-    const phone = formatBDPhoneForWhatsApp(student.contact);
-    const lines = [
-      `*${schoolSettings.schoolName}* — Official Fee Receipt`,
-      `Receipt No: *${transaction.receiptNo}*`,
-      `Date: ${transaction.date}`,
-      `Student: *${student.name}* (${student.admissionNo})`,
-      `Class: Class ${student.class} (${student.section}) • Roll ${student.roll}`,
-      `Fee Head: ${transaction.feeType} (${transaction.month})`,
-      `Paid Amount: *৳${netPaid.toLocaleString()}* (${transaction.mode})`,
-      transaction.referenceNo ? `Trx ID: ${transaction.referenceNo}` : '',
-      `Remaining Session Balance: ৳${student.fees.balance.toLocaleString()}`,
-      `Verify Online: ${verifyUrl}`,
-      '',
-      `Thank you for your payment!`,
-    ]
-      .filter(Boolean)
-      .join('\n');
+  const dispatchCtx = {
+    student,
+    transaction,
+    schoolSettings,
+    currentSession,
+    schoolCode,
+    schoolId: !isDemoMode ? activeSchool?.schoolId : undefined,
+  };
 
-    const url = phone
-      ? `https://wa.me/${phone}?text=${encodeURIComponent(lines)}`
-      : `https://wa.me/?text=${encodeURIComponent(lines)}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+  const handleWhatsAppShare = () => {
+    openWhatsAppReceipt(dispatchCtx);
+  };
+
+  const handleSendEmail = async () => {
+    const target = emailInput.trim();
+    if (!target || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
+      setEmailStatus({ type: 'error', text: 'Enter a valid email address.' });
+      return;
+    }
+    setEmailSending(true);
+    setEmailStatus(null);
+    try {
+      const res = await sendReceiptEmailCloud(dispatchCtx, target);
+      if (res.ok) {
+        setEmailStatus({
+          type: 'success',
+          text: res.message || `Official receipt emailed to ${target}!`,
+        });
+      } else {
+        setEmailStatus({
+          type: 'error',
+          text: res.error || 'Could not email receipt automatically.',
+          fallbackMailto: res.fallbackMailto,
+        });
+      }
+    } catch {
+      setEmailStatus({
+        type: 'error',
+        text: 'Network error while emailing receipt.',
+        fallbackMailto: true,
+      });
+    } finally {
+      setEmailSending(false);
+    }
   };
 
   const renderReceiptHtmlBlock = (copyLabel: string, compact: boolean) => {
@@ -230,6 +274,11 @@ export const ReceiptPrintModal: React.FC<Props> = ({
   };
 
   const handlePrintPdf = () => {
+    if (copyMode === 'pos') {
+      printThermalPosSlip(dispatchCtx);
+      return;
+    }
+
     const win = window.open('', '_blank', 'width=940,height=1020');
     if (!win) {
       alert('Please allow pop-ups in your browser to preview and save the Receipt PDF.');
@@ -252,7 +301,7 @@ export const ReceiptPrintModal: React.FC<Props> = ({
           <meta charset="utf-8" />
           <title>Money Receipt — ${transaction.receiptNo} (${student.name})</title>
           <style>
-            @page { size: A4; margin: 10mm; }
+            @page { size: A4 portrait; margin: 0; }
             * {
               box-sizing: border-box;
               -webkit-print-color-adjust: exact !important;
@@ -261,7 +310,7 @@ export const ReceiptPrintModal: React.FC<Props> = ({
             }
             body {
               margin: 0;
-              padding: 12px;
+              padding: 10mm 11mm;
               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
               background: #ffffff;
               color: #0f172a;
@@ -301,7 +350,7 @@ export const ReceiptPrintModal: React.FC<Props> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Dual / Single iOS Capsule Toggle */}
+            {/* Dual / Single / 80mm POS Slip iOS Capsule Toggle */}
             <div className="flex items-center p-1 rounded-full bg-black/10 dark:bg-white/[0.04] border border-[var(--border-subtle)] text-[11px] font-bold">
               <button
                 type="button"
@@ -327,6 +376,18 @@ export const ReceiptPrintModal: React.FC<Props> = ({
                 <FileText className="w-3 h-3" />
                 <span>Single A4</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setCopyMode('pos')}
+                className={`px-3 py-1 rounded-full flex items-center gap-1 border transition-all ${
+                  copyMode === 'pos'
+                    ? 'bg-amber-500/20 text-amber-500 border-amber-400/45 shadow-sm'
+                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+              >
+                <Receipt className="w-3 h-3" />
+                <span>80mm POS Slip</span>
+              </button>
             </div>
 
             <button
@@ -342,7 +403,189 @@ export const ReceiptPrintModal: React.FC<Props> = ({
 
         {/* Live Visual Preview Body */}
         <div className="p-6 overflow-y-auto ios-scroll flex-1 space-y-5">
-          <div className="rounded-3xl overflow-hidden border border-teal-500/25 bg-white text-slate-900 shadow-xl">
+          {showEmailPanel && (
+            <div className="p-4 rounded-2xl bg-sky-500/[0.07] border border-sky-400/35 space-y-2.5 animate-fade-in">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-[var(--text-main)] flex items-center gap-1.5">
+                  <Mail className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Email Official Money Receipt to Student / Guardian</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowEmailPanel(false)}
+                  className="text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <input
+                  type="email"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="student.or.guardian@example.com"
+                  className="flex-1 px-4 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-sky-400"
+                />
+                <button
+                  type="button"
+                  disabled={emailSending}
+                  onClick={() => void handleSendEmail()}
+                  className="px-5 py-2 rounded-full text-xs font-bold bg-sky-500 hover:bg-sky-600 text-white inline-flex items-center justify-center gap-1.5 shadow-md disabled:opacity-60"
+                >
+                  {emailSending ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Mail className="w-3.5 h-3.5" />
+                  )}
+                  <span>{emailSending ? 'Sending...' : 'Send Branded Email'}</span>
+                </button>
+              </div>
+              {emailStatus && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span
+                    className={`font-bold ${
+                      emailStatus.type === 'success' ? 'text-emerald-500' : 'text-rose-400'
+                    }`}
+                  >
+                    {emailStatus.text}
+                  </span>
+                  {emailStatus.fallbackMailto && (
+                    <button
+                      type="button"
+                      onClick={() => openMailtoReceipt(dispatchCtx, emailInput)}
+                      className="inline-flex items-center gap-1 text-sky-400 hover:underline font-bold"
+                    >
+                      <span>Open Email App</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {copyMode === 'pos' ? (
+            /* AUTHENTIC 80mm THERMAL POS SLIP LIVE PREVIEW */
+            <div className="mx-auto w-full max-w-[330px] rounded-2xl bg-white text-slate-900 border-2 border-dashed border-slate-300 shadow-xl p-5 font-mono text-[11px] space-y-2.5">
+              <div className="text-center space-y-1">
+                <h4 className="text-sm font-black uppercase tracking-wide text-slate-900">
+                  {schoolSettings.schoolName}
+                </h4>
+                <p className="text-[10px] text-slate-500">
+                  {schoolSettings.address || 'Dhaka, Bangladesh'}
+                </p>
+                <p className="text-[10px] text-slate-500">
+                  EIIN: {schoolSettings.eiin || '134521'}
+                  {schoolSettings.phone ? ` • ${schoolSettings.phone}` : ''}
+                </p>
+                <span className="inline-block mt-1 px-2.5 py-0.5 border-2 border-slate-900 font-black text-[10px] tracking-widest">
+                  FEE COUNTER POS SLIP
+                </span>
+              </div>
+
+              <div className="border-t border-dashed border-slate-400 pt-2 space-y-0.5">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Receipt:</span>
+                  <strong className="text-slate-900">{transaction.receiptNo}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Date:</span>
+                  <strong>{transaction.date}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Session / Term:</span>
+                  <strong>
+                    {currentSession} • {transaction.month}
+                  </strong>
+                </div>
+              </div>
+
+              <div className="border-t border-dashed border-slate-400 pt-2 space-y-0.5">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Student:</span>
+                  <strong className="text-right">{student.name}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">ID / Roll:</span>
+                  <strong>
+                    {student.admissionNo} • #{student.roll}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Class:</span>
+                  <strong>
+                    Class {student.class} ({student.section})
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Medium:</span>
+                  <strong>{student.medium || 'Bangla Medium'}</strong>
+                </div>
+              </div>
+
+              <div className="border-t border-dashed border-slate-400 pt-2 space-y-1">
+                <div className="flex justify-between font-black border-b border-slate-900 pb-1 text-[10px] uppercase">
+                  <span>Fee Particulars</span>
+                  <span>BDT</span>
+                </div>
+                {lineItems.map((it, idx) => (
+                  <div key={`${it.head}-${idx}`} className="flex justify-between">
+                    <span className="truncate pr-2">{it.head}</span>
+                    <strong className="whitespace-nowrap">৳{it.amount.toLocaleString()}</strong>
+                  </div>
+                ))}
+                {discount > 0 && (
+                  <div className="flex justify-between text-emerald-700">
+                    <span>Waiver / Disc</span>
+                    <strong>-৳{discount.toLocaleString()}</strong>
+                  </div>
+                )}
+                {lateFine > 0 && (
+                  <div className="flex justify-between text-rose-700">
+                    <span>Late Fine</span>
+                    <strong>+৳{lateFine.toLocaleString()}</strong>
+                  </div>
+                )}
+              </div>
+
+              <div className="dark-card-preserve bg-slate-900 text-white px-3 py-2 rounded-lg flex justify-between items-center font-black text-sm">
+                <span>NET PAID</span>
+                <span>৳{netPaid.toLocaleString()}</span>
+              </div>
+
+              <div className="space-y-0.5 text-[10.5px]">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Channel:</span>
+                  <strong>{transaction.mode}</strong>
+                </div>
+                {transaction.referenceNo && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Trx / Ref:</span>
+                    <strong>{transaction.referenceNo}</strong>
+                  </div>
+                )}
+                <div className="flex justify-between pt-1 border-t border-dashed border-slate-300 font-bold">
+                  <span>Remaining Due:</span>
+                  <span className={student.fees.balance > 0 ? 'text-rose-600' : 'text-emerald-700'}>
+                    ৳{student.fees.balance.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex justify-between text-[10px] text-slate-500">
+                  <span>Collector:</span>
+                  <span>{transaction.collectedBy || 'Accounts Desk'}</span>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-dashed border-slate-400 flex flex-col items-center gap-1">
+                <div className="p-1 border border-slate-900 bg-white">
+                  <ScannableQrCode value={verifyUrl} size={64} fgColor="#000000" />
+                </div>
+                <span className="text-[9px] font-black tracking-wider">SCAN TO VERIFY</span>
+                <span className="text-[9px] text-slate-500">** PAID &amp; VERIFIED **</span>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-3xl overflow-hidden border border-teal-500/25 bg-white text-slate-900 shadow-xl">
             {/* Futuristic Banner Header */}
             <div className="dark-card-preserve bg-gradient-to-r from-slate-900 via-teal-800 to-sky-700 text-white p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
@@ -547,8 +790,9 @@ export const ReceiptPrintModal: React.FC<Props> = ({
               </div>
             </div>
           </div>
+          )}
 
-          {subtotal !== netPaid && (
+          {copyMode !== 'pos' && subtotal !== netPaid && (
             <p className="text-[11px] text-[var(--text-muted)] text-center">
               Gross Fee Subtotal: ৳{subtotal.toLocaleString()} • Net Paid after adjustments: ৳{netPaid.toLocaleString()}
             </p>
@@ -556,17 +800,27 @@ export const ReceiptPrintModal: React.FC<Props> = ({
         </div>
 
         {/* Modal Footer Actions */}
-        <div className="px-6 py-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={handleWhatsAppShare}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-400/35 hover:bg-emerald-500 hover:text-white transition-all"
-          >
-            <MessageSquare className="w-3.5 h-3.5" />
-            <span>Share on WhatsApp</span>
-          </button>
+        <div className="px-6 py-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleWhatsAppShare}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-400/35 hover:bg-emerald-500 hover:text-white transition-all"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>WhatsApp</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowEmailPanel((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-sky-500/15 text-sky-500 border border-sky-400/35 hover:bg-sky-500 hover:text-white transition-all"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              <span>Email Receipt</span>
+            </button>
+          </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={onClose}
@@ -577,10 +831,22 @@ export const ReceiptPrintModal: React.FC<Props> = ({
             <button
               type="button"
               onClick={handlePrintPdf}
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-lg transition-all"
+              className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs font-bold shadow-lg transition-all ${
+                copyMode === 'pos'
+                  ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 font-black'
+                  : 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white'
+              }`}
             >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Print / Save {copyMode === 'dual' ? 'Dual-Copy ' : ''}Receipt PDF</span>
+              {copyMode === 'pos' ? (
+                <Receipt className="w-3.5 h-3.5" />
+              ) : (
+                <Printer className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {copyMode === 'pos'
+                  ? 'Print 80mm POS Slip'
+                  : `Print / Save ${copyMode === 'dual' ? 'Dual-Copy ' : ''}Receipt PDF`}
+              </span>
             </button>
           </div>
         </div>

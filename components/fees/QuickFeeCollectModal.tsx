@@ -11,9 +11,15 @@ import {
   Printer,
   MessageSquare,
   Hash,
+  Mail,
+  Receipt,
+  Search,
+  Loader2,
+  ExternalLink,
 } from 'lucide-react';
 import { FeeLineItem, FeePaymentMode, FeeTransaction, Student } from '@/types';
 import { useAcademic } from '@/lib/academic-context';
+import { useAuth } from '@/lib/auth-context';
 import { GlassSelect } from '@/components/ui/GlassSelect';
 import { GlassDatePicker } from '@/components/ui/GlassDatePicker';
 import { loadAdminConfig } from '@/components/settings/admin-store';
@@ -21,9 +27,14 @@ import {
   FEE_MONTH_OPTIONS,
   FeeStructureItem,
   findFeeStructureForStudent,
-  formatBDPhoneForWhatsApp,
   loadFeesState,
 } from '@/components/fees/fees-store';
+import {
+  openMailtoReceipt,
+  openWhatsAppReceipt,
+  printThermalPosSlip,
+  sendReceiptEmailCloud,
+} from '@/lib/fee-receipt-pos';
 
 interface Props {
   student: Student;
@@ -54,13 +65,88 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
   structures: externalStructures,
   onReceiptReady,
 }) => {
-  const { students, updateStudent, currentUser, schoolSettings } = useAcademic();
+  const { students, updateStudent, currentUser, schoolSettings, currentSession } = useAcademic();
+  const { activeSchool, isDemoMode } = useAuth();
+  const adminCfg = useMemo(() => loadAdminConfig(), []);
+
+  // Smart Student Finder filters (Medium + Class + Section + Search)
+  const [filterMedium, setFilterMedium] = useState<string>('All Mediums');
+  const [filterClass, setFilterClass] = useState<string>('All Classes');
+  const [filterSection, setFilterSection] = useState<string>('All');
+  const [studentSearch, setStudentSearch] = useState<string>('');
   const [selectedStudentId, setSelectedStudentId] = useState<string>(student.id);
+
+  // Email Receipt delivery state on completed payment
+  const [receiptEmailInput, setReceiptEmailInput] = useState<string>('');
+  const [emailSending, setEmailSending] = useState<boolean>(false);
+  const [emailStatus, setEmailStatus] = useState<{
+    type: 'success' | 'error';
+    text: string;
+    fallbackMailto?: boolean;
+  } | null>(null);
+
+  const mediumOptions = useMemo(() => {
+    const fromCfg = (adminCfg.mediums || []).filter(Boolean);
+    const fromStudents = students.map((s) => s.medium || 'Bangla Medium').filter(Boolean);
+    return ['All Mediums', ...Array.from(new Set([...fromCfg, ...fromStudents]))];
+  }, [adminCfg.mediums, students]);
+
+  const classOptions = useMemo(() => {
+    const fromCfg = adminCfg.classes.map((c) => c.name);
+    const fromStudents = students.map((s) => `Class ${s.class}`);
+    return ['All Classes', ...Array.from(new Set([...fromCfg, ...fromStudents]))];
+  }, [adminCfg.classes, students]);
+
+  const sectionOptions = useMemo(() => {
+    const secs = Array.from(new Set(students.map((s) => s.section).filter(Boolean))).sort();
+    return [
+      { value: 'All', label: 'All Sec' },
+      ...(secs.length > 0 ? secs : ['A', 'B', 'C']).map((sec) => ({
+        value: sec,
+        label: `Sec ${sec}`,
+      })),
+    ];
+  }, [students]);
+
+  const filteredStudents = useMemo(() => {
+    if (!allowStudentSwitch) return [student];
+    const q = studentSearch.trim().toLowerCase();
+    return students.filter((s) => {
+      const stMed = s.medium || 'Bangla Medium';
+      const medOk =
+        filterMedium === 'All Mediums' || stMed.toLowerCase() === filterMedium.toLowerCase();
+      const clsOk =
+        filterClass === 'All Classes' ||
+        filterClass.toLowerCase() === `class ${s.class}`.toLowerCase() ||
+        filterClass === s.class;
+      const secOk = filterSection === 'All' || s.section === filterSection;
+      const qOk =
+        !q ||
+        s.name.toLowerCase().includes(q) ||
+        s.admissionNo.toLowerCase().includes(q) ||
+        s.roll.toLowerCase().includes(q) ||
+        s.contact.toLowerCase().includes(q);
+      return medOk && clsOk && secOk && qOk;
+    });
+  }, [allowStudentSwitch, student, students, filterMedium, filterClass, filterSection, studentSearch]);
+
+  // Keep selected student synced inside filtered list
+  useEffect(() => {
+    if (!allowStudentSwitch || filteredStudents.length === 0) return;
+    if (!filteredStudents.some((s) => s.id === selectedStudentId)) {
+      setSelectedStudentId(filteredStudents[0].id);
+    }
+  }, [allowStudentSwitch, filteredStudents, selectedStudentId]);
 
   const activeStudent = useMemo(() => {
     if (!allowStudentSwitch) return student;
-    return students.find((s) => s.id === selectedStudentId) || student;
-  }, [allowStudentSwitch, selectedStudentId, student, students]);
+    return (
+      filteredStudents.find((s) => s.id === selectedStudentId) ||
+      filteredStudents[0] ||
+      students.find((s) => s.id === selectedStudentId) ||
+      student
+    );
+  }, [allowStudentSwitch, filteredStudents, selectedStudentId, student, students]);
 
   const feeStructures = useMemo(
     () => externalStructures || loadFeesState().structures,
@@ -95,9 +181,14 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
   useEffect(() => {
     if (!isOpen) {
       setCompletedTx(null);
+      setEmailStatus(null);
       return;
     }
     setSelectedStudentId(student.id);
+    setFilterMedium('All Mediums');
+    setFilterClass('All Classes');
+    setFilterSection('All');
+    setStudentSearch('');
   }, [isOpen, student.id]);
 
   useEffect(() => {
@@ -207,27 +298,68 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
     };
 
     updateStudent(updatedStudent);
+    setReceiptEmailInput(updatedStudent.email || '');
+    setEmailStatus(null);
     setCompletedTx({ student: updatedStudent, tx: newTx });
   };
 
+  const getCompletedDispatchCtx = () => {
+    if (!completedTx) return null;
+    return {
+      student: completedTx.student,
+      transaction: completedTx.tx,
+      schoolSettings,
+      currentSession,
+      schoolCode: activeSchool?.schoolCode || 'DVPS',
+      schoolId: !isDemoMode ? activeSchool?.schoolId : undefined,
+    };
+  };
+
   const handleWhatsAppCompleted = () => {
-    if (!completedTx) return;
-    const { student: st, tx } = completedTx;
-    const phone = formatBDPhoneForWhatsApp(st.contact);
-    const msg = [
-      `*${schoolSettings.schoolName}* — Fee Payment Confirmed`,
-      `Receipt: *${tx.receiptNo}*`,
-      `Student: ${st.name} (${st.admissionNo})`,
-      `Paid: *৳${tx.paid.toLocaleString()}* via ${tx.mode}`,
-      tx.referenceNo ? `Trx ID: ${tx.referenceNo}` : '',
-      `Remaining Due: ৳${st.fees.balance.toLocaleString()}`,
-    ]
-      .filter(Boolean)
-      .join('\n');
-    const url = phone
-      ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
-      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    const ctx = getCompletedDispatchCtx();
+    if (!ctx) return;
+    openWhatsAppReceipt(ctx);
+  };
+
+  const handlePrintPosCompleted = () => {
+    const ctx = getCompletedDispatchCtx();
+    if (!ctx) return;
+    printThermalPosSlip(ctx);
+  };
+
+  const handleSendEmailCompleted = async () => {
+    const ctx = getCompletedDispatchCtx();
+    if (!ctx) return;
+    const email = receiptEmailInput.trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setEmailStatus({ type: 'error', text: 'Enter a valid student/guardian email address.' });
+      return;
+    }
+    setEmailSending(true);
+    setEmailStatus(null);
+    try {
+      const res = await sendReceiptEmailCloud(ctx, email);
+      if (res.ok) {
+        setEmailStatus({
+          type: 'success',
+          text: res.message || `Official receipt sent to ${email}!`,
+        });
+      } else {
+        setEmailStatus({
+          type: 'error',
+          text: res.error || 'Could not send email automatically.',
+          fallbackMailto: res.fallbackMailto,
+        });
+      }
+    } catch {
+      setEmailStatus({
+        type: 'error',
+        text: 'Network error while emailing receipt.',
+        fallbackMailto: true,
+      });
+    } finally {
+      setEmailSending(false);
+    }
   };
 
   return (
@@ -296,7 +428,16 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handlePrintPosCompleted}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-black bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-md transition-all"
+              >
+                <Receipt className="w-3.5 h-3.5" />
+                <span>Print 80mm POS Slip</span>
+              </button>
+
               {onReceiptReady && (
                 <button
                   type="button"
@@ -305,61 +446,186 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
                     onClose();
                     onReceiptReady(pair.student, pair.tx);
                   }}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-lg transition-all"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-lg transition-all"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>Preview &amp; Print Receipt PDF</span>
+                  <span>A4 / POS Receipt</span>
                 </button>
               )}
+
               <button
                 type="button"
                 onClick={handleWhatsAppCompleted}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-400/35 hover:bg-emerald-500 hover:text-white transition-all"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-400/35 hover:bg-emerald-500 hover:text-white transition-all"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
                 <span>WhatsApp Receipt</span>
               </button>
+            </div>
+
+            {/* Instant Email Receipt Bar */}
+            <div className="max-w-md mx-auto p-3.5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] space-y-2.5 text-left">
+              <label className="text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
+                <Mail className="w-3.5 h-3.5 text-sky-400" />
+                <span>Send Official Receipt Copy to Student / Guardian Email</span>
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="email"
+                  value={receiptEmailInput}
+                  onChange={(e) => setReceiptEmailInput(e.target.value)}
+                  placeholder="guardian@example.com"
+                  className="flex-1 px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-black/[0.03] dark:bg-white/[0.04] text-xs text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-sky-400"
+                />
+                <button
+                  type="button"
+                  disabled={emailSending}
+                  onClick={() => void handleSendEmailCompleted()}
+                  className="px-4 py-2 rounded-full text-xs font-bold bg-sky-500 hover:bg-sky-600 text-white inline-flex items-center gap-1.5 shadow-sm disabled:opacity-60 whitespace-nowrap"
+                >
+                  {emailSending ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Mail className="w-3.5 h-3.5" />
+                  )}
+                  <span>{emailSending ? 'Sending...' : 'Email'}</span>
+                </button>
+              </div>
+              {emailStatus && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span
+                    className={`font-bold ${
+                      emailStatus.type === 'success' ? 'text-emerald-500' : 'text-rose-400'
+                    }`}
+                  >
+                    {emailStatus.text}
+                  </span>
+                  {emailStatus.fallbackMailto && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const ctx = getCompletedDispatchCtx();
+                        if (ctx) openMailtoReceipt(ctx, receiptEmailInput);
+                      }}
+                      className="inline-flex items-center gap-1 text-sky-400 hover:underline font-bold"
+                    >
+                      <span>Open Email App</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div>
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-full text-xs font-bold border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                className="px-5 py-2 rounded-full text-xs font-bold border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
               >
-                Done
+                Done &amp; Close
               </button>
             </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
             <div className="p-6 overflow-y-auto ios-scroll flex-1 space-y-5 text-xs">
-              {/* Student Picker + Summary Pod */}
+              {/* Student Picker + Smart Medium/Class/Section Finder + Summary Pod */}
               <div className="space-y-3">
                 {allowStudentSwitch && (
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
-                      Select Student
-                    </label>
-                    <GlassSelect
-                      value={activeStudent.id}
-                      onChange={setSelectedStudentId}
-                      options={students.map((s) => ({
-                        value: s.id,
-                        label: `${s.name} (${s.admissionNo}) — Class ${s.class} (${s.section}) • Due ৳${s.fees.balance.toLocaleString()}`,
-                      }))}
-                      className={PILL_TRIGGER_CLASS}
-                      ariaLabel="Select student for fee collection"
-                    />
+                  <div className="p-3.5 rounded-2xl bg-black/[0.025] dark:bg-white/[0.03] border border-[var(--border-subtle)] space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
+                        Smart Student Finder (Medium • Class • Section)
+                      </label>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-500">
+                        {filteredStudents.length} matched
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <GlassSelect
+                        value={filterMedium}
+                        onChange={setFilterMedium}
+                        options={mediumOptions}
+                        className={PILL_TRIGGER_CLASS}
+                        ariaLabel="Filter students by medium"
+                      />
+                      <GlassSelect
+                        value={filterClass}
+                        onChange={setFilterClass}
+                        options={classOptions}
+                        className={PILL_TRIGGER_CLASS}
+                        ariaLabel="Filter students by class"
+                      />
+                      <GlassSelect
+                        value={filterSection}
+                        onChange={setFilterSection}
+                        options={sectionOptions}
+                        className={PILL_TRIGGER_CLASS}
+                        ariaLabel="Filter students by section"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                      <div className="relative sm:col-span-5">
+                        <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={studentSearch}
+                          onChange={(e) => setStudentSearch(e.target.value)}
+                          placeholder="Search name, roll, ID..."
+                          className="w-full pl-9 pr-3 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+                        />
+                      </div>
+                      <div className="sm:col-span-7">
+                        {filteredStudents.length > 0 ? (
+                          <GlassSelect
+                            value={activeStudent.id}
+                            onChange={setSelectedStudentId}
+                            options={filteredStudents.map((s) => ({
+                              value: s.id,
+                              label: `${s.name} (#${s.roll}) — Class ${s.class}(${s.section}) • Due ৳${s.fees.balance.toLocaleString()}`,
+                            }))}
+                            className={PILL_TRIGGER_CLASS}
+                            ariaLabel="Select student for fee collection"
+                          />
+                        ) : (
+                          <div className="px-3.5 py-2 rounded-full border border-rose-400/35 bg-rose-500/10 text-rose-400 text-[11px] font-bold">
+                            No students match these filters
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 )}
 
                 <div className="p-4 rounded-2xl bg-[var(--bg-card)]/70 border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-extrabold text-sm text-[var(--text-main)]">
-                      {activeStudent.name}
-                    </p>
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      ID: <span className="font-mono font-bold text-[var(--primary)]">{activeStudent.admissionNo}</span> • Class{' '}
-                      {activeStudent.class} ({activeStudent.section}) • Roll {activeStudent.roll}
-                    </p>
+                  <div className="flex items-center gap-3 min-w-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={activeStudent.photoUrl}
+                      alt={activeStudent.name}
+                      className="w-11 h-11 rounded-full object-cover ring-2 ring-emerald-400/35 flex-shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="font-extrabold text-sm text-[var(--text-main)] truncate">
+                          {activeStudent.name}
+                        </p>
+                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-sky-500/15 text-sky-400 border border-sky-400/30">
+                          {activeStudent.medium || 'Bangla Medium'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        ID: <span className="font-mono font-bold text-[var(--primary)]">{activeStudent.admissionNo}</span> • Class{' '}
+                        {activeStudent.class} ({activeStudent.section}) • Roll {activeStudent.roll}
+                      </p>
+                      <p className="text-[10px] text-[var(--text-muted)] truncate">
+                        {activeStudent.contact}
+                        {activeStudent.email ? ` • ${activeStudent.email}` : ''}
+                      </p>
+                    </div>
                   </div>
                   <div className="flex items-center gap-4 text-right">
                     <div>
