@@ -186,6 +186,33 @@ export const FeeManagementView: React.FC = () => {
     }
   };
 
+  const handleEditTransaction = (
+    student: Student,
+    originalTx: FeeTransaction,
+    updatedTx: FeeTransaction
+  ) => {
+    if (!canManageReversals) return;
+    const deltaPaid = (updatedTx.paid || 0) - (originalTx.paid || 0);
+    const newPaidAmount = Math.max(0, student.fees.paidAmount + deltaPaid);
+    const updatedTotalFee = Math.max(student.fees.totalFee, newPaidAmount);
+    const newBalance = Math.max(0, updatedTotalFee - newPaidAmount);
+
+    const updatedTransactions = student.feeTransactions.map((t) =>
+      t.id === originalTx.id ? { ...updatedTx, balance: newBalance } : t
+    );
+
+    updateStudent({
+      ...student,
+      fees: {
+        ...student.fees,
+        totalFee: updatedTotalFee,
+        paidAmount: newPaidAmount,
+        balance: newBalance,
+      },
+      feeTransactions: updatedTransactions,
+    });
+  };
+
   const handleRecordReminder = (studentId: string) => {
     const nowLabel = new Date().toLocaleTimeString('en-GB', {
       hour: '2-digit',
@@ -416,6 +443,7 @@ export const FeeManagementView: React.FC = () => {
           canReverseFees={canManageReversals}
           onOpenCollect={(student, allowSwitch) => setCollectTarget({ student, allowSwitch })}
           onOpenReceipt={(student, tx) => setReceiptTarget({ student, tx })}
+          onEditTransaction={handleEditTransaction}
           onReverseTransaction={handleReverseTransaction}
         />
       )}

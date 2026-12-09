@@ -254,7 +254,7 @@ export const QuickFeeCollectModal: React.FC<Props> = ({
     }
 
     const adminCfg = loadAdminConfig();
-    const prefix = adminCfg.printBranding.receiptPrefix || 'RCP';
+    const prefix = (adminCfg.printBranding.receiptPrefix || 'RCP').replace(/-+$/, '') || 'RCP';
     const year = new Date().getFullYear();
     const receiptNo = `${prefix}-${year}-${Math.floor(1000 + Math.random() * 9000)}`;
 
