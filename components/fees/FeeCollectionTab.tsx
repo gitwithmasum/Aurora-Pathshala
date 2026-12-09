@@ -62,7 +62,7 @@ interface EnrichedTransaction {
 }
 
 const PILL_TRIGGER_CLASS =
-  'w-full px-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] text-xs font-semibold';
+  'w-full px-3 py-1.5 rounded-full border border-[var(--border-subtle)]/80 bg-[var(--bg-card)]/70 hover:border-[var(--primary)]/40 text-[var(--text-main)] text-xs font-medium transition-colors';
 
 export const FeeCollectionTab: React.FC<Props> = ({
   canReverseFees = true,
@@ -331,94 +331,87 @@ export const FeeCollectionTab: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* iOS POS Quick Collection Bar with Medium + Class + Section Finder */}
-      <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center flex-shrink-0">
-              <Zap className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="font-black text-sm sm:text-base text-[var(--text-main)]">
-                POS Fee Collection Counter
-              </h3>
-              <p className="text-xs text-[var(--text-muted)]">
-                Filter by Medium, Class &amp; Section • Multi-head billing • 80mm POS Slip, WhatsApp &amp; Email
-              </p>
+    <div className="space-y-4 animate-fade-in">
+      {/* Unified Minimalist POS Collect + Ledger Filter Dock */}
+      <div className="glass-panel rounded-2xl divide-y divide-[var(--border-subtle)]/50">
+        {/* Row 1: Minimal POS Quick Collect */}
+        <div className="px-4 py-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Zap className="w-3.5 h-3.5 text-[var(--primary)]" />
+              <span className="text-xs font-bold tracking-tight text-[var(--text-main)]">
+                Quick Collect
+              </span>
+              <span className="text-[11px] text-[var(--text-muted)]">
+                • {posFilteredStudents.length} student{posFilteredStudents.length === 1 ? '' : 's'}
+              </span>
             </div>
           </div>
 
-          <span className="px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-400/30 self-start lg:self-center">
-            {posFilteredStudents.length} student{posFilteredStudents.length === 1 ? '' : 's'} ready
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
-          <div className="lg:col-span-2">
-            <GlassSelect
-              value={posMedium}
-              onChange={setPosMedium}
-              options={posMediumOptions}
-              className={PILL_TRIGGER_CLASS}
-              ariaLabel="Filter POS counter by medium"
-            />
-          </div>
-          <div className="lg:col-span-2">
-            <GlassSelect
-              value={posClass}
-              onChange={setPosClass}
-              options={classOptions}
-              className={PILL_TRIGGER_CLASS}
-              ariaLabel="Filter POS counter by class"
-            />
-          </div>
-          <div className="lg:col-span-2">
-            <GlassSelect
-              value={posSection}
-              onChange={setPosSection}
-              options={posSectionOptions}
-              className={PILL_TRIGGER_CLASS}
-              ariaLabel="Filter POS counter by section"
-            />
-          </div>
-          <div className="lg:col-span-4">
-            {posFilteredStudents.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 items-center">
+            <div className="lg:col-span-2">
               <GlassSelect
-                value={pickedStudent.id}
-                onChange={setQuickStudentId}
-                options={posFilteredStudents.map((s) => ({
-                  value: s.id,
-                  label: `${s.name} (#${s.roll}) • Due ৳${s.fees.balance.toLocaleString()}`,
-                }))}
+                value={posMedium}
+                onChange={setPosMedium}
+                options={posMediumOptions}
                 className={PILL_TRIGGER_CLASS}
-                ariaLabel="Pick student for quick fee collection"
+                ariaLabel="Filter POS counter by medium"
               />
-            ) : (
-              <div className="px-3.5 py-2 rounded-full border border-rose-400/35 bg-rose-500/10 text-rose-400 text-xs font-bold">
-                No students in this group
-              </div>
-            )}
-          </div>
-          <div className="lg:col-span-2">
-            <button
-              type="button"
-              disabled={posFilteredStudents.length === 0}
-              onClick={() => onOpenCollect(pickedStudent, true)}
-              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full font-bold text-xs bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-lg transition-all whitespace-nowrap disabled:opacity-50"
-            >
-              <Zap className="w-3.5 h-3.5 fill-white" />
-              <span>Collect Fee</span>
-            </button>
+            </div>
+            <div className="lg:col-span-2">
+              <GlassSelect
+                value={posClass}
+                onChange={setPosClass}
+                options={classOptions}
+                className={PILL_TRIGGER_CLASS}
+                ariaLabel="Filter POS counter by class"
+              />
+            </div>
+            <div className="lg:col-span-2">
+              <GlassSelect
+                value={posSection}
+                onChange={setPosSection}
+                options={posSectionOptions}
+                className={PILL_TRIGGER_CLASS}
+                ariaLabel="Filter POS counter by section"
+              />
+            </div>
+            <div className="lg:col-span-4">
+              {posFilteredStudents.length > 0 ? (
+                <GlassSelect
+                  value={pickedStudent.id}
+                  onChange={setQuickStudentId}
+                  options={posFilteredStudents.map((s) => ({
+                    value: s.id,
+                    label: `${s.name} (#${s.roll}) • Due ৳${s.fees.balance.toLocaleString()}`,
+                  }))}
+                  className={PILL_TRIGGER_CLASS}
+                  ariaLabel="Pick student for quick fee collection"
+                />
+              ) : (
+                <div className="px-3 py-1.5 rounded-full border border-rose-400/30 bg-rose-500/10 text-rose-400 text-xs font-medium">
+                  No students in this group
+                </div>
+              )}
+            </div>
+            <div className="lg:col-span-2">
+              <button
+                type="button"
+                disabled={posFilteredStudents.length === 0}
+                onClick={() => onOpenCollect(pickedStudent, true)}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-xs bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-sm transition-all whitespace-nowrap disabled:opacity-50"
+              >
+                <Zap className="w-3.5 h-3.5 fill-white" />
+                <span>Collect Fee</span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Airy iOS Filter & Search Capsule Bar */}
-      <div className="glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
-          {/* Channel Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto ios-scroll pb-0.5">
+        {/* Row 2: Minimal Segmented Filter & Export Strip */}
+        <div className="px-4 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+          {/* Segmented Channel Tabs (No Scrollbar) */}
+          <div className="inline-flex items-center flex-wrap gap-0.5 p-0.5 rounded-full bg-[var(--bg-card)]/60 border border-[var(--border-subtle)]/70 self-start">
             {quickModePills.map((pill) => {
               const active = modeFilter === pill;
               return (
@@ -426,32 +419,32 @@ export const FeeCollectionTab: React.FC<Props> = ({
                   key={pill}
                   type="button"
                   onClick={() => setModeFilter(pill)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-all ${
                     active
-                      ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                      ? 'bg-[var(--primary)] text-white shadow-sm'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
-                  {pill === 'All Modes' ? 'All Payments' : pill}
+                  {pill === 'All Modes' ? 'All' : pill}
                 </button>
               );
             })}
           </div>
 
-          {/* Search, Class, Date & CSV */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative flex-1 min-w-[180px] sm:w-52">
-              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          {/* Search, Class, Date & Compact Exports */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[160px] sm:flex-none sm:w-48">
+              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Receipt, student, Trx ID..."
-                className="w-full pl-9 pr-3.5 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-main)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+                placeholder="Search receipt, student..."
+                className="w-full pl-8 pr-3 py-1.5 rounded-full border border-[var(--border-subtle)]/80 bg-[var(--bg-card)]/70 text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)]/75 focus:outline-none focus:ring-1 focus:ring-[var(--primary)] transition-colors"
               />
             </div>
 
-            <div className="min-w-[130px]">
+            <div className="w-[122px]">
               <GlassSelect
                 value={classFilter}
                 onChange={setClassFilter}
@@ -461,37 +454,41 @@ export const FeeCollectionTab: React.FC<Props> = ({
               />
             </div>
 
-            <div className="min-w-[155px]">
+            <div className="w-[138px]">
               <GlassDatePicker
                 value={dateFilter}
                 onChange={setDateFilter}
                 allowClear
-                placeholder="Filter date"
+                placeholder="Date"
                 className={PILL_TRIGGER_CLASS}
                 ariaLabel="Filter payments by date"
               />
             </div>
 
+            <span className="hidden sm:inline-block h-5 w-px bg-[var(--border-subtle)]/60" />
+
             <button
               type="button"
               disabled={exportingExcel}
               onClick={() => void handleExportExcel()}
-              className="px-3.5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-md transition-all disabled:opacity-60"
+              title="Download styled 2-sheet Excel (.xlsx)"
+              className="px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500 hover:text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all disabled:opacity-60"
             >
               {exportingExcel ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <FileSpreadsheet className="w-3.5 h-3.5" />
               )}
-              <span>{exportingExcel ? 'Exporting...' : 'Export Excel (.xlsx)'}</span>
+              <span>{exportingExcel ? 'Exporting...' : 'Excel'}</span>
             </button>
 
             <button
               type="button"
               onClick={handleExportCsv}
-              className="px-3.5 py-2 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-400 hover:bg-sky-500 hover:text-white text-xs font-bold inline-flex items-center gap-1.5 transition-all"
+              title="Download CSV"
+              className="px-2.5 py-1.5 rounded-full border border-[var(--border-subtle)]/80 bg-[var(--bg-card)]/70 text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--primary)]/40 text-[11px] font-semibold inline-flex items-center gap-1 transition-all"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-3 h-3" />
               <span>CSV</span>
             </button>
           </div>
